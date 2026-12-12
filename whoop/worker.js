@@ -84,7 +84,11 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url);
     if (request.method === 'POST' && url.pathname === '/token') return token(request, env);
-    if (request.method === 'GET' && url.pathname === '/ping') return reply({ ok: true, secret: Boolean(env.WHOOP_CLIENT_SECRET) });
+    if (request.method === 'GET' && url.pathname === '/ping') {
+      const secret = (env.WHOOP_CLIENT_SECRET || '').trim();
+      // Only the length and a plausibility flag are reported, never the secret itself.
+      return reply({ ok: true, version: 2, secret: Boolean(secret), secretLength: secret.length, secretLooksMasked: /[•*●·]/.test(secret) });
+    }
     if (request.method === 'GET') return api(request, url);
     return reply({ error: 'not_allowed' }, 405);
   }

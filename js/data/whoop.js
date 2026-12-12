@@ -43,7 +43,7 @@ export async function pingProxy() {
   if (!res.ok) throw new Error(`Zwischendienst antwortet mit Fehler ${res.status}.`);
   const body = await res.json();
   if (!body.secret) throw new Error('Zwischendienst läuft, aber das Secret WHOOP_CLIENT_SECRET fehlt.');
-  return true;
+  return body;
 }
 
 export function startLogin() {
@@ -59,7 +59,10 @@ async function tokenRequest(body) {
   const res = await fetch(`${proxyUrl}/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
-    const err = new Error(data.error === 'secret_missing' ? 'Im Zwischendienst fehlt das Secret WHOOP_CLIENT_SECRET.' : data.error === 'invalid_client' ? 'WHOOP erkennt die Zugangsdaten nicht an (invalid_client). Meist passt das Client Secret bei Cloudflare nicht.' : `WHOOP hat die Anmeldung abgelehnt (${data.error || res.status}${data.error_hint || data.error_description ? `: ${data.error_hint || data.error_description}` : ''}).`);
+    const detail = [data.error_hint, data.error_description].filter(Boolean).join(' – ');
+    const base = data.error === 'secret_missing' ? 'Im Zwischendienst fehlt das Secret WHOOP_CLIENT_SECRET.' : data.error === 'invalid_client' ? 'WHOOP erkennt die Zugangsdaten nicht an (invalid_client). Meist passt das Client Secret bei Cloudflare nicht.' : `WHOOP hat die Anmeldung abgelehnt (${data.error || res.status}).`;
+    const err = new Error(detail ? `${base} WHOOP sagt: ${detail}` : base);
+    save({ lastError: { at: iso(new Date()), status: res.status, body: JSON.stringify(data).slice(0, 600) } });
     err.auth = res.status === 400 || res.status === 401;
     throw err;
   }

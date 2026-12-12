@@ -20,6 +20,7 @@ export function renderWhoop(view, { repo, rerender }) {
         <p class="muted small">Die App holt beim Öffnen automatisch neue Werte, wenn der letzte Abruf älter als 6 Stunden ist: Recovery, HRV, Ruhepuls, Schlaf, Atemfrequenz, Strain und Energieverbrauch.</p>
         <div class="btn-row"><button class="btn primary" id="w-sync" ${repo.mode === 'demo' ? 'disabled' : ''}>${icon('download')}Jetzt abrufen</button><button class="btn" id="w-sync90" ${repo.mode === 'demo' ? 'disabled' : ''}>Letzte 90 Tage abrufen</button><button class="btn danger" id="w-off">Trennen</button></div>`
       : html`<p class="muted small">Einmal einrichten, dann kommen deine WHOOP-Werte automatisch in die App. Deine Daten werden nur auf diesem Gerät gespeichert. Der Zwischendienst leitet nur weiter und speichert nichts.</p>`}
+      ${!connected && s.lastError ? html`<details style="margin-top:10px"><summary class="small">Letzte Fehlermeldung von WHOOP (${formatDateTime(s.lastError.at)})</summary><pre class="small" style="white-space:pre-wrap;word-break:break-word">${s.lastError.status} ${s.lastError.body}</pre></details>` : ''}
       <div class="divider"></div>
       <label class="check"><input type="checkbox" id="w-auto" ${s.autoApprove ? 'checked' : ''}> <span>Neue WHOOP-Werte ohne Prüfung übernehmen</span></label>
       <p class="note">Aus: neue Werte landen zuerst unter Profil → Import zur Freigabe.</p>
@@ -48,8 +49,8 @@ export function renderWhoop(view, { repo, rerender }) {
   view.querySelector('#w-save').addEventListener('click', async () => {
     try {
       setProxy(view.querySelector('#w-url').value);
-      await pingProxy();
-      toast('Zwischendienst erreichbar und eingerichtet.');
+      const info = await pingProxy();
+      toast(info.version ? `Zwischendienst erreichbar (Code-Version ${info.version}, Secret ${info.secretLength} Zeichen${info.secretLooksMasked ? ' – sieht nach Punkten statt echten Zeichen aus!' : ''}).` : 'Zwischendienst erreichbar und eingerichtet (alte Code-Version).', { ms: 8000 });
     } catch (e) { toast(e.message, { error: true, ms: 6000 }); }
     rerender();
   });
