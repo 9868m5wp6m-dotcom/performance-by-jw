@@ -6,7 +6,7 @@ import { fmt, isNum, localeCompare } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, formatTime, lastDays, toDate, dayKey, fromDayKey, addDays } from '../../core/dates.js';
 import { MEAL_TYPES, ORIGIN_LABELS } from '../../core/model.js';
 import { nutritionInsights, proposeNutritionTargets } from '../../core/analytics/nutrition.js';
-import { bindDelete, demoBanner } from './shared.js';
+import { bindDelete, demoBanner, backTo } from './shared.js';
 
 export function renderNutrition(view, { repo, params }) {
   const data = repo.snapshot();
@@ -80,7 +80,7 @@ export function renderMealEditor(view, { repo, params }) {
   const d = toDate(m.date);
   const v0 = (x) => (isNum(x) ? String(x).replace('.', ',') : '');
   view.innerHTML = String(html`
-    ${topbar(existing ? m.name : 'Mahlzeit erfassen', { back: `#/nutrition?day=${dayKey(m.date)}` })}
+    ${topbar(existing ? m.name : 'Mahlzeit erfassen', { back: backTo(params, `#/nutrition?day=${dayKey(m.date)}`) })}
     <datalist id="meal-list">${recentNames.map((x) => html`<option value="${x.name}"></option>`)}</datalist>
     <form class="card form" id="meal-form" novalidate>
       ${input({ label: 'Name', name: 'name', value: m.name, required: true, list: 'meal-list', hint: 'Bekannte Mahlzeiten übernehmen ihre Nährwerte, wenn die Felder leer sind.' })}
@@ -119,7 +119,7 @@ export function renderMealEditor(view, { repo, params }) {
         fiberGrams: readNumber(v.fiberGrams, { field: 'fiberGrams', label: 'Ballaststoffe', min: 0 }) };
       await repo.save('meals', rec);
       toast('Mahlzeit gespeichert.');
-      location.hash = `#/nutrition?day=${dayKey(rec.date)}`;
+      location.hash = backTo(params, `#/nutrition?day=${dayKey(rec.date)}`);
     } catch (err) { showError(form, err); }
   });
   bindDelete(view, '#delete', { repo, collection: 'meals', id: m.id, what: 'Mahlzeit', back: '#/nutrition' });

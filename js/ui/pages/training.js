@@ -92,14 +92,14 @@ export function renderStrengthList(view, { repo }) {
   for (const v of data.vbt) vbtCount.set(v.workoutID, (vbtCount.get(v.workoutID) || 0) + 1);
   const exercises = strengthExerciseSummaries(data, lastDays(56)).slice(0, 8);
   view.innerHTML = String(html`
-    ${topbar('Kraft', { actions: html`<a class="btn primary small" href="#/training/strength/new">${icon('plus')}Neu</a>` })}
+    ${topbar('Kraft', { actions: html`<a class="btn primary small" href="#/live">${icon('plus')}Training starten</a>` })}
     ${segmented(TRAINING_TABS, '#/training/strength')}
     ${exercises.length ? html`<div class="card"><h2>Übungen (8 Wochen)</h2><div class="table-wrap"><table><thead><tr><th>Übung</th><th class="num">Sätze</th><th class="num">Bestes Gewicht</th><th class="num">e1RM</th><th class="num">Zuletzt</th></tr></thead>
       <tbody>${exercises.map((e) => html`<tr><td>${e.exercise}</td><td class="num">${e.completedSets}</td><td class="num">${fmt(e.bestWeightKg, 1)} kg</td><td class="num">${isNum(e.bestEstimatedOneRepMaxKg) ? `${fmt(e.bestEstimatedOneRepMaxKg, 1)} kg` : '—'}</td><td class="num">${formatDate(e.latestDate)}</td></tr>`)}</tbody></table></div>
       <p class="note">e1RM nach Epley, nur aus abgeschlossenen Sätzen mit höchstens 12 Wiederholungen – eine Schätzung, kein getesteter Maximalwert.</p></div>` : ''}
     <div class="card">${list.length ? html`<ul class="list">${list.map((w) => html`<li><a class="list-item" href="#/training/strength/${w.id}"><div class="li-main"><div class="li-title">${w.trainingDay}${w.origin === 'hevy' ? html` <span class="badge accent">Hevy</span>` : ''}</div>
         <div class="li-sub">${formatWeekdayDate(w.date)} · ${completedSetCount(w)} Arbeitssätze · ${fmt(completedTonnageKg(w))} kg${vbtCount.get(w.id) ? ` · ${vbtCount.get(w.id)} VBT-Wdh.` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
-      : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/training/strength/new', label: 'Workout erfassen' })}</div>
+      : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}</div>
   `);
 }
 

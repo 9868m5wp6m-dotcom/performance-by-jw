@@ -11,6 +11,7 @@ import { renderBody, renderBodyEntry } from './pages/body.js';
 import { renderAnalysis } from './pages/analysis.js';
 import { renderCoach } from './pages/coach.js';
 import { renderWhoop } from './pages/whoop.js';
+import { renderLive } from './pages/live.js';
 import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
 
 const ID = '(?<id>[A-Za-z0-9-]+)';
@@ -23,6 +24,7 @@ export const routes = [
   r('/training/swim/new', 'training', 'Schwimmeinheit', renderSwimEditor),
   r(`/training/swim/${ID}`, 'training', 'Schwimmeinheit', renderSwimEditor),
   r('/training/strength', 'training', 'Kraft', renderStrengthList),
+  r('/live', 'training', 'Live-Training', renderLive),
   r('/training/strength/new', 'training', 'Krafttraining', renderStrengthEditor),
   r(`/training/strength/${ID}/vbt`, 'training', 'VBT erfassen', renderWorkoutVBT),
   r(`/training/strength/${ID}`, 'training', 'Krafttraining', renderStrengthEditor),

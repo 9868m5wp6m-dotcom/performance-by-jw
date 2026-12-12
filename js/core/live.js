@@ -1,0 +1,95 @@
+// Live strength session: pure helpers. The running session is a plain object that the UI keeps
+// in localStorage until it is finished and stored as a normal strength workout.
+import { uuid, localeCompare } from './util.js';
+import { iso, toDate } from './dates.js';
+import { makeStrengthSet } from './model.js';
+
+export const REST_CHOICES = [60, 90, 120, 150, 180, 240];
+
+export function newSet(prev = {}) {
+  return { id: uuid(), weightKg: prev.weightKg ?? null, reps: prev.reps ?? null, rir: null, done: false };
+}
+
+export function newSession({ name = 'Krafttraining', exercises = [], restSeconds = 120 } = {}, now = new Date()) {
+  return { version: 1, startedAt: iso(now), name, restSeconds, exercises, rest: null };
+}
+
+export function newExercise(name, sets = [newSet()]) {
+  return { id: uuid(), name: name.trim(), sets };
+}
+
+const norm = (s) => String(s || '').trim().toLowerCase();
+
+/** Completed sets of the most recent workout (before `before`) that contains the exercise. */
+export function previousSets(strength, exercise, before = new Date()) {
+  const key = norm(exercise);
+  const cutoff = toDate(before).getTime();
+  const last = strength
+    .filter((w) => toDate(w.date).getTime() < cutoff && w.sets.some((s) => s.completed && norm(s.exercise) === key))
+    .sort((a, b) => toDate(b.date) - toDate(a.date))[0];
+  if (!last) return [];
+  return last.sets.filter((s) => s.completed && norm(s.exercise) === key).map((s) => ({ weightKg: s.weightKg, reps: s.reps, rir: s.rir }));
+}
+
+/** Exercises ordered by how often they were trained (for the picker), then alphabetically. */
+export function knownExercises(strength) {
+  const count = new Map();
+  for (const w of strength) for (const s of w.sets) {
+    const name = s.exercise.trim();
+    if (name) count.set(name, (count.get(name) || 0) + 1);
+  }
+  return [...count.entries()].sort((a, b) => b[1] - a[1] || localeCompare(a[0], b[0])).map(([name]) => name);
+}
+
+/** Recent distinct training days to repeat, newest first. */
+export function recentTemplates(strength, limit = 6) {
+  const seen = new Set(); const out = [];
+  for (const w of strength.slice().sort((a, b) => toDate(b.date) - toDate(a.date))) {
+    const key = norm(w.trainingDay);
+    if (!key || seen.has(key) || !w.sets.length) continue;
+    seen.add(key); out.push(w);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Turns a past workout into a new session plan: same exercises and set count, values as targets. */
+export function sessionFromWorkout(w, now = new Date()) {
+  const groups = new Map();
+  for (const s of w.sets) {
+    const k = norm(s.exercise);
+    if (!groups.has(k)) groups.set(k, newExercise(s.exercise, []));
+    // Values stay empty: the previous workout shows as grey suggestion and is taken over on ✓.
+    groups.get(k).sets.push(newSet());
+  }
+  return newSession({ name: w.trainingDay, exercises: [...groups.values()] }, now);
+}
+
+export function sessionStats(session) {
+  let done = 0; let volume = 0; let open = 0;
+  for (const ex of session.exercises) for (const s of ex.sets) {
+    if (s.done) { done++; volume += (s.weightKg || 0) * (s.reps || 0); } else open++;
+  }
+  return { done, open, volume };
+}
+
+/** Builds the strength workout to store. Only ticked sets with reps are kept. */
+export function sessionToWorkout(session, end = new Date()) {
+  const sets = [];
+  for (const ex of session.exercises) {
+    let n = 0;
+    for (const s of ex.sets) {
+      if (!s.done || !(s.reps > 0)) continue;
+      n++;
+      sets.push(makeStrengthSet({ exercise: ex.name, setNumber: n, reps: Math.round(s.reps), weightKg: s.weightKg ?? 0, rir: s.rir ?? null, completed: true }));
+    }
+  }
+  const minutes = Math.max(1, Math.round((toDate(end) - toDate(session.startedAt)) / 60000));
+  return { date: session.startedAt, programName: '', trainingDay: session.name.trim() || 'Krafttraining', sets, notes: `Live-Training · ${minutes} min`, durationMinutes: minutes };
+}
+
+export function formatClock(totalSeconds) {
+  const s = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
+}

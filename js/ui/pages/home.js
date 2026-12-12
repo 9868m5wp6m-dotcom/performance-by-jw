@@ -7,6 +7,8 @@ import { competitionPreparation } from '../../core/analytics/race.js';
 import { weighInStatus } from '../../core/analytics/nutrition.js';
 import { MEASUREMENT_KINDS } from '../../core/model.js';
 import { storageBanner, demoBanner } from './shared.js';
+import { loadSession } from './live.js';
+import { sessionStats } from '../../core/live.js';
 
 function greeting(now) {
   const h = now.getHours();
@@ -20,15 +22,15 @@ export function dueReminders(data, reminders, now = new Date()) {
   const minutes = now.getHours() * 60 + now.getMinutes();
   const at = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return h * 60 + (m || 0); };
   if (reminders.dailyCheckIn?.enabled && minutes >= at(reminders.dailyCheckIn.time) && !data.wellness.some((c) => dayKey(c.date) === today)) {
-    out.push({ id: 'checkin', icon: 'heart', title: 'Täglicher Check-in offen', text: 'Wie fühlst du dich heute? Dauert unter einer Minute.', href: '#/recovery/checkin', action: 'Check-in starten' });
+    out.push({ id: 'checkin', icon: 'heart', title: 'Täglicher Check-in offen', text: 'Wie fühlst du dich heute? Dauert unter einer Minute.', href: '#/recovery/checkin?from=home', action: 'Check-in starten' });
   }
   const sw = reminders.swimDocumentation;
   if (sw?.enabled && sw.weekdays?.includes(now.getDay()) && minutes >= at(sw.time) && !data.swims.some((s) => !s.planned && dayKey(s.date) === today)) {
-    out.push({ id: 'swim', icon: 'swim', title: 'Schwimmtraining dokumentieren', text: 'Heute ist ein geplanter Dokumentationstag. Trag die Einheit ein, solange sie frisch ist.', href: '#/training/swim/new', action: 'Einheit erfassen' });
+    out.push({ id: 'swim', icon: 'swim', title: 'Schwimmtraining dokumentieren', text: 'Heute ist ein geplanter Dokumentationstag. Trag die Einheit ein, solange sie frisch ist.', href: '#/training/swim/new?from=home', action: 'Einheit erfassen' });
   }
   const weigh = weighInStatus(data.measurements, now);
   if (!weigh.done && now.getDay() !== 1) {
-    out.push({ id: 'weigh', icon: 'scale', title: `Wiegen diese Woche: ${weigh.count} von ${weigh.target}`, text: 'Für einen Wochenmittelwert braucht es mindestens zwei Messungen pro Woche.', href: '#/body/new', action: 'Gewicht eintragen' });
+    out.push({ id: 'weigh', icon: 'scale', title: `Wiegen diese Woche: ${weigh.count} von ${weigh.target}`, text: 'Für einen Wochenmittelwert braucht es mindestens zwei Messungen pro Woche.', href: '#/body/new?from=home', action: 'Gewicht eintragen' });
   }
   return out;
 }
@@ -67,17 +69,18 @@ export function renderHome(view, { repo }) {
         <p class="muted small">Alle Daten bleiben ausschließlich in diesem Browser auf deinem Gerät. Es gibt kein Konto und keinen Server.</p>
         <div class="btn-row"><a class="btn primary" href="#/profile/edit">Profil einrichten</a><a class="btn" href="#/training/swim/new">Erste Einheit erfassen</a><a class="btn" href="#/profile/import">Daten importieren</a><a class="btn ghost" href="#/profile/demo">Beispieldaten ansehen</a></div>
       </div>` : ''}
+    ${liveBanner(repo)}
     ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p><a class="btn small primary" href="${r.href}">${r.action}</a></div></div>`)}
 
     <div class="card">
       <div class="card-head"><h2>Schnell erfassen</h2></div>
       <div class="fab-row">
-        <a class="btn" href="#/training/swim/new">${icon('swim')}Schwimmen</a>
-        <a class="btn" href="#/training/strength/new">${icon('strength')}Kraft</a>
-        <a class="btn" href="#/recovery/checkin">${icon('heart')}${todayCheck ? 'Check-in ändern' : 'Check-in'}</a>
-        <a class="btn" href="#/nutrition/meal/new">${icon('food')}Mahlzeit</a>
-        <a class="btn" href="#/body/new">${icon('scale')}Gewicht</a>
-        <a class="btn" href="#/training/races/new">${icon('trophy')}Zeit</a>
+        <a class="btn" href="#/training/swim/new?from=home">${icon('swim')}Schwimmen</a>
+        <a class="btn" href="#/live?from=home">${icon('strength')}Kraft</a>
+        <a class="btn" href="#/recovery/checkin?from=home">${icon('heart')}${todayCheck ? 'Check-in ändern' : 'Check-in'}</a>
+        <a class="btn" href="#/nutrition/meal/new?from=home">${icon('food')}Mahlzeit</a>
+        <a class="btn" href="#/body/new?from=home">${icon('scale')}Gewicht</a>
+        <a class="btn" href="#/training/races/new?from=home">${icon('trophy')}Zeit</a>
       </div>
     </div>
 
@@ -129,3 +132,11 @@ function bodyLine(m) {
 }
 
 export { raw };
+
+function liveBanner(repo) {
+  const live = loadSession(repo);
+  if (!live) return '';
+  const min = Math.max(0, Math.round((Date.now() - toDate(live.startedAt)) / 60000));
+  const st = sessionStats(live);
+  return html`<div class="banner-strip live-banner">${icon('strength')}<div class="grow"><strong>${live.name || 'Krafttraining'} läuft seit ${min} min</strong><p class="muted small">${st.done} Sätze abgehakt · ${fmt(st.volume)} kg Volumen</p><a class="btn small primary" href="#/live?from=home">Fortsetzen</a></div></div>`;
+}

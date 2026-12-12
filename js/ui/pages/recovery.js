@@ -6,7 +6,7 @@ import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
 import { WELLNESS_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS } from '../../core/model.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
-import { bindDelete, demoBanner } from './shared.js';
+import { bindDelete, demoBanner, backTo } from './shared.js';
 
 const series = (data, kind, r) => data.measurements.filter((m) => m.kind === kind && inRange(m.measuredAt, r)).sort((a, b) => toDate(a.measuredAt) - toDate(b.measuredAt));
 
@@ -55,7 +55,7 @@ export function renderCheckIn(view, { repo, params }) {
   const existing = params.query.id ? repo.get('wellness', params.query.id) : repo.data.wellness.find((c) => dayKey(c.date) === dayKey(new Date()));
   const c = existing ? structuredClone(existing) : { id: null, date: iso(new Date()), notes: '' };
   view.innerHTML = String(html`
-    ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: '#/recovery' })}
+    ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/recovery') })}
     <form class="card form" id="ci-form" novalidate>
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(c.date), required: true, max: toDateInput(new Date()) })}
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
@@ -73,7 +73,7 @@ export function renderCheckIn(view, { repo, params }) {
       for (const f of WELLNESS_FIELDS) { if (!v[f.key]) fail(`Bitte „${f.label}“ bewerten.`, f.key); rec[f.key] = Number(v[f.key]); }
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
-      location.hash = '#/recovery';
+      location.hash = backTo(params, '#/recovery');
     } catch (err) { showError(form, err); }
   });
   bindDelete(view, '#delete', { repo, collection: 'wellness', id: c.id, what: 'Check-in', back: '#/recovery' });

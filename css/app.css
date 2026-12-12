@@ -270,3 +270,38 @@ textarea.input { min-height: 84px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (forced-colors: active) { .chart svg path, .chart svg rect, .chart svg circle { forced-color-adjust: auto; } }
 @media print { .nav, .sticky-actions, .btn, .back { display: none !important; } body { background: #fff; color: #000; } .card { border-color: #ccc; background: #fff; } }
+
+/* ---------- Live training ---------- */
+button.list-item { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); font: inherit; text-align: left; cursor: pointer; }
+button.list-item:last-child { border-bottom: 0; }
+body.live-mode .nav { display: none; }
+body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
+.live-head { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px; margin: 0 -4px 10px; padding: calc(var(--safe-t) + 6px) 4px 8px; background: var(--bg); }
+.live-name { flex: 1; min-width: 0; font: inherit; font-size: 1.2rem; font-weight: 750; color: var(--text-primary); background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 6px 8px; }
+.live-name:focus { border-color: var(--border); background: var(--surface-1); outline: none; }
+.live-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.live-stats > div { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; }
+.live-stats strong { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.live-grid { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px 64px 48px; gap: 6px; align-items: center; }
+.live-grid-head { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 0 0 4px; }
+.live-grid-head > span:nth-child(n+3) { text-align: center; }
+.live-row { padding: 4px 0; border-radius: 10px; transition: background 0.15s; }
+.live-row.done { background: rgba(10, 172, 35, 0.12); }
+.live-row .set-no { text-align: center; font-weight: 750; color: var(--text-secondary); }
+.live-row .prev { background: none; border: 0; color: var(--text-muted); font: inherit; font-size: 0.85rem; text-align: left; padding: 8px 2px; font-variant-numeric: tabular-nums; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-row .prev:disabled { cursor: default; }
+.live-in { min-height: 44px; padding: 6px 4px; text-align: center; font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-row.done .live-in { background: transparent; border-color: transparent; }
+.tick { width: 46px; height: 44px; display: grid; place-items: center; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-muted); cursor: pointer; }
+.tick .ic { width: 22px; height: 22px; }
+.live-row.done .tick { background: var(--good); border-color: var(--good); color: #fff; }
+.danger-text { color: #ff8b8c; }
+.rest-bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px calc(10px + var(--safe-b)); background: rgba(21, 24, 33, 0.97); border-top: 1px solid var(--border); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); overflow: hidden; }
+.rest-bar[hidden] { display: none; }
+.rest-progress { position: absolute; left: 0; top: 0; height: 3px; background: var(--accent); transition: width 1s linear; }
+.rest-bar .icon-btn { width: auto; min-width: 52px; border: 1px solid var(--border); font-weight: 700; color: var(--text-primary); }
+.rest-time { display: flex; flex-direction: column; align-items: center; color: var(--text-secondary); }
+.rest-time strong { font-size: 1.6rem; color: var(--text-primary); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.px-list { margin-top: 10px; max-height: 50vh; overflow-y: auto; }
+.live-banner { border-color: rgba(10, 172, 35, 0.45); }
+@media (min-width: 900px) { body.live-mode .nav { display: grid; } }

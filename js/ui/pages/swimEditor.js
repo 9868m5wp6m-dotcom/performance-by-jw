@@ -4,7 +4,7 @@ import { input, select, textarea, checkbox, formValues, showError, readNumber, r
 import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
 import { STROKES, INTENSITIES, INTENSITY_ORDER, makeSwimRep } from '../../core/model.js';
-import { bindDelete } from './shared.js';
+import { bindDelete, backTo } from './shared.js';
 
 const strokeOpts = Object.entries(STROKES);
 const intensityOpts = INTENSITY_ORDER.map((k) => [k, INTENSITIES[k]]);
@@ -50,7 +50,7 @@ export function renderSwimEditor(view, { repo, params }) {
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
   view.innerHTML = String(html`
-    ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: '#/training/swim' + (isPlanned ? '?planned=1' : '') })}
+    ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: backTo(params, '#/training/swim' + (isPlanned ? '?planned=1' : '')) })}
     ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>` : ''}
     <form class="form" id="swim-form" novalidate>
       <div class="card form">
@@ -190,7 +190,7 @@ export function renderSwimEditor(view, { repo, params }) {
       if (!record.reps.length) fail('Bitte mindestens eine Wiederholung erfassen.', 'bCount');
       const saved = await repo.save('swims', record);
       toast('Schwimmeinheit gespeichert.');
-      location.hash = `#/training/swim${saved.planned ? '?planned=1' : ''}`;
+      location.hash = backTo(params, `#/training/swim${saved.planned ? '?planned=1' : ''}`);
     } catch (err) { showError(form, err); }
   });
 

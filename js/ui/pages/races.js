@@ -6,7 +6,7 @@ import { toDateInput, iso, formatDate, toDate } from '../../core/dates.js';
 import { COURSES, RESULT_TYPES } from '../../core/model.js';
 import { competitionPreparation, analyseSplits } from '../../core/analytics/race.js';
 import { TRAINING_TABS } from './training.js';
-import { bindDelete, courseLabel } from './shared.js';
+import { bindDelete, courseLabel, backTo } from './shared.js';
 
 const TYPE_BADGE = { official: 'accent', trainingTest: '', relaySplit: 'est' };
 const EVENT_SUGGESTIONS = ['50 m Freistil', '100 m Freistil', '200 m Freistil', '50 m Schmetterling', '100 m Schmetterling', '50 m Rücken', '100 m Rücken', '50 m Brust', '100 m Brust', '100 m Lagen', '200 m Lagen', '4×50 m Freistil Staffel', '4×100 m Freistil Staffel'];
@@ -49,7 +49,7 @@ export function renderRaceEditor(view, { repo, params }) {
   const events = [...new Set([...repo.data.races.map((x) => x.event), ...EVENT_SUGGESTIONS])];
   const splits = existing ? analyseSplits(existing) : null;
   view.innerHTML = String(html`
-    ${topbar(existing ? `${r.event} · ${fmtSwimTime(r.timeSeconds)} s` : 'Zeit erfassen', { back: '#/training/races' })}
+    ${topbar(existing ? `${r.event} · ${fmtSwimTime(r.timeSeconds)} s` : 'Zeit erfassen', { back: backTo(params, '#/training/races') })}
     <datalist id="event-list">${events.map((e) => html`<option value="${e}"></option>`)}</datalist>
     <form class="card form" id="race-form" novalidate>
       ${input({ label: 'Disziplin', name: 'event', value: r.event, required: true, list: 'event-list' })}
@@ -74,7 +74,7 @@ export function renderRaceEditor(view, { repo, params }) {
         reactionSeconds: readNumber(v.reaction, { field: 'reaction', label: 'Reaktionszeit', min: 0.01, max: 2.99 }), taperState: v.taperState, conditions: v.conditions };
       await repo.save('races', record);
       toast('Ergebnis gespeichert.');
-      location.hash = '#/training/races';
+      location.hash = backTo(params, '#/training/races');
     } catch (err) { showError(form, err); }
   });
   bindDelete(view, '#delete', { repo, collection: 'races', id: r.id, what: 'Ergebnis', back: '#/training/races' });

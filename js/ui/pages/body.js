@@ -7,7 +7,7 @@ import { fmt, isNum, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatDateTime, toDate, lastDays, inRange } from '../../core/dates.js';
 import { BODY_KINDS, MEASUREMENT_KINDS, ORIGIN_LABELS } from '../../core/model.js';
 import { bodyComposition, weeklyBodyWeight, weighInStatus } from '../../core/analytics/nutrition.js';
-import { demoBanner } from './shared.js';
+import { demoBanner, backTo } from './shared.js';
 
 export function renderBody(view, { repo, params }) {
   const data = repo.snapshot();
@@ -44,10 +44,10 @@ export function renderBody(view, { repo, params }) {
   `);
 }
 
-export function renderBodyEntry(view, { repo }) {
+export function renderBodyEntry(view, { repo, params }) {
   const now = new Date();
   view.innerHTML = String(html`
-    ${topbar('Körpermessung', { back: '#/body' })}
+    ${topbar('Körpermessung', { back: backTo(params, '#/body') })}
     <form class="card form" id="b-form" novalidate>
       <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(now), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`, required: true })}</div>
       ${input({ label: 'Körpergewicht (kg)', name: 'bodyWeight', type: 'decimal', hint: 'Möglichst morgens nüchtern, gleiche Waage.' })}
@@ -70,7 +70,7 @@ export function renderBodyEntry(view, { repo }) {
       if (!recs.length) fail('Bitte mindestens einen Wert eintragen.', 'bodyWeight');
       await repo.saveMany('measurements', recs);
       toast(`${recs.length} Messwert${recs.length > 1 ? 'e' : ''} gespeichert.`);
-      location.hash = '#/body';
+      location.hash = backTo(params, '#/body');
     } catch (err) { showError(form, err); }
   });
   return { keep: true };

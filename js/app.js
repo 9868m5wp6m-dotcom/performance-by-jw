@@ -36,6 +36,7 @@ function match(hash) {
 
 async function render({ scroll = true } = {}) {
   const { route, params } = match(location.hash);
+  document.body.classList.remove('live-mode');
   renderNav(route.section);
   const ctx = { repo, params, rerender: () => render({ scroll: false }) };
   try {

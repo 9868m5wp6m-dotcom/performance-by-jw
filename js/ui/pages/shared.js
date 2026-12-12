@@ -2,6 +2,9 @@
 import { html, icon, confirmDialog, toast } from '../dom.js';
 import { daysBetween } from '../../core/dates.js';
 
+/** Back/after-save target: pages opened from the home screen's quick actions return home. */
+export const backTo = (params, fallback) => (params?.query?.from === 'home' ? '#/home' : fallback);
+
 export function demoBanner(repo) {
   if (repo.mode !== 'demo') return '';
   return html`<div class="banner-strip demo" role="note">${icon('flask')}<div class="grow"><strong>Demo-Modus mit Beispieldaten</strong>
