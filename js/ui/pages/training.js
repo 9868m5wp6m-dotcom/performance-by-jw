@@ -6,10 +6,12 @@ import { formatDate, formatWeekdayDate, lastDays, toDate } from '../../core/date
 import { completedMeters, plannedMeters, completedSetCount, completedTonnageKg, INTENSITIES, INTENSITY_ORDER, STROKES } from '../../core/model.js';
 import { trainingSummary, weeklyTrainingTrend, trainingLoadReview, swimPerformanceSummary, strengthExerciseSummaries, swimTrainingQuality } from '../../core/analytics/training.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
-import { demoBanner } from './shared.js';
+import { demoBanner, hrBadge } from './shared.js';
+import { activityFor, sportKind } from '../../core/import/whoop.js';
+import { formatTime } from '../../core/dates.js';
 
 export const TRAINING_TABS = [
-  ['#/training', 'Übersicht'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
+  ['#/training', 'Übersicht'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'], ['#/training/routines', 'Routinen'],
   ['#/training/vbt', 'VBT'], ['#/training/plan', 'Plan'], ['#/training/races', 'Wettkampf']
 ];
 
@@ -63,6 +65,7 @@ export function renderTrainingOverview(view, { repo }) {
     <div class="card"><h2>Intensitätsverteilung (28 Tage)</h2>
       ${intensity.length ? html`<div class="stack">${intensity.map((v) => progress(INTENSITIES[v.intensity], `${fmt(v.meters)} m · ${fmt((v.meters / totalI) * 100)} %`, (v.meters / totalI) * 100))}</div>` : emptyState('Keine absolvierten Wiederholungen im Zeitraum.')}
     </div>
+    ${recentActivities(repo)}
   `);
 }
 
@@ -78,7 +81,7 @@ export function renderSwimList(view, { repo, params }) {
     </div>
     <div class="card">${swims.length ? html`<ul class="list">${swims.map((s) => {
       const timed = s.reps.filter((r) => r.completed && isNum(r.actualSeconds)).length;
-      return html`<li><a class="list-item" href="#/training/swim/${s.id}"><div class="li-main"><div class="li-title">${s.title}</div>
+      return html`<li><a class="list-item" href="#/training/swim/${s.id}"><div class="li-main"><div class="li-title">${s.title}${showPlanned ? '' : hrBadge(activityFor(s, 'swim', repo.data.activities))}</div>
         <div class="li-sub">${formatWeekdayDate(s.date)} · ${s.courseMeters}-m-Becken · ${s.reps.length} Wdh.${timed ? ` · ${timed} getimt` : ''}${isNum(s.rpe) ? ` · RPE ${s.rpe}` : ''}</div></div>
         <div class="li-value">${fmt(showPlanned ? plannedMeters(s) : completedMeters(s))} m</div><span class="chev">${icon('chevron')}</span></a></li>`;
     })}</ul>` : emptyState(showPlanned ? 'Keine geplanten Schwimmeinheiten.' : 'Noch keine Schwimmeinheit dokumentiert.', { href: '#/training/swim/new', label: 'Einheit erfassen' })}</div>
@@ -97,7 +100,7 @@ export function renderStrengthList(view, { repo }) {
     ${exercises.length ? html`<div class="card"><h2>Übungen (8 Wochen)</h2><div class="table-wrap"><table><thead><tr><th>Übung</th><th class="num">Sätze</th><th class="num">Bestes Gewicht</th><th class="num">e1RM</th><th class="num">Zuletzt</th></tr></thead>
       <tbody>${exercises.map((e) => html`<tr><td>${e.exercise}</td><td class="num">${e.completedSets}</td><td class="num">${fmt(e.bestWeightKg, 1)} kg</td><td class="num">${isNum(e.bestEstimatedOneRepMaxKg) ? `${fmt(e.bestEstimatedOneRepMaxKg, 1)} kg` : '—'}</td><td class="num">${formatDate(e.latestDate)}</td></tr>`)}</tbody></table></div>
       <p class="note">e1RM nach Epley, nur aus abgeschlossenen Sätzen mit höchstens 12 Wiederholungen – eine Schätzung, kein getesteter Maximalwert.</p></div>` : ''}
-    <div class="card">${list.length ? html`<ul class="list">${list.map((w) => html`<li><a class="list-item" href="#/training/strength/${w.id}"><div class="li-main"><div class="li-title">${w.trainingDay}${w.origin === 'hevy' ? html` <span class="badge accent">Hevy</span>` : ''}</div>
+    <div class="card">${list.length ? html`<ul class="list">${list.map((w) => html`<li><a class="list-item" href="#/training/strength/${w.id}"><div class="li-main"><div class="li-title">${w.trainingDay}${w.origin === 'hevy' ? html` <span class="badge accent">Hevy</span>` : ''}${hrBadge(activityFor(w, 'strength', repo.data.activities))}</div>
         <div class="li-sub">${formatWeekdayDate(w.date)} · ${completedSetCount(w)} Arbeitssätze · ${fmt(completedTonnageKg(w))} kg${vbtCount.get(w.id) ? ` · ${vbtCount.get(w.id)} VBT-Wdh.` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
       : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}</div>
   `);
@@ -129,3 +132,19 @@ export function renderVBT(view, { repo, params }) {
 }
 
 export { STROKES, mean, noteList };
+
+function recentActivities(repo) {
+  const acts = repo.data.activities.slice().sort((a, b) => new Date(b.start) - new Date(a.start)).slice(0, 8);
+  if (!acts.length) return '';
+  const linked = (a) => {
+    const kind = sportKind(a.sport);
+    const pool = kind === 'swim' ? repo.data.swims.filter((s) => !s.planned) : repo.data.strength;
+    const rec = pool.find((r) => activityFor(r, kind === 'swim' ? 'swim' : 'strength', [a]) === a);
+    return rec ? (kind === 'swim' ? `#/training/swim/${rec.id}` : `#/training/strength/${rec.id}`) : null;
+  };
+  return html`<div class="card"><h2>${icon('heart')} WHOOP-Workouts</h2>
+    <ul class="list">${acts.map((a) => { const href = linked(a); const body = html`<div class="li-main"><div class="li-title">${a.sport}</div><div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((new Date(a.end) - new Date(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)}${href ? ' · zugeordnet' : ''}</div></div><div class="li-value">${a.averageHeartRate ? `Ø ${a.averageHeartRate}` : '—'}<span class="tiny muted"> bpm</span></div>`;
+      return href ? html`<li><a class="list-item" href="${href}">${body}<span class="chev">${icon('chevron')}</span></a></li>` : html`<li><div class="list-item">${body}</div></li>`; })}</ul>
+    <p class="note">Herzfrequenz, Strain und Zonen kommen aus WHOOP und werden deinen Trainings automatisch zugeordnet (Start innerhalb von 2 Stunden). Den Verlauf der Herzfrequenz stellt WHOOP nicht bereit, nur Durchschnitt, Maximum und Zonen.</p></div>`;
+}
+

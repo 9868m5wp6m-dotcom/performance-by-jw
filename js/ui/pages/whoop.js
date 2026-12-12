@@ -16,8 +16,9 @@ export function renderWhoop(view, { repo, rerender }) {
     ${repo.mode === 'demo' ? html`<div class="banner-strip warn">${icon('info')}<div class="grow small">Im Demo-Modus ist die WHOOP-Verbindung ausgeschaltet. Wechsle zu deinen echten Daten.</div></div>` : ''}
     <div class="card"><div class="card-head"><h2>${icon('heart')} Verbindung</h2><span class="badge ${connected ? 'good' : ''}">${connected ? 'verbunden' : 'nicht verbunden'}</span></div>
       ${connected ? html`
-        <div class="metrics">${metric('Letzter Abruf', s.lastSyncAt ? formatDateTime(s.lastSyncAt) : '—')}${metric('Neue Werte', last ? fmt(last.queued) : '—')}${metric('Schon vorhanden', last ? fmt(last.duplicates) : '—')}</div>
-        <p class="muted small">Die App holt beim Öffnen automatisch neue Werte, wenn der letzte Abruf älter als 6 Stunden ist: Recovery, HRV, Ruhepuls, Schlaf, Atemfrequenz, Strain und Energieverbrauch.</p>
+        <div class="metrics">${metric('Letzter Abruf', s.lastSyncAt ? formatDateTime(s.lastSyncAt) : '—')}${metric('Neue Werte', last ? fmt(last.queued) : '—')}${metric('Schon vorhanden', last ? fmt(last.duplicates) : '—')}${metric('Workouts mit Herzfrequenz', fmt(repo.data.activities.length))}</div>
+        ${last?.workoutsMissing ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">Workouts konnten nicht abgerufen werden. Wahrscheinlich fehlt die Freigabe dafür: Bitte unten auf <strong>„Neu verbinden“</strong> tippen und bei WHOOP alles erlauben.</div></div>` : ''}
+        <p class="muted small">Die App holt beim Öffnen automatisch neue Werte, wenn der letzte Abruf älter als 6 Stunden ist: Recovery, HRV, Ruhepuls, Schlaf, Atemfrequenz, Strain und Energieverbrauch – und deine Workouts mit Herzfrequenz, Strain und Herzfrequenz-Zonen. Die Workouts werden automatisch deinen eingetragenen Kraft- und Schwimmtrainings zugeordnet.</p>
         <div class="btn-row"><button class="btn primary" id="w-sync" ${repo.mode === 'demo' ? 'disabled' : ''}>${icon('download')}Jetzt abrufen</button><button class="btn" id="w-sync90" ${repo.mode === 'demo' ? 'disabled' : ''}>Letzte 90 Tage abrufen</button><button class="btn danger" id="w-off">Trennen</button></div>`
       : html`<p class="muted small">Einmal einrichten, dann kommen deine WHOOP-Werte automatisch in die App. Deine Daten werden nur auf diesem Gerät gespeichert. Der Zwischendienst leitet nur weiter und speichert nichts.</p>`}
       ${!connected && s.lastError ? html`<details style="margin-top:10px"><summary class="small">Letzte Fehlermeldung von WHOOP (${formatDateTime(s.lastError.at)})</summary><pre class="small" style="white-space:pre-wrap;word-break:break-word">${s.lastError.status} ${s.lastError.body}</pre></details>` : ''}
@@ -60,7 +61,8 @@ export function renderWhoop(view, { repo, rerender }) {
     btn.disabled = true; btn.textContent = 'Rufe ab …';
     try {
       const r = await syncWhoop(repo, { days });
-      toast(r.approved ? `${r.approved} neue Werte übernommen.` : r.queuedForReview ? `${r.queuedForReview} neue Werte warten unter Import auf Freigabe.` : 'Keine neuen Werte.', { ms: 5000 });
+      const values = r.approved ? `${r.approved} neue Werte übernommen` : r.queuedForReview ? `${r.queuedForReview} neue Werte warten unter Import auf Freigabe` : 'keine neuen Tageswerte';
+      toast(`${values} · ${r.activities} Workouts mit Herzfrequenz abgeglichen.`, { ms: 6000 });
     } catch (e) { toast(e.message, { error: true, ms: 6000 }); }
     rerender();
   };

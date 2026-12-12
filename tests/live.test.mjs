@@ -47,3 +47,36 @@ test('clock formatting', () => {
   assert.equal(formatClock(3725), '1:02:05');
   assert.equal(formatClock(-3), '0:00');
 });
+
+import { sessionFromRoutine, routineExercisesFromWorkout, routinePrograms } from '../js/core/live.js';
+import { validateRoutine, validateActivity } from '../js/core/model.js';
+
+test('routine: from workout, validation, session targets', () => {
+  const ex = routineExercisesFromWorkout(history[0]);
+  assert.deepEqual(ex.map((e) => [e.name, e.sets.length]), [['Kniebeuge', 2], ['Ausfallschritt', 1]], 'only completed sets');
+  const r = { id: 'r1', name: 'Beine', program: 'PPL', restSeconds: 150, exercises: ex };
+  validateRoutine(r);
+  assert.throws(() => validateRoutine({ ...r, exercises: [] }));
+  const s = sessionFromRoutine(r);
+  assert.equal(s.routineID, 'r1'); assert.equal(s.restSeconds, 150);
+  assert.deepEqual(s.exercises[0].sets[0].target, { reps: 5, weightKg: 100 });
+  assert.equal(s.exercises[0].sets[0].reps, null, 'targets are suggestions, not values');
+  s.exercises[0].sets[0] = { ...s.exercises[0].sets[0], reps: 5, weightKg: 100, done: true };
+  const w = sessionToWorkout(s);
+  assert.equal(w.routineID, 'r1'); assert.equal(w.programName, 'PPL');
+});
+
+test('routine programs mark the next routine in rotation', () => {
+  const routines = [{ id: 'p', name: 'Push', program: 'PPL', order: 0, exercises: [] }, { id: 'q', name: 'Pull', program: 'PPL', order: 1, exercises: [] }, { id: 'l', name: 'Beine', program: 'PPL', order: 2, exercises: [] }, { id: 'x', name: 'Mobility', order: 3, exercises: [] }];
+  const none = routinePrograms(routines, []);
+  assert.equal(none[0].nextID, 'p');
+  assert.equal(none[1].name, 'Ohne Programm'); assert.equal(none[1].nextID, null);
+  const done = routinePrograms(routines, [{ date: '2026-12-01T10:00:00Z', routineID: 'p', sets: [] }, { date: '2026-12-03T10:00:00Z', routineID: 'l', sets: [] }]);
+  assert.equal(done[0].nextID, 'p', 'after the last routine the program starts again');
+  assert.ok(done[0].routines.find((r) => r.id === 'l').lastDoneAt);
+});
+
+test('activity validation', () => {
+  validateActivity({ origin: 'whoop', externalID: 'whoop:workout:1', start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z', averageHeartRate: 120, maxHeartRate: 170, strain: 9 });
+  assert.throws(() => validateActivity({ origin: 'whoop', externalID: 'x', start: '2026-12-01T11:00:00Z', end: '2026-12-01T10:00:00Z' }));
+});

@@ -5,7 +5,8 @@ import { fmt, uuid, localeCompare, isNum } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate, addSeconds, toDate } from '../../core/dates.js';
 import { makeStrengthSet, completedSetCount, completedTonnageKg, epley, validateVBT } from '../../core/model.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
-import { bindDelete } from './shared.js';
+import { bindDelete, activityCard } from './shared.js';
+import { activityFor } from '../../core/import/whoop.js';
 
 const rirOpts = [['', '–'], ...Array.from({ length: 11 }, (_, i) => [String(i), String(i)])];
 
@@ -37,7 +38,7 @@ export function renderStrengthEditor(view, { repo, params }) {
 
   view.innerHTML = String(html`
     ${topbar(existing ? w.trainingDay : 'Krafttraining erfassen', { back: '#/training/strength' })}
-    ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(w.date)}${w.origin === 'hevy' ? ' · importiert aus Hevy-CSV' : ''}</p>` : ''}
+    ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(w.date)}${w.origin === 'hevy' ? ' · importiert aus Hevy-CSV' : ''}</p>${activityCard(activityFor(w, 'strength', repo.data.activities))}` : ''}
     <datalist id="exercise-list">${known.map((k) => html`<option value="${k}"></option>`)}</datalist>
     <form class="form" id="strength-form" novalidate>
       <div class="card form">
@@ -68,7 +69,7 @@ export function renderStrengthEditor(view, { repo, params }) {
         <p class="muted small">${vbt.length ? `${vbt.length} Wiederholungen mit Geschwindigkeits- oder Leistungswerten.` : 'Noch keine VBT-Werte zu diesem Workout.'}</p></div>` : ''}
       <div class="sticky-actions btn-row">
         <button class="btn primary grow" type="submit">${icon('check')}Speichern</button>
-        ${existing ? html`<button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}
+        ${existing ? html`<a class="btn" href="#/training/routines/new?workout=${w.id}">${icon('list')}Als Routine speichern</a><button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}
       </div>
     </form>`);
 

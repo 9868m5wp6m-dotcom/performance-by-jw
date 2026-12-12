@@ -2,7 +2,7 @@
 // IDs match the CSV import (whoop:<kind>:<cycle day>), so CSV and API never create duplicates.
 import { uuid } from '../util.js';
 import { iso, dayKey, isValidDate } from '../dates.js';
-import { validateMeasurement } from '../model.js';
+import { validateMeasurement, validateActivity } from '../model.js';
 
 const round = (v, d = 0) => Math.round(v * 10 ** d) / 10 ** d;
 const scored = (r) => r && r.score_state === 'SCORED' && r.score;
@@ -40,4 +40,52 @@ export function mapWhoopRecords({ cycles = [], recoveries = [], sleeps = [] }) {
     if (Number.isFinite(s.score.respiratory_rate)) add('respiratoryRate', round(s.score.respiratory_rate, 1), 'rpm', at);
   }
   return { samples, errors };
+}
+
+const ZONES = ['zone_zero_milli', 'zone_one_milli', 'zone_two_milli', 'zone_three_milli', 'zone_four_milli', 'zone_five_milli'];
+
+/** WHOOP workouts → activities (heart rate, strain, energy, HR zones). Unscored workouts are skipped. */
+export function mapWhoopWorkouts(records = []) {
+  const out = []; const errors = [];
+  for (const w of records) {
+    if (!scored(w) || !isValidDate(w.start) || !isValidDate(w.end)) continue;
+    const sc = w.score; const z = sc.zone_durations || sc.zone_duration || {};
+    const a = {
+      id: `whoop-${w.id}`, origin: 'whoop', externalID: `whoop:workout:${w.id}`,
+      sport: String(w.sport_name || (w.sport_id !== undefined ? `Sport ${w.sport_id}` : 'Workout')),
+      start: iso(w.start), end: iso(w.end),
+      strain: Number.isFinite(sc.strain) ? round(sc.strain, 1) : null,
+      averageHeartRate: Number.isFinite(sc.average_heart_rate) ? Math.round(sc.average_heart_rate) : null,
+      maxHeartRate: Number.isFinite(sc.max_heart_rate) ? Math.round(sc.max_heart_rate) : null,
+      kilocalories: Number.isFinite(sc.kilojoule) ? Math.round(sc.kilojoule / 4.184) : null,
+      distanceMeters: Number.isFinite(sc.distance_meter) ? Math.round(sc.distance_meter) : null,
+      percentRecorded: Number.isFinite(sc.percent_recorded) ? round(sc.percent_recorded) : null,
+      zoneMinutes: ZONES.map((k) => (Number.isFinite(z[k]) ? round(z[k] / 60000, 1) : 0)),
+      updatedAt: w.updated_at || null
+    };
+    try { validateActivity(a); out.push(a); } catch (e) { errors.push(`Workout ${dayKey(w.start)}: ${e.message}`); }
+  }
+  return { activities: out, errors };
+}
+
+const STRENGTH_SPORT = /weight|power|lift|strength|functional|crossfit|bodybuild|kraft|gym/i;
+const SWIM_SPORT = /swim|schwimm/i;
+export const sportKind = (sport) => (SWIM_SPORT.test(sport) ? 'swim' : STRENGTH_SPORT.test(sport) ? 'strength' : 'other');
+
+/**
+ * Finds the WHOOP activity belonging to a logged workout: same kind of sport (or unknown),
+ * start within 2 hours of the logged time, closest one wins.
+ */
+export function activityFor(record, kind, activities = []) {
+  const t = new Date(record.date).getTime();
+  let best = null; let bestGap = Infinity;
+  for (const a of activities) {
+    const k = sportKind(a.sport);
+    if (k !== kind && k !== 'other') continue;
+    const s = new Date(a.start).getTime(); const e = new Date(a.end).getTime();
+    const gap = t >= s && t <= e ? 0 : Math.min(Math.abs(t - s), Math.abs(t - e));
+    const penalty = k === kind ? 0 : 30 * 60_000;
+    if (gap <= 2 * 3600_000 && gap + penalty < bestGap) { best = a; bestGap = gap + penalty; }
+  }
+  return best;
 }

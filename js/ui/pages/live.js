@@ -3,7 +3,7 @@
 import { html, icon, topbar, toast, modal, confirmDialog } from '../dom.js';
 import { fmt } from '../../core/util.js';
 import { formatDate, toDate } from '../../core/dates.js';
-import { newSession, newExercise, newSet, previousSets, knownExercises, recentTemplates, sessionFromWorkout, sessionStats, sessionToWorkout, formatClock, REST_CHOICES } from '../../core/live.js';
+import { newSession, newExercise, newSet, previousSets, knownExercises, recentTemplates, sessionFromWorkout, sessionFromRoutine, routinePrograms, sessionStats, sessionToWorkout, formatClock, REST_CHOICES } from '../../core/live.js';
 import { backTo } from './shared.js';
 
 const key = (repo) => `pbjw-live-${repo.mode}`;
@@ -48,19 +48,24 @@ function unlockAudio() {
 // ---------- Start screen ----------
 function renderStart(view, { repo, params, rerender }) {
   const templates = recentTemplates(repo.data.strength);
+  const programs = routinePrograms(repo.data.routines, repo.data.strength);
   view.innerHTML = String(html`
-    ${topbar('Krafttraining', { back: backTo(params, '#/training/strength') })}
-    <div class="card"><h2>${icon('strength')} Training starten</h2>
+    ${topbar('Krafttraining', { back: backTo(params, '#/training/strength'), actions: html`<a class="btn small" href="#/training/routines">${icon('list')}Routinen</a>` })}
+    ${programs.length ? html`<div class="card"><h2>${icon('list')} Meine Routinen</h2>
+      ${programs.map((p) => html`${programs.length > 1 || p.name !== 'Ohne Programm' ? html`<h3>${p.name}</h3>` : ''}<ul class="list">${p.routines.map((r) => html`<li><button class="list-item" type="button" data-routine="${r.id}"><div class="li-main"><div class="li-title">${r.name}${r.id === p.nextID ? html` <span class="badge good">als Nächstes</span>` : ''}</div><div class="li-sub">${r.exercises.length} ${r.exercises.length === 1 ? 'Übung' : 'Übungen'} · ${r.exercises.reduce((a, e) => a + e.sets.length, 0)} Sätze${r.lastDoneAt ? ` · zuletzt ${formatDate(r.lastDoneAt)}` : ''}</div></div><span class="btn small primary" aria-hidden="true">Start</span></button></li>`)}</ul>`)}
+    </div>` : html`<div class="banner-strip">${icon('list')}<div class="grow"><strong>Tipp: Routinen anlegen</strong><p class="muted small">Lege dein Trainingsprogramm einmal als Routinen an (z. B. „Push“, „Pull“, „Beine“). Dann startest du hier mit einem Tipp – Übungen, Sätze und Zielgewichte sind schon drin.</p><a class="btn small primary" href="#/training/routines/new">Erste Routine anlegen</a></div></div>`}
+    <div class="card"><h2>${icon('strength')} Freies Training</h2>
       <div class="field"><label for="lv-name">Name</label><input class="input" id="lv-name" value="Krafttraining" autocomplete="off"></div>
       <button class="btn primary block" id="lv-empty" style="margin-top:10px">${icon('plus')}Leeres Training starten</button>
     </div>
-    ${templates.length ? html`<div class="card"><h2>Letztes Training wiederholen</h2>
+    ${templates.length ? html`<div class="card"><h2>Früheres Training wiederholen</h2>
       <p class="muted small">Gleiche Übungen und Satzanzahl. Die Werte vom letzten Mal stehen grau daneben – mit ✓ übernimmst du sie, oder du tippst neue ein.</p>
-      <ul class="list">${templates.map((w) => html`<li><button class="list-item" data-tpl="${w.id}" type="button"><div class="li-main"><div class="li-title">${w.trainingDay}</div><div class="li-sub">${formatDate(w.date)} · ${[...new Set(w.sets.map((s) => s.exercise))].length} Übungen · ${w.sets.length} Sätze</div></div><span class="chev">${icon('chevron')}</span></button></li>`)}</ul></div>` : ''}
+      <ul class="list">${templates.map((w) => html`<li><button class="list-item" data-tpl="${w.id}" type="button"><div class="li-main"><div class="li-title">${w.trainingDay}</div><div class="li-sub">${formatDate(w.date)} · ${[...new Set(w.sets.map((s) => s.exercise))].length} Übung(en) · ${w.sets.length} Sätze</div></div><span class="chev">${icon('chevron')}</span></button></li>`)}</ul></div>` : ''}
     <p class="note" style="text-align:center"><a href="#/training/strength/new">Training nachträglich als Formular erfassen</a></p>`);
   const start = (session) => { storeSession(repo, session); rerender(); };
   view.querySelector('#lv-empty').addEventListener('click', () => start(newSession({ name: view.querySelector('#lv-name').value || 'Krafttraining' })));
   for (const b of view.querySelectorAll('[data-tpl]')) b.addEventListener('click', () => start(sessionFromWorkout(repo.get('strength', b.dataset.tpl))));
+  for (const b of view.querySelectorAll('[data-routine]')) b.addEventListener('click', () => start(sessionFromRoutine(repo.get('routines', b.dataset.routine))));
 }
 
 // ---------- Live screen ----------
@@ -110,11 +115,13 @@ export function renderLive(view, ctx) {
         <div class="live-grid live-grid-head"><span>Satz</span><span>Vorher</span><span>kg</span><span>Wdh.</span><span aria-hidden="true">${icon('check', { size: 14 })}</span></div>
         ${ex.sets.map((s, i) => {
           const p = prev[i];
+          const t = s.target || {};
+          const phKg = t.weightKg ?? p?.weightKg; const phReps = t.reps ?? p?.reps;
           return html`<div class="live-grid live-row ${s.done ? 'done' : ''}" data-set="${s.id}">
             <span class="set-no">${i + 1}</span>
             <button type="button" class="prev" data-act="use-prev" ${p ? '' : 'disabled'} aria-label="${p ? `Vorher ${kg(p.weightKg)} kg mal ${p.reps} übernehmen` : 'Kein Vorwert'}">${p ? `${kg(p.weightKg)} × ${p.reps}` : '—'}</button>
-            <input class="input live-in" inputmode="decimal" data-f="weightKg" value="${kg(s.weightKg)}" placeholder="${p ? kg(p.weightKg) : 'kg'}" aria-label="Gewicht Satz ${i + 1}">
-            <input class="input live-in" inputmode="numeric" data-f="reps" value="${s.reps ?? ''}" placeholder="${p ? String(p.reps) : 'Wdh.'}" aria-label="Wiederholungen Satz ${i + 1}">
+            <input class="input live-in" inputmode="decimal" data-f="weightKg" value="${kg(s.weightKg)}" placeholder="${phKg !== undefined && phKg !== null ? kg(phKg) : 'kg'}" aria-label="Gewicht Satz ${i + 1}">
+            <input class="input live-in" inputmode="numeric" data-f="reps" value="${s.reps ?? ''}" placeholder="${phReps ? String(phReps) : 'Wdh.'}" aria-label="Wiederholungen Satz ${i + 1}">
             <button type="button" class="tick" data-act="tick" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}">${icon('check')}</button>
           </div>`;
         })}
@@ -152,8 +159,8 @@ export function renderLive(view, ctx) {
       unlockAudio();
       const i = ex.sets.indexOf(set); const p = prevFor(ex.name)[i];
       if (!set.done) {
-        if (set.weightKg === null) set.weightKg = p?.weightKg ?? ex.sets[i - 1]?.weightKg ?? 0;
-        if (set.reps === null) set.reps = p?.reps ?? ex.sets[i - 1]?.reps ?? null;
+        if (set.weightKg === null) set.weightKg = set.target?.weightKg ?? p?.weightKg ?? ex.sets[i - 1]?.weightKg ?? 0;
+        if (set.reps === null) set.reps = set.target?.reps ?? p?.reps ?? ex.sets[i - 1]?.reps ?? null;
         if (!(set.reps > 0)) { toast('Bitte erst die Wiederholungen eintragen.', { error: true }); btn.closest('[data-set]').querySelector('[data-f="reps"]').focus(); return; }
         set.done = true;
         session.rest = { until: Date.now() + session.restSeconds * 1000, total: session.restSeconds };
@@ -162,7 +169,8 @@ export function renderLive(view, ctx) {
       const p = prevFor(ex.name)[ex.sets.indexOf(set)];
       if (p) { set.weightKg = p.weightKg; set.reps = p.reps; }
     } else if (act === 'add-set' && ex) {
-      ex.sets.push(newSet(ex.sets[ex.sets.length - 1] || prevFor(ex.name)[0] || {}));
+      const last = ex.sets[ex.sets.length - 1];
+      ex.sets.push(newSet(last || prevFor(ex.name)[0] || {}, last?.target || null));
     } else if (act === 'del-set' && ex) {
       ex.sets.pop();
     } else if (act === 'ex-menu' && ex) {
@@ -243,7 +251,7 @@ export function renderLive(view, ctx) {
 }
 
 /** Exercise picker: search known exercises or create a new one. Resolves to a name or null. */
-function pickExercise(repo, current = '') {
+export function pickExercise(repo, current = '') {
   const all = knownExercises(repo.data.strength);
   return modal(html`<h2>${current ? 'Übung umbenennen' : 'Übung hinzufügen'}</h2>
     <input class="input" id="px-q" placeholder="Suchen oder neue Übung eingeben" value="${current}" autocomplete="off" autofocus>
@@ -261,7 +269,8 @@ function pickExercise(repo, current = '') {
           ${!term && !all.length ? html`<p class="muted small">Tippe den Namen deiner ersten Übung ein, z. B. „Kniebeuge“.</p>` : ''}`);
       };
       q.addEventListener('input', draw);
-      q.addEventListener('keydown', (e) => { if (e.key === 'Enter' && q.value.trim()) close(q.value.trim()); });
+      // preventDefault: otherwise the Enter key also "clicks" the button that gets focus back and reopens the picker.
+      q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); if (q.value.trim()) close(q.value.trim()); } });
       list.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) close(b.dataset.pick); });
       draw();
     }

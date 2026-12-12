@@ -283,3 +283,27 @@ export function defaultReminders() {
     swimDocumentation: { enabled: true, weekdays: [4, 0], time: '20:00' } // 4 = Donnerstag, 0 = Sonntag
   };
 }
+
+// ---------- Gym routines (templates for live training) ----------
+export function validateRoutine(r) {
+  if (!nonEmpty(r.name)) fail('Bitte einen Namen für die Routine angeben.', 'name');
+  if (!Array.isArray(r.exercises) || !r.exercises.length) fail('Eine Routine braucht mindestens eine Übung.', 'exercises');
+  if (!optNum(r.restSeconds) && !(Number.isInteger(r.restSeconds) && r.restSeconds >= 0 && r.restSeconds <= 900)) fail('Pausenzeit muss zwischen 0 und 900 Sekunden liegen.', 'restSeconds');
+  r.exercises.forEach((ex, i) => {
+    if (!nonEmpty(ex.name)) fail(`Übung ${i + 1}: Name fehlt.`, 'exercises');
+    if (!Array.isArray(ex.sets) || !ex.sets.length) fail(`${ex.name}: mindestens ein Satz.`, 'exercises');
+    for (const s of ex.sets) {
+      if (!optNum(s.reps) && !(Number.isInteger(s.reps) && s.reps > 0 && s.reps <= 200)) fail(`${ex.name}: Wiederholungen müssen eine positive ganze Zahl sein.`, 'exercises');
+      if (!optNum(s.weightKg) && !(isNum(s.weightKg) && s.weightKg >= 0 && s.weightKg <= 1000)) fail(`${ex.name}: Gewicht muss zwischen 0 und 1000 kg liegen.`, 'exercises');
+    }
+  });
+}
+
+// ---------- Wearable activities (e.g. WHOOP workouts with heart rate) ----------
+export function validateActivity(a) {
+  if (!nonEmpty(a.origin) || !nonEmpty(a.externalID)) fail('Herkunft fehlt.', 'origin');
+  if (!isValidDate(a.start) || !isValidDate(a.end) || new Date(a.end) < new Date(a.start)) fail('Ungültiger Zeitraum.', 'start');
+  for (const key of ['averageHeartRate', 'maxHeartRate']) if (!optNum(a[key]) && !(isNum(a[key]) && a[key] > 20 && a[key] < 260)) fail('Herzfrequenz unplausibel.', key);
+  if (!optNum(a.strain) && !(isNum(a.strain) && a.strain >= 0 && a.strain <= 21)) fail('Strain muss zwischen 0 und 21 liegen.', 'strain');
+}
+

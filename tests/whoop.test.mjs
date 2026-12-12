@@ -94,3 +94,23 @@ test('worker forwards read-only API calls with the bearer token', async () => {
     assert.equal(calls[0].init.headers.Authorization, 'Bearer tok.en');
   });
 });
+
+import { mapWhoopWorkouts, activityFor, sportKind } from '../js/core/import/whoop.js';
+
+test('maps WHOOP workouts with heart rate and zones, matches them to logged training', () => {
+  const { activities, errors } = mapWhoopWorkouts([
+    { id: 'w1', start: '2026-12-10T16:05:00.000Z', end: '2026-12-10T17:10:00.000Z', sport_name: 'weightlifting', score_state: 'SCORED', score: { strain: 9.84, average_heart_rate: 118.4, max_heart_rate: 168, kilojoule: 1673.6, percent_recorded: 100, zone_durations: { zone_zero_milli: 600000, zone_one_milli: 1200000, zone_two_milli: 1500000, zone_three_milli: 450000, zone_four_milli: 150000, zone_five_milli: 0 } } },
+    { id: 'w2', start: '2026-12-11T06:00:00.000Z', end: '2026-12-11T07:00:00.000Z', sport_name: 'swimming', score_state: 'SCORED', score: { strain: 12, average_heart_rate: 140, max_heart_rate: 182, kilojoule: 2000 } },
+    { id: 'w3', start: '2026-12-11T09:00:00.000Z', end: '2026-12-11T09:30:00.000Z', sport_name: 'running', score_state: 'PENDING_SCORE' }
+  ]);
+  assert.deepEqual(errors, []);
+  assert.equal(activities.length, 2);
+  const lift = activities[0];
+  assert.equal(lift.id, 'whoop-w1'); assert.equal(lift.averageHeartRate, 118); assert.equal(lift.kilocalories, 400); assert.equal(lift.strain, 9.8);
+  assert.deepEqual(lift.zoneMinutes, [10, 20, 25, 7.5, 2.5, 0]);
+  assert.equal(sportKind('weightlifting'), 'strength'); assert.equal(sportKind('swimming'), 'swim'); assert.equal(sportKind('running'), 'other');
+  assert.equal(activityFor({ date: '2026-12-10T16:00:00.000Z' }, 'strength', activities)?.id, 'whoop-w1', 'logged 5 min before WHOOP start');
+  assert.equal(activityFor({ date: '2026-12-11T06:20:00.000Z' }, 'swim', activities)?.id, 'whoop-w2');
+  assert.equal(activityFor({ date: '2026-12-11T06:20:00.000Z' }, 'strength', activities), null, 'a swim is never matched to a gym session');
+  assert.equal(activityFor({ date: '2026-12-12T16:00:00.000Z' }, 'strength', activities), null);
+});

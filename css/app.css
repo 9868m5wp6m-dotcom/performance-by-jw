@@ -305,3 +305,14 @@ body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
 .px-list { margin-top: 10px; max-height: 50vh; overflow-y: auto; }
 .live-banner { border-color: rgba(10, 172, 35, 0.45); }
 @media (min-width: 900px) { body.live-mode .nav { display: grid; } }
+.zone-bars { display: grid; gap: 6px; }
+.zone-row { display: grid; grid-template-columns: 136px minmax(0, 1fr) 62px; gap: 8px; align-items: center; }
+.zone-row > span:first-child { white-space: nowrap; }
+.zone-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.zone-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+.zone-fill { display: block; height: 100%; min-width: 2px; background: var(--series-1); border-radius: 999px; }
+.routine-grid { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 3px 0; }
+.routine-head { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.routine-head > span:nth-child(2), .routine-head > span:nth-child(3) { text-align: center; }
+.routine-grid .set-no { text-align: center; font-weight: 750; color: var(--text-secondary); }
+.list-item > a.li-main { color: inherit; }

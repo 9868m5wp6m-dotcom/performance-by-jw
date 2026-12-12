@@ -1,7 +1,7 @@
 // WHOOP connection: OAuth sign-in via WHOOP, token exchange through the user's own Cloudflare
 // Worker (it holds the client secret), read-only sync into the import review queue.
 // Tokens stay in this browser's localStorage and are never part of backups.
-import { mapWhoopRecords } from '../core/import/whoop.js';
+import { mapWhoopRecords, mapWhoopWorkouts } from '../core/import/whoop.js';
 import { iso, addDays } from '../core/dates.js';
 
 export const WHOOP_CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
@@ -119,17 +119,28 @@ export async function syncWhoop(repo, { days } = {}) {
   const s = whoopState();
   const end = new Date();
   const start = days ? addDays(end, -days) : s.lastSyncAt ? addDays(new Date(s.lastSyncAt), -3) : addDays(end, -30);
-  const [cycles, recoveries, sleeps] = [
+  const [cycles, recoveries, sleeps, workouts] = [
     await getAll('/v2/cycle', start, end),
     await getAll('/v2/recovery', start, end),
-    await getAll('/v2/activity/sleep', start, end)
+    await getAll('/v2/activity/sleep', start, end),
+    await getAll('/v2/activity/workout', start, end).catch((e) => { if (e.auth) throw e; return null; })
   ];
   const { samples, errors } = mapWhoopRecords({ cycles, recoveries, sleeps });
+  // Workouts (heart rate, strain, zones) are stored directly: they only describe training already done.
+  let activities = 0;
+  if (workouts) {
+    const mapped = mapWhoopWorkouts(workouts);
+    errors.push(...mapped.errors);
+    const known = new Map(repo.data.activities.map((a) => [a.id, a]));
+    const changed = mapped.activities.filter((a) => JSON.stringify(known.get(a.id)) !== JSON.stringify(a));
+    if (changed.length) await repo.saveMany('activities', changed);
+    activities = mapped.activities.length;
+  }
   const staged = await repo.stageImports(samples, 'whoop');
   let approved = 0;
   if (s.autoApprove && staged.ids.length) approved = (await repo.approveImports(staged.ids)).approved;
-  save({ lastSyncAt: iso(end), lastResult: { at: iso(end), fetched: samples.length, queued: staged.queuedForReview, approved, duplicates: staged.duplicates, errors: errors.length } });
-  return { ...staged, approved, errors };
+  save({ lastSyncAt: iso(end), lastResult: { at: iso(end), workouts: activities, workoutsMissing: !workouts, fetched: samples.length, queued: staged.queuedForReview, approved, duplicates: staged.duplicates, errors: errors.length } });
+  return { ...staged, approved, errors, activities, workoutsMissing: !workouts };
 }
 
 /** Called on app start: syncs quietly if connected and the last sync is older than 6 hours. */

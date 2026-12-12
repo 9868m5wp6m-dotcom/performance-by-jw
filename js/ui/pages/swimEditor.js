@@ -4,7 +4,8 @@ import { input, select, textarea, checkbox, formValues, showError, readNumber, r
 import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
 import { STROKES, INTENSITIES, INTENSITY_ORDER, makeSwimRep } from '../../core/model.js';
-import { bindDelete, backTo } from './shared.js';
+import { bindDelete, backTo, activityCard } from './shared.js';
+import { activityFor } from '../../core/import/whoop.js';
 
 const strokeOpts = Object.entries(STROKES);
 const intensityOpts = INTENSITY_ORDER.map((k) => [k, INTENSITIES[k]]);
@@ -51,7 +52,7 @@ export function renderSwimEditor(view, { repo, params }) {
 
   view.innerHTML = String(html`
     ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: backTo(params, '#/training/swim' + (isPlanned ? '?planned=1' : '')) })}
-    ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>` : ''}
+    ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>${s.planned ? '' : activityCard(activityFor(s, 'swim', repo.data.activities))}` : ''}
     <form class="form" id="swim-form" novalidate>
       <div class="card form">
         ${input({ label: 'Titel', name: 'title', value: s.title, required: true, placeholder: 'z. B. Sprint-Set 50 m' })}

@@ -6,12 +6,12 @@ import { makeStrengthSet } from './model.js';
 
 export const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 
-export function newSet(prev = {}) {
-  return { id: uuid(), weightKg: prev.weightKg ?? null, reps: prev.reps ?? null, rir: null, done: false };
+export function newSet(prev = {}, target = null) {
+  return { id: uuid(), weightKg: prev.weightKg ?? null, reps: prev.reps ?? null, rir: null, done: false, target };
 }
 
-export function newSession({ name = 'Krafttraining', exercises = [], restSeconds = 120 } = {}, now = new Date()) {
-  return { version: 1, startedAt: iso(now), name, restSeconds, exercises, rest: null };
+export function newSession({ name = 'Krafttraining', exercises = [], restSeconds = 120, routineID = null, program = '' } = {}, now = new Date()) {
+  return { version: 1, startedAt: iso(now), name, restSeconds, exercises, rest: null, routineID, program };
 }
 
 export function newExercise(name, sets = [newSet()]) {
@@ -85,7 +85,7 @@ export function sessionToWorkout(session, end = new Date()) {
     }
   }
   const minutes = Math.max(1, Math.round((toDate(end) - toDate(session.startedAt)) / 60000));
-  return { date: session.startedAt, programName: '', trainingDay: session.name.trim() || 'Krafttraining', sets, notes: `Live-Training · ${minutes} min`, durationMinutes: minutes };
+  return { date: session.startedAt, programName: session.program || '', routineID: session.routineID || null, trainingDay: session.name.trim() || 'Krafttraining', sets, notes: `Live-Training · ${minutes} min`, durationMinutes: minutes };
 }
 
 export function formatClock(totalSeconds) {
@@ -93,3 +93,48 @@ export function formatClock(totalSeconds) {
   const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60;
   return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
 }
+
+// ---------- Routines ----------
+/** Starts a session from a routine: its sets become targets (shown as suggestion, taken over on ✓). */
+export function sessionFromRoutine(r, now = new Date()) {
+  return newSession({
+    name: r.name, routineID: r.id, program: r.program || '', restSeconds: r.restSeconds || 120,
+    exercises: r.exercises.map((ex) => newExercise(ex.name, ex.sets.map((s) => newSet({}, { reps: s.reps ?? null, weightKg: s.weightKg ?? null }))))
+  }, now);
+}
+
+/** Converts a logged workout into routine exercises (completed sets, grouped by exercise in order). */
+export function routineExercisesFromWorkout(w) {
+  const groups = new Map();
+  for (const s of w.sets.filter((x) => x.completed)) {
+    const k = norm(s.exercise);
+    if (!groups.has(k)) groups.set(k, { name: s.exercise.trim(), sets: [] });
+    groups.get(k).sets.push({ reps: s.reps, weightKg: s.weightKg });
+  }
+  return [...groups.values()];
+}
+
+/** Routines grouped by program in stored order; each program marks the routine that is due next. */
+export function routinePrograms(routines, strength) {
+  const lastDone = new Map();
+  for (const w of strength) if (w.routineID) {
+    const t = toDate(w.date).getTime();
+    if (!lastDone.has(w.routineID) || lastDone.get(w.routineID) < t) lastDone.set(w.routineID, t);
+  }
+  const programs = new Map();
+  for (const r of routines.slice().sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || localeCompare(a.name, b.name))) {
+    const p = (r.program || '').trim() || 'Ohne Programm';
+    if (!programs.has(p)) programs.set(p, []);
+    programs.get(p).push({ ...r, lastDoneAt: lastDone.has(r.id) ? new Date(lastDone.get(r.id)).toISOString() : null });
+  }
+  return [...programs.entries()].map(([name, list]) => {
+    let next = list[0]?.id;
+    const done = list.filter((r) => r.lastDoneAt);
+    if (done.length) {
+      const latest = done.reduce((a, b) => (a.lastDoneAt > b.lastDoneAt ? a : b));
+      next = list[(list.indexOf(latest) + 1) % list.length].id;
+    }
+    return { name, routines: list, nextID: list.length > 1 ? next : null };
+  });
+}
+

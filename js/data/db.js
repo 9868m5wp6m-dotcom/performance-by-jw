@@ -2,7 +2,7 @@
 // Falls back to an in-memory store if IndexedDB is unavailable (data is then not persistent).
 import { COLLECTIONS } from '../core/backup.js';
 
-export const IDB_VERSION = 2;
+export const IDB_VERSION = 3;
 const STORES = [...COLLECTIONS, 'settings'];
 const ALL_STORES = [...STORES, 'snapshots'];
 const MEMORY = new Map();
@@ -10,7 +10,8 @@ const MEMORY = new Map();
 // Structural migrations per IndexedDB version. Each entry upgrades from (version - 1).
 const UPGRADES = {
   1: (db) => {
-    for (const name of COLLECTIONS) {
+    // v1 collections only; later ones are created by their own upgrade step.
+    for (const name of ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'importQueue', 'externalRecords']) {
       const store = db.createObjectStore(name, { keyPath: name === 'externalRecords' ? 'key' : 'id' });
       if (['swims', 'strength', 'meals', 'wellness', 'races'].includes(name)) store.createIndex('date', 'date');
       if (name === 'measurements') { store.createIndex('measuredAt', 'measuredAt'); store.createIndex('kind', 'kind'); }
@@ -22,6 +23,11 @@ const UPGRADES = {
   // v2: local backup snapshots (kept separately from the data stores, never part of replaceAll).
   2: (db) => {
     db.createObjectStore('snapshots', { keyPath: 'id' }).createIndex('createdAt', 'createdAt');
+  },
+  // v3: gym routines and wearable activities (WHOOP workouts with heart rate).
+  3: (db) => {
+    db.createObjectStore('routines', { keyPath: 'id' });
+    db.createObjectStore('activities', { keyPath: 'id' }).createIndex('start', 'start');
   }
 };
 
