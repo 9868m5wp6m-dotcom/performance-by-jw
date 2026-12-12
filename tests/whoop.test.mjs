@@ -75,6 +75,13 @@ test('worker exchanges a code with the secret from env and fixed redirect URI', 
     assert.equal(body.get('client_secret'), 's3cr3t');
     assert.equal(body.get('redirect_uri'), 'https://9868m5wp6m-dotcom.github.io/performance-by-jw/');
   });
+  await withFetch(async (url, init) => (init.headers.Authorization ? new Response('{"access_token":"b"}', { status: 200 }) : new Response('{"error":"invalid_client"}', { status: 401 })), async (calls) => {
+    const res = await worker.fetch(req('/token', { method: 'POST', body: JSON.stringify({ code: 'c1' }) }), { WHOOP_CLIENT_SECRET: ' s3cr3t \n' });
+    assert.equal(res.status, 200, 'falls back to HTTP Basic auth');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].init.headers.Authorization, `Basic ${btoa('718aee4b-a377-435a-a1d4-768f00377211:s3cr3t')}`);
+    assert.ok(!new URLSearchParams(calls[1].init.body).has('client_secret'));
+  });
   const missing = await worker.fetch(req('/token', { method: 'POST', body: '{"code":"c"}' }), {});
   assert.equal(missing.status, 500);
 });

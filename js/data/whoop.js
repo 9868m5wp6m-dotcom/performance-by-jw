@@ -59,7 +59,7 @@ async function tokenRequest(body) {
   const res = await fetch(`${proxyUrl}/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.access_token) {
-    const err = new Error(data.error === 'secret_missing' ? 'Im Zwischendienst fehlt das Secret WHOOP_CLIENT_SECRET.' : `WHOOP hat die Anmeldung abgelehnt (${data.error || res.status}).`);
+    const err = new Error(data.error === 'secret_missing' ? 'Im Zwischendienst fehlt das Secret WHOOP_CLIENT_SECRET.' : data.error === 'invalid_client' ? 'WHOOP erkennt die Zugangsdaten nicht an (invalid_client). Meist passt das Client Secret bei Cloudflare nicht.' : `WHOOP hat die Anmeldung abgelehnt (${data.error || res.status}${data.error_hint || data.error_description ? `: ${data.error_hint || data.error_description}` : ''}).`);
     err.auth = res.status === 400 || res.status === 401;
     throw err;
   }

@@ -34,7 +34,7 @@ async function token(request, env) {
   if (!env.WHOOP_CLIENT_SECRET) return reply({ error: 'secret_missing' }, 500);
   let input;
   try { input = await request.json(); } catch { return reply({ error: 'bad_request' }, 400); }
-  const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: env.WHOOP_CLIENT_SECRET });
+  const form = new URLSearchParams({ client_id: CLIENT_ID });
   if (typeof input.code === 'string' && input.code) {
     form.set('grant_type', 'authorization_code');
     form.set('code', input.code);
@@ -46,12 +46,28 @@ async function token(request, env) {
   } else {
     return reply({ error: 'bad_request' }, 400);
   }
-  const res = await fetch(`${WHOOP}/oauth/oauth2/token`, {
+  const secret = env.WHOOP_CLIENT_SECRET.trim();
+  form.set('client_secret', secret);
+  let res = await fetch(`${WHOOP}/oauth/oauth2/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: form
   });
-  return reply(await res.text(), res.status);
+  let text = await res.text();
+  // Some OAuth servers only accept the secret as HTTP Basic auth: retry once that way.
+  if (res.status === 401 || /invalid_client/.test(text)) {
+    const basic = new URLSearchParams(form);
+    basic.delete('client_secret');
+    const retry = await fetch(`${WHOOP}/oauth/oauth2/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: `Basic ${btoa(`${encodeURIComponent(CLIENT_ID)}:${encodeURIComponent(secret)}`)}` },
+      body: basic
+    });
+    const retryText = await retry.text();
+    if (retry.ok) return reply(retryText, retry.status);
+    text = retryText; res = retry;
+  }
+  return reply(text, res.status);
 }
 
 async function api(request, url) {
