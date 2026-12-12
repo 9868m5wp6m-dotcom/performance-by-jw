@@ -314,5 +314,13 @@ body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
 .routine-grid { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) 40px; gap: 8px; align-items: center; padding: 3px 0; }
 .routine-head { font-size: 0.72rem; color: var(--text-muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
 .routine-head > span:nth-child(2), .routine-head > span:nth-child(3) { text-align: center; }
-.routine-grid .set-no { text-align: center; font-weight: 750; color: var(--text-secondary); }
+.routine-grid .set-no { background: none; border: 1px solid var(--border); border-radius: 8px; font: inherit; font-weight: 800; color: var(--text-secondary); min-height: 40px; cursor: pointer; padding: 0; }
 .list-item > a.li-main { color: inherit; }
+.live-row .set-no { background: none; border: 1px solid transparent; border-radius: 8px; font: inherit; font-weight: 800; color: var(--text-secondary); min-height: 40px; cursor: pointer; padding: 0; }
+.live-row .set-no:hover, .live-row .set-no:focus-visible { border-color: var(--border); }
+.set-no.type-warmup, .type-letter.type-warmup { color: #fbc24a; }
+.set-no.type-failure, .type-letter.type-failure { color: #ff7b7c; }
+.type-letter { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; background: var(--surface-3); font-weight: 800; margin-right: 6px; color: var(--text-primary); }
+.btn.primary .type-letter { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.rest-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
+.rest-chip .ic { width: 12px; height: 12px; }

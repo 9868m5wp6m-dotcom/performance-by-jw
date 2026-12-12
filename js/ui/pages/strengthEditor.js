@@ -29,7 +29,8 @@ function setRow(s, i) {
 export function renderStrengthEditor(view, { repo, params }) {
   const existing = params.id ? repo.get('strength', params.id) : null;
   if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/strength' })}<div class="card">Dieses Workout existiert nicht (mehr).</div>`); return; }
-  const w = existing ? structuredClone(existing) : { id: null, date: iso(new Date()), programName: '', trainingDay: '', sets: [], notes: '' };
+  const fromWhoop = !existing && params.query?.whoop ? repo.get('activities', params.query.whoop) : null;
+  const w = existing ? structuredClone(existing) : { id: null, date: fromWhoop ? fromWhoop.start : iso(new Date()), programName: '', trainingDay: fromWhoop ? 'Krafttraining' : '', sets: [], notes: '' };
   let sets = w.sets.map((s) => makeStrengthSet(s));
   const known = [...new Set(repo.data.strength.flatMap((x) => x.sets.map((s) => s.exercise.trim())))].sort(localeCompare);
   const vbt = existing ? repo.data.vbt.filter((v) => v.workoutID === w.id) : [];
@@ -38,6 +39,7 @@ export function renderStrengthEditor(view, { repo, params }) {
 
   view.innerHTML = String(html`
     ${topbar(existing ? w.trainingDay : 'Krafttraining erfassen', { back: '#/training/strength' })}
+    ${fromWhoop ? html`<div class="banner-strip">${icon('heart')}<div class="grow small">Datum und Uhrzeit kommen aus deiner WHOOP-Aufzeichnung. Trag die Übungen und Sätze ein – Herzfrequenz und Strain werden danach automatisch angezeigt.</div></div>${activityCard(fromWhoop)}` : ''}
     ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(w.date)}${w.origin === 'hevy' ? ' · importiert aus Hevy-CSV' : ''}</p>${activityCard(activityFor(w, 'strength', repo.data.activities))}` : ''}
     <datalist id="exercise-list">${known.map((k) => html`<option value="${k}"></option>`)}</datalist>
     <form class="form" id="strength-form" novalidate>

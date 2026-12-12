@@ -23,11 +23,16 @@ export const MEASUREMENT_KINDS = {
   sleepQuality: { label: 'Schlafleistung (Gerät)', unit: '%', group: 'recovery' },
   strain: { label: 'Strain', unit: '', group: 'recovery' },
   respiratoryRate: { label: 'Atemfrequenz', unit: 'rpm', group: 'recovery' },
+  spo2: { label: 'Blutsauerstoff (SpO₂)', unit: '%', group: 'recovery' },
+  skinTemperature: { label: 'Hauttemperatur', unit: '°C', group: 'recovery' },
+  sleepEfficiency: { label: 'Schlafeffizienz', unit: '%', group: 'recovery' },
+  sleepConsistency: { label: 'Schlafkonstanz', unit: '%', group: 'recovery' },
+  dayAverageHeartRate: { label: 'Ø Herzfrequenz (Tag)', unit: 'bpm', group: 'recovery' },
   caloriesConsumed: { label: 'Kalorienaufnahme (Messwert)', unit: 'kcal', group: 'nutrition' },
   caloriesExpended: { label: 'Energieverbrauch (gesamt)', unit: 'kcal', group: 'nutrition' }
 };
 export const BODY_KINDS = ['bodyWeight', 'bodyFatPercent', 'fatFreeMass', 'muscleMass'];
-export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate'];
+export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepEfficiency', 'sleepConsistency', 'dayAverageHeartRate'];
 
 export const STROKES = {
   freestyle: 'Freistil', butterfly: 'Schmetterling', backstroke: 'Rücken',
@@ -80,7 +85,10 @@ export function validateMeasurement(m) {
     case 'bodyWeight': if (!(v > 0 && v < 400)) fail('Körpergewicht muss zwischen 0 und 400 kg liegen.', 'value'); break;
     case 'fatFreeMass': case 'muscleMass': if (!(v > 0 && v < 300)) fail('Masse muss zwischen 0 und 300 kg liegen.', 'value'); break;
     case 'bodyFatPercent': if (!(v > 0 && v < 75)) fail('Körperfett muss zwischen 0 und 75 % liegen.', 'value'); break;
-    case 'recoveryScore': case 'sleepQuality': if (!(v >= 0 && v <= 100)) fail('Wert muss zwischen 0 und 100 liegen.', 'value'); break;
+    case 'spo2': if (!(v >= 50 && v <= 100)) fail('SpO₂ muss zwischen 50 und 100 % liegen.', 'value'); break;
+    case 'skinTemperature': if (!(v >= 25 && v <= 45)) fail('Hauttemperatur ist unplausibel.', 'value'); break;
+    case 'dayAverageHeartRate': if (!(v > 20 && v < 250)) fail('Herzfrequenz ist unplausibel.', 'value'); break;
+    case 'recoveryScore': case 'sleepQuality': case 'sleepEfficiency': case 'sleepConsistency': if (!(v >= 0 && v <= 100)) fail('Wert muss zwischen 0 und 100 liegen.', 'value'); break;
     case 'strain': if (!(v >= 0 && v <= 100)) fail('Strain muss zwischen 0 und 100 liegen.', 'value'); break;
     case 'sleepDuration': if (!(v >= 0 && v <= 24)) fail('Schlafdauer muss zwischen 0 und 24 h liegen.', 'value'); break;
     case 'respiratoryRate': if (!(v > 0 && v < 100)) fail('Atemfrequenz ist unplausibel.', 'value'); break;
@@ -156,10 +164,14 @@ export function validateStrengthWorkout(w) {
   });
 }
 
+export const SET_TYPES = { warmup: { short: 'W', label: 'Aufwärmsatz' }, working: { short: 'A', label: 'Arbeitssatz' }, failure: { short: 'F', label: 'Bis Muskelversagen' } };
+
 export function makeStrengthSet(partial = {}) {
   return {
     id: partial.id || uuid(), exercise: partial.exercise || '', setNumber: partial.setNumber ?? 1,
-    reps: partial.reps ?? 5, weightKg: partial.weightKg ?? 0, rir: partial.rir ?? null, completed: Boolean(partial.completed)
+    reps: partial.reps ?? 5, weightKg: partial.weightKg ?? 0, rir: partial.rir ?? null, completed: Boolean(partial.completed),
+    // 'warmup' | 'working' | 'failure'; warm-up sets are never completed working sets.
+    setType: SET_TYPES[partial.setType] ? partial.setType : null
   };
 }
 
@@ -288,9 +300,11 @@ export function defaultReminders() {
 export function validateRoutine(r) {
   if (!nonEmpty(r.name)) fail('Bitte einen Namen für die Routine angeben.', 'name');
   if (!Array.isArray(r.exercises) || !r.exercises.length) fail('Eine Routine braucht mindestens eine Übung.', 'exercises');
-  if (!optNum(r.restSeconds) && !(Number.isInteger(r.restSeconds) && r.restSeconds >= 0 && r.restSeconds <= 900)) fail('Pausenzeit muss zwischen 0 und 900 Sekunden liegen.', 'restSeconds');
+  const restOk = (v) => optNum(v) || (Number.isInteger(v) && v >= 0 && v <= 900);
+  if (!restOk(r.restSeconds)) fail('Pausenzeit muss zwischen 0 und 900 Sekunden liegen.', 'restSeconds');
   r.exercises.forEach((ex, i) => {
     if (!nonEmpty(ex.name)) fail(`Übung ${i + 1}: Name fehlt.`, 'exercises');
+    if (!restOk(ex.restSeconds)) fail(`${ex.name}: Pausenzeit muss zwischen 0 und 900 Sekunden liegen.`, 'exercises');
     if (!Array.isArray(ex.sets) || !ex.sets.length) fail(`${ex.name}: mindestens ein Satz.`, 'exercises');
     for (const s of ex.sets) {
       if (!optNum(s.reps) && !(Number.isInteger(s.reps) && s.reps > 0 && s.reps <= 200)) fail(`${ex.name}: Wiederholungen müssen eine positive ganze Zahl sein.`, 'exercises');

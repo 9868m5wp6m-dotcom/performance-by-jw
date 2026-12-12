@@ -7,11 +7,12 @@ import { completedMeters, plannedMeters, completedSetCount, completedTonnageKg, 
 import { trainingSummary, weeklyTrainingTrend, trainingLoadReview, swimPerformanceSummary, strengthExerciseSummaries, swimTrainingQuality } from '../../core/analytics/training.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
 import { demoBanner, hrBadge } from './shared.js';
-import { activityFor, sportKind } from '../../core/import/whoop.js';
+import { routinesSection, bindRoutineStarts } from './routines.js';
+import { activityFor, sportKind, sportLabel } from '../../core/import/whoop.js';
 import { formatTime } from '../../core/dates.js';
 
 export const TRAINING_TABS = [
-  ['#/training', 'Übersicht'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'], ['#/training/routines', 'Routinen'],
+  ['#/training', 'Übersicht'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
   ['#/training/vbt', 'VBT'], ['#/training/plan', 'Plan'], ['#/training/races', 'Wettkampf']
 ];
 
@@ -90,20 +91,28 @@ export function renderSwimList(view, { repo, params }) {
 
 export function renderStrengthList(view, { repo }) {
   const data = repo.snapshot();
-  const list = data.strength.slice().sort((a, b) => toDate(b.date) - toDate(a.date));
   const vbtCount = new Map();
   for (const v of data.vbt) vbtCount.set(v.workoutID, (vbtCount.get(v.workoutID) || 0) + 1);
   const exercises = strengthExerciseSummaries(data, lastDays(56)).slice(0, 8);
+  // Logged workouts plus WHOOP strength sessions that have no logged workout yet ("Sätze nachtragen").
+  const used = new Set(data.strength.map((w) => activityFor(w, 'strength', data.activities)?.id).filter(Boolean));
+  const orphans = data.activities.filter((a) => sportKind(a.sport) === 'strength' && !used.has(a.id));
+  const items = [...data.strength.map((w) => ({ at: toDate(w.date), w })), ...orphans.map((a) => ({ at: toDate(a.start), a }))].sort((x, y) => y.at - x.at);
   view.innerHTML = String(html`
     ${topbar('Kraft', { actions: html`<a class="btn primary small" href="#/live">${icon('plus')}Training starten</a>` })}
     ${segmented(TRAINING_TABS, '#/training/strength')}
+    ${routinesSection(repo)}
+    <div class="card"><h2>Trainings</h2>${items.length ? html`<ul class="list">${items.map(({ w, a }) => w
+      ? html`<li><a class="list-item" href="#/training/strength/${w.id}"><div class="li-main"><div class="li-title">${w.trainingDay}${w.origin === 'hevy' ? html` <span class="badge accent">Hevy</span>` : ''}${hrBadge(activityFor(w, 'strength', data.activities))}</div>
+        <div class="li-sub">${formatWeekdayDate(w.date)} · ${completedSetCount(w)} Arbeitssätze · ${fmt(completedTonnageKg(w))} kg${vbtCount.get(w.id) ? ` · ${vbtCount.get(w.id)} VBT-Wdh.` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`
+      : html`<li><a class="list-item" href="#/training/strength/new?whoop=${a.id}"><div class="li-main"><div class="li-title">WHOOP: ${sportLabel(a.sport)} <span class="badge accent">ohne Sätze</span>${hrBadge(a)}</div>
+        <div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((toDate(a.end) - toDate(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)} · Sätze nachtragen</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
+      : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}</div>
     ${exercises.length ? html`<div class="card"><h2>Übungen (8 Wochen)</h2><div class="table-wrap"><table><thead><tr><th>Übung</th><th class="num">Sätze</th><th class="num">Bestes Gewicht</th><th class="num">e1RM</th><th class="num">Zuletzt</th></tr></thead>
       <tbody>${exercises.map((e) => html`<tr><td>${e.exercise}</td><td class="num">${e.completedSets}</td><td class="num">${fmt(e.bestWeightKg, 1)} kg</td><td class="num">${isNum(e.bestEstimatedOneRepMaxKg) ? `${fmt(e.bestEstimatedOneRepMaxKg, 1)} kg` : '—'}</td><td class="num">${formatDate(e.latestDate)}</td></tr>`)}</tbody></table></div>
-      <p class="note">e1RM nach Epley, nur aus abgeschlossenen Sätzen mit höchstens 12 Wiederholungen – eine Schätzung, kein getesteter Maximalwert.</p></div>` : ''}
-    <div class="card">${list.length ? html`<ul class="list">${list.map((w) => html`<li><a class="list-item" href="#/training/strength/${w.id}"><div class="li-main"><div class="li-title">${w.trainingDay}${w.origin === 'hevy' ? html` <span class="badge accent">Hevy</span>` : ''}${hrBadge(activityFor(w, 'strength', repo.data.activities))}</div>
-        <div class="li-sub">${formatWeekdayDate(w.date)} · ${completedSetCount(w)} Arbeitssätze · ${fmt(completedTonnageKg(w))} kg${vbtCount.get(w.id) ? ` · ${vbtCount.get(w.id)} VBT-Wdh.` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
-      : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}</div>
+      <p class="note">e1RM nach Epley, nur aus abgeschlossenen Arbeitssätzen mit höchstens 12 Wiederholungen – eine Schätzung, kein getesteter Maximalwert. Aufwärmsätze zählen nicht.</p></div>` : ''}
   `);
+  bindRoutineStarts(view, repo);
 }
 
 export function renderVBT(view, { repo, params }) {
@@ -143,7 +152,7 @@ function recentActivities(repo) {
     return rec ? (kind === 'swim' ? `#/training/swim/${rec.id}` : `#/training/strength/${rec.id}`) : null;
   };
   return html`<div class="card"><h2>${icon('heart')} WHOOP-Workouts</h2>
-    <ul class="list">${acts.map((a) => { const href = linked(a); const body = html`<div class="li-main"><div class="li-title">${a.sport}</div><div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((new Date(a.end) - new Date(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)}${href ? ' · zugeordnet' : ''}</div></div><div class="li-value">${a.averageHeartRate ? `Ø ${a.averageHeartRate}` : '—'}<span class="tiny muted"> bpm</span></div>`;
+    <ul class="list">${acts.map((a) => { const href = linked(a); const body = html`<div class="li-main"><div class="li-title">${sportLabel(a.sport)}</div><div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((new Date(a.end) - new Date(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)}${href ? ' · zugeordnet' : ''}</div></div><div class="li-value">${a.averageHeartRate ? `Ø ${a.averageHeartRate}` : '—'}<span class="tiny muted"> bpm</span></div>`;
       return href ? html`<li><a class="list-item" href="${href}">${body}<span class="chev">${icon('chevron')}</span></a></li>` : html`<li><div class="list-item">${body}</div></li>`; })}</ul>
     <p class="note">Herzfrequenz, Strain und Zonen kommen aus WHOOP und werden deinen Trainings automatisch zugeordnet (Start innerhalb von 2 Stunden). Den Verlauf der Herzfrequenz stellt WHOOP nicht bereit, nur Durchschnitt, Maximum und Zonen.</p></div>`;
 }

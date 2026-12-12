@@ -115,14 +115,14 @@ export function parseHevyCSV(text) {
     const g = groups.get(key);
     const type = typeH ? String(row[typeH]).toLowerCase() : 'normal';
     const rpe = rpeH ? num(row[rpeH]) : null;
-    g.sets.push({ exercise: row[exH].trim(), index: idxH ? num(row[idxH]) : g.sets.length, reps: Math.round(reps), weightKg: weight ?? 0, warmup: type === 'warmup', rir: rpe !== null && rpe >= 1 && rpe <= 10 ? Math.max(0, 10 - rpe) : null });
+    g.sets.push({ exercise: row[exH].trim(), index: idxH ? num(row[idxH]) : g.sets.length, reps: Math.round(reps), weightKg: weight ?? 0, warmup: type === 'warmup', failure: type === 'failure', rir: rpe !== null && rpe >= 1 && rpe <= 10 ? Math.max(0, 10 - rpe) : null });
   });
   const workouts = [...groups.values()].map((g) => {
     const counters = new Map();
     const sets = g.sets.map((s) => {
       const n = (counters.get(s.exercise) || 0) + 1;
       counters.set(s.exercise, n);
-      return makeStrengthSet({ exercise: s.exercise, setNumber: n, reps: s.reps, weightKg: s.weightKg, rir: s.rir, completed: !s.warmup });
+      return makeStrengthSet({ exercise: s.exercise, setNumber: n, reps: s.reps, weightKg: s.weightKg, rir: s.failure ? 0 : s.rir, completed: !s.warmup, setType: s.warmup ? 'warmup' : s.failure ? 'failure' : 'working' });
     });
     const w = { id: uuid(), date: iso(g.date), programName: 'Hevy', trainingDay: g.title, sets, notes: g.notes, origin: 'hevy', externalID: `hevy:${iso(g.date)}:${g.title}` };
     try { validateStrengthWorkout(w); return w; } catch (e) { errors.push(`${g.title}: ${e.message}`); return null; }

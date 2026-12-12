@@ -6,29 +6,42 @@ import { makeStrengthSet } from './model.js';
 
 export const REST_CHOICES = [60, 90, 120, 150, 180, 240];
 
-export function newSet(prev = {}, target = null) {
-  return { id: uuid(), weightKg: prev.weightKg ?? null, reps: prev.reps ?? null, rir: null, done: false, target };
+export function newSet(prev = {}, target = null, type = 'working') {
+  return { id: uuid(), weightKg: prev.weightKg ?? null, reps: prev.reps ?? null, rir: null, done: false, target, type };
 }
 
 export function newSession({ name = 'Krafttraining', exercises = [], restSeconds = 120, routineID = null, program = '' } = {}, now = new Date()) {
   return { version: 1, startedAt: iso(now), name, restSeconds, exercises, rest: null, routineID, program };
 }
 
-export function newExercise(name, sets = [newSet()]) {
-  return { id: uuid(), name: name.trim(), sets };
+export function newExercise(name, sets = [newSet()], restSeconds = null) {
+  return { id: uuid(), name: name.trim(), sets, restSeconds };
+}
+
+/** Rest after a set of this exercise: exercise setting, else session default. */
+export const restFor = (session, ex) => ex.restSeconds ?? session.restSeconds;
+
+/** Position of a set among sets of the same kind (warm-up vs. working/failure) – used for numbering and "previous". */
+export function typeIndex(sets, i) {
+  const warm = (s) => s.type === 'warmup';
+  return sets.slice(0, i).filter((s) => warm(s) === warm(sets[i])).length;
 }
 
 const norm = (s) => String(s || '').trim().toLowerCase();
 
-/** Completed sets of the most recent workout (before `before`) that contains the exercise. */
-export function previousSets(strength, exercise, before = new Date()) {
+/**
+ * Sets of the most recent workout (before `before`) that contains the exercise.
+ * kind 'working' = completed working/failure sets, 'warmup' = warm-up sets.
+ */
+export function previousSets(strength, exercise, before = new Date(), kind = 'working') {
   const key = norm(exercise);
   const cutoff = toDate(before).getTime();
+  const pick = (s) => norm(s.exercise) === key && (kind === 'warmup' ? s.setType === 'warmup' : s.completed && s.setType !== 'warmup');
   const last = strength
-    .filter((w) => toDate(w.date).getTime() < cutoff && w.sets.some((s) => s.completed && norm(s.exercise) === key))
+    .filter((w) => toDate(w.date).getTime() < cutoff && w.sets.some(pick))
     .sort((a, b) => toDate(b.date) - toDate(a.date))[0];
   if (!last) return [];
-  return last.sets.filter((s) => s.completed && norm(s.exercise) === key).map((s) => ({ weightKg: s.weightKg, reps: s.reps, rir: s.rir }));
+  return last.sets.filter(pick).map((s) => ({ weightKg: s.weightKg, reps: s.reps, rir: s.rir }));
 }
 
 /** Exercises ordered by how often they were trained (for the picker), then alphabetically. */
@@ -60,7 +73,7 @@ export function sessionFromWorkout(w, now = new Date()) {
     const k = norm(s.exercise);
     if (!groups.has(k)) groups.set(k, newExercise(s.exercise, []));
     // Values stay empty: the previous workout shows as grey suggestion and is taken over on ✓.
-    groups.get(k).sets.push(newSet());
+    groups.get(k).sets.push(newSet({}, null, s.setType === 'warmup' ? 'warmup' : s.setType === 'failure' ? 'failure' : 'working'));
   }
   return newSession({ name: w.trainingDay, exercises: [...groups.values()] }, now);
 }
@@ -68,7 +81,7 @@ export function sessionFromWorkout(w, now = new Date()) {
 export function sessionStats(session) {
   let done = 0; let volume = 0; let open = 0;
   for (const ex of session.exercises) for (const s of ex.sets) {
-    if (s.done) { done++; volume += (s.weightKg || 0) * (s.reps || 0); } else open++;
+    if (s.done && s.type !== 'warmup') { done++; volume += (s.weightKg || 0) * (s.reps || 0); } else if (!s.done) open++;
   }
   return { done, open, volume };
 }
@@ -81,7 +94,9 @@ export function sessionToWorkout(session, end = new Date()) {
     for (const s of ex.sets) {
       if (!s.done || !(s.reps > 0)) continue;
       n++;
-      sets.push(makeStrengthSet({ exercise: ex.name, setNumber: n, reps: Math.round(s.reps), weightKg: s.weightKg ?? 0, rir: s.rir ?? null, completed: true }));
+      const type = s.type || 'working';
+      // Warm-up sets are kept (marked) but never count as completed working sets.
+      sets.push(makeStrengthSet({ exercise: ex.name, setNumber: n, reps: Math.round(s.reps), weightKg: s.weightKg ?? 0, rir: type === 'failure' ? 0 : s.rir ?? null, completed: type !== 'warmup', setType: type }));
     }
   }
   const minutes = Math.max(1, Math.round((toDate(end) - toDate(session.startedAt)) / 60000));
@@ -99,17 +114,17 @@ export function formatClock(totalSeconds) {
 export function sessionFromRoutine(r, now = new Date()) {
   return newSession({
     name: r.name, routineID: r.id, program: r.program || '', restSeconds: r.restSeconds || 120,
-    exercises: r.exercises.map((ex) => newExercise(ex.name, ex.sets.map((s) => newSet({}, { reps: s.reps ?? null, weightKg: s.weightKg ?? null }))))
+    exercises: r.exercises.map((ex) => newExercise(ex.name, ex.sets.map((s) => newSet({}, { reps: s.reps ?? null, weightKg: s.weightKg ?? null }, s.type || 'working')), ex.restSeconds ?? null))
   }, now);
 }
 
 /** Converts a logged workout into routine exercises (completed sets, grouped by exercise in order). */
 export function routineExercisesFromWorkout(w) {
   const groups = new Map();
-  for (const s of w.sets.filter((x) => x.completed)) {
+  for (const s of w.sets.filter((x) => x.completed || x.setType === 'warmup')) {
     const k = norm(s.exercise);
     if (!groups.has(k)) groups.set(k, { name: s.exercise.trim(), sets: [] });
-    groups.get(k).sets.push({ reps: s.reps, weightKg: s.weightKg });
+    groups.get(k).sets.push({ reps: s.reps, weightKg: s.weightKg, type: s.setType || 'working' });
   }
   return [...groups.values()];
 }

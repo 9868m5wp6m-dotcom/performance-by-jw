@@ -80,3 +80,27 @@ test('activity validation', () => {
   validateActivity({ origin: 'whoop', externalID: 'whoop:workout:1', start: '2026-12-01T10:00:00Z', end: '2026-12-01T11:00:00Z', averageHeartRate: 120, maxHeartRate: 170, strain: 9 });
   assert.throws(() => validateActivity({ origin: 'whoop', externalID: 'x', start: '2026-12-01T11:00:00Z', end: '2026-12-01T10:00:00Z' }));
 });
+
+import { typeIndex, restFor } from '../js/core/live.js';
+
+test('set types: warm-ups are stored but never count as working sets; failure means RIR 0', () => {
+  const s = newSession({ name: 'Beine', restSeconds: 120 });
+  s.exercises.push(newExercise('Kniebeuge', [
+    { ...newSet({ weightKg: 60, reps: 5 }, null, 'warmup'), done: true },
+    { ...newSet({ weightKg: 100, reps: 5 }), done: true },
+    { ...newSet({ weightKg: 100, reps: 7 }, null, 'failure'), done: true }
+  ], 180));
+  assert.equal(restFor(s, s.exercises[0]), 180);
+  assert.equal(restFor(s, newExercise('X')), 120);
+  assert.deepEqual(s.exercises[0].sets.map((_, i) => typeIndex(s.exercises[0].sets, i)), [0, 0, 1]);
+  assert.deepEqual(sessionStats(s), { done: 2, open: 0, volume: 1200 });
+  const w = sessionToWorkout(s);
+  assert.deepEqual(w.sets.map((x) => [x.setType, x.completed, x.rir]), [['warmup', false, null], ['working', true, null], ['failure', true, 0]]);
+  validateStrengthWorkout(w);
+  // previous: working and warm-up sets are looked up separately
+  const hist = [{ ...w, id: 'w', date: '2026-12-01T10:00:00Z' }];
+  assert.deepEqual(previousSets(hist, 'Kniebeuge', '2026-12-02T00:00:00Z').map((x) => x.reps), [5, 7]);
+  assert.deepEqual(previousSets(hist, 'Kniebeuge', '2026-12-02T00:00:00Z', 'warmup').map((x) => x.weightKg), [60]);
+  const again = sessionFromWorkout(hist[0]);
+  assert.deepEqual(again.exercises[0].sets.map((x) => x.type), ['warmup', 'working', 'failure']);
+});

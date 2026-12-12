@@ -18,7 +18,8 @@ test('maps scored WHOOP records to measurements on the cycle day', () => {
   const { samples, errors } = mapWhoopRecords({ cycles, recoveries, sleeps });
   assert.deepEqual(errors, []);
   const by = Object.fromEntries(samples.map((s) => [s.kind, s]));
-  assert.equal(samples.length, 8, 'pending cycle and nap are skipped');
+  assert.equal(samples.length, 9, 'pending cycle and nap are skipped');
+  assert.equal(by.dayAverageHeartRate.value, 70);
   assert.equal(by.strain.value, 12.3);
   assert.equal(by.caloriesExpended.value, 3000);
   assert.equal(by.caloriesExpended.isEstimate, true);

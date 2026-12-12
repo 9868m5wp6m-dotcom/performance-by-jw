@@ -3,7 +3,8 @@
 import { html, icon, topbar, toast, modal, confirmDialog } from '../dom.js';
 import { fmt } from '../../core/util.js';
 import { formatDate, toDate } from '../../core/dates.js';
-import { newSession, newExercise, newSet, previousSets, knownExercises, recentTemplates, sessionFromWorkout, sessionFromRoutine, routinePrograms, sessionStats, sessionToWorkout, formatClock, REST_CHOICES } from '../../core/live.js';
+import { newSession, newExercise, newSet, previousSets, knownExercises, recentTemplates, sessionFromWorkout, sessionFromRoutine, routinePrograms, sessionStats, sessionToWorkout, formatClock, REST_CHOICES, restFor, typeIndex } from '../../core/live.js';
+import { SET_TYPES } from '../../core/model.js';
 import { backTo } from './shared.js';
 
 const key = (repo) => `pbjw-live-${repo.mode}`;
@@ -78,9 +79,16 @@ export function renderLive(view, ctx) {
   const exit = backTo(params, '#/training/strength');
   const save = () => storeSession(repo, session);
   const prevCache = new Map();
-  const prevFor = (name) => {
-    if (!prevCache.has(name)) prevCache.set(name, previousSets(repo.data.strength, name, session.startedAt));
-    return prevCache.get(name);
+  const prevFor = (name, kind = 'working') => {
+    const k = `${kind}|${name}`;
+    if (!prevCache.has(k)) prevCache.set(k, previousSets(repo.data.strength, name, session.startedAt, kind));
+    return prevCache.get(k);
+  };
+  // "Previous" for a set: same kind (warm-up vs. working) and same position within that kind.
+  const prevOf = (ex, i) => prevFor(ex.name, ex.sets[i].type === 'warmup' ? 'warmup' : 'working')[typeIndex(ex.sets, i)];
+  const label = (ex, i) => {
+    const t = ex.sets[i].type || 'working';
+    return t === 'working' ? String(typeIndex(ex.sets, i) + 1) : SET_TYPES[t].short;
   };
 
   view.innerHTML = String(html`
@@ -109,16 +117,15 @@ export function renderLive(view, ctx) {
   const exBox = view.querySelector('#lv-exercises');
   const drawExercises = () => {
     exBox.innerHTML = String(html`${session.exercises.map((ex) => {
-      const prev = prevFor(ex.name);
       return html`<section class="card live-ex" data-ex="${ex.id}">
-        <div class="card-head"><h2>${ex.name}</h2><button class="icon-btn" data-act="ex-menu" aria-label="Optionen für ${ex.name}">${icon('list')}</button></div>
+        <div class="card-head"><div><h2>${ex.name}</h2><button class="rest-chip" data-act="ex-rest" aria-label="Pausenzeit für ${ex.name} ändern">${icon('bell', { size: 12 })} Pause ${formatClock(restFor(session, ex))}</button></div><button class="icon-btn" data-act="ex-menu" aria-label="Optionen für ${ex.name}">${icon('list')}</button></div>
         <div class="live-grid live-grid-head"><span>Satz</span><span>Vorher</span><span>kg</span><span>Wdh.</span><span aria-hidden="true">${icon('check', { size: 14 })}</span></div>
         ${ex.sets.map((s, i) => {
-          const p = prev[i];
+          const p = prevOf(ex, i);
           const t = s.target || {};
           const phKg = t.weightKg ?? p?.weightKg; const phReps = t.reps ?? p?.reps;
           return html`<div class="live-grid live-row ${s.done ? 'done' : ''}" data-set="${s.id}">
-            <span class="set-no">${i + 1}</span>
+            <button type="button" class="set-no type-${s.type || 'working'}" data-act="set-type" aria-label="Satz ${label(ex, i)}: ${SET_TYPES[s.type || 'working'].label} – Satzart ändern">${label(ex, i)}</button>
             <button type="button" class="prev" data-act="use-prev" ${p ? '' : 'disabled'} aria-label="${p ? `Vorher ${kg(p.weightKg)} kg mal ${p.reps} übernehmen` : 'Kein Vorwert'}">${p ? `${kg(p.weightKg)} × ${p.reps}` : '—'}</button>
             <input class="input live-in" inputmode="decimal" data-f="weightKg" value="${kg(s.weightKg)}" placeholder="${phKg !== undefined && phKg !== null ? kg(phKg) : 'kg'}" aria-label="Gewicht Satz ${i + 1}">
             <input class="input live-in" inputmode="numeric" data-f="reps" value="${s.reps ?? ''}" placeholder="${phReps ? String(phReps) : 'Wdh.'}" aria-label="Wiederholungen Satz ${i + 1}">
@@ -157,20 +164,36 @@ export function renderLive(view, ctx) {
     const act = btn.dataset.act;
     if (act === 'tick' && set) {
       unlockAudio();
-      const i = ex.sets.indexOf(set); const p = prevFor(ex.name)[i];
+      const i = ex.sets.indexOf(set); const p = prevOf(ex, i);
       if (!set.done) {
         if (set.weightKg === null) set.weightKg = set.target?.weightKg ?? p?.weightKg ?? ex.sets[i - 1]?.weightKg ?? 0;
         if (set.reps === null) set.reps = set.target?.reps ?? p?.reps ?? ex.sets[i - 1]?.reps ?? null;
         if (!(set.reps > 0)) { toast('Bitte erst die Wiederholungen eintragen.', { error: true }); btn.closest('[data-set]').querySelector('[data-f="reps"]').focus(); return; }
         set.done = true;
-        session.rest = { until: Date.now() + session.restSeconds * 1000, total: session.restSeconds };
+        const rest = restFor(session, ex);
+        session.rest = rest > 0 ? { until: Date.now() + rest * 1000, total: rest } : null;
       } else set.done = false;
     } else if (act === 'use-prev' && set) {
-      const p = prevFor(ex.name)[ex.sets.indexOf(set)];
+      const p = prevOf(ex, ex.sets.indexOf(set));
       if (p) { set.weightKg = p.weightKg; set.reps = p.reps; }
+    } else if (act === 'set-type' && set) {
+      const i = ex.sets.indexOf(set);
+      const pick = await modal(html`<h2>Satz ${label(ex, i)} · ${ex.name}</h2><div class="stack">
+        ${Object.entries(SET_TYPES).map(([k, t]) => html`<button class="btn block ${(set.type || 'working') === k ? 'primary' : ''}" data-close="${k}"><span class="type-letter type-${k}">${t.short}</span>${t.label}</button>`)}
+        <button class="btn block danger" data-close="delete">${icon('trash')}Satz entfernen</button>
+        <button class="btn block ghost" data-close="false">Abbrechen</button></div>`, { label: 'Satzart wählen' });
+      if (pick === 'delete') ex.sets.splice(i, 1);
+      else if (SET_TYPES[pick]) set.type = pick;
+      else return;
+    } else if (act === 'ex-rest' && ex) {
+      const cur = restFor(session, ex);
+      const pick = await modal(html`<h2>Pause nach jedem Satz · ${ex.name}</h2><div class="fab-row">${[0, ...REST_CHOICES].map((s) => html`<button class="btn ${s === cur ? 'primary' : ''}" data-close="r${s}">${s ? formatClock(s) : 'Keine'}</button>`)}</div><p class="note">Wird für diese Übung gemerkt${session.routineID ? ' und in der Routine gespeichert' : ''}.</p><div class="btn-row end" style="margin-top:12px"><button class="btn ghost" data-close="false">Abbrechen</button></div>`, { label: 'Pausenzeit der Übung' });
+      if (typeof pick !== 'string' || !pick.startsWith('r')) return;
+      ex.restSeconds = Number(pick.slice(1));
+      await rememberRest(repo, session, ex);
     } else if (act === 'add-set' && ex) {
       const last = ex.sets[ex.sets.length - 1];
-      ex.sets.push(newSet(last || prevFor(ex.name)[0] || {}, last?.target || null));
+      ex.sets.push(newSet(last || prevFor(ex.name)[0] || {}, last?.target || null, last?.type === 'warmup' ? 'warmup' : 'working'));
     } else if (act === 'del-set' && ex) {
       ex.sets.pop();
     } else if (act === 'ex-menu' && ex) {
@@ -192,7 +215,9 @@ export function renderLive(view, ctx) {
     const name = await pickExercise(repo);
     if (!name) return;
     const prev = previousSets(repo.data.strength, name, session.startedAt);
-    session.exercises.push(newExercise(name, prev.length ? prev.map(() => newSet()) : [newSet()]));
+    const warm = previousSets(repo.data.strength, name, session.startedAt, 'warmup');
+    const remembered = repo.setting('exerciseRest')?.[name.trim().toLowerCase()] ?? null;
+    session.exercises.push(newExercise(name, [...warm.map(() => newSet({}, null, 'warmup')), ...(prev.length ? prev.map(() => newSet()) : [newSet()])], remembered));
     save(); drawExercises();
     exBox.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -248,6 +273,18 @@ export function renderLive(view, ctx) {
   const timer = setInterval(tick, 1000);
   drawExercises(); tick();
   return { keep: true };
+}
+
+/** Remembers an exercise's rest time for future sessions and stores it in the routine the session came from. */
+async function rememberRest(repo, session, ex) {
+  const key = ex.name.trim().toLowerCase();
+  await repo.saveSetting('exerciseRest', { ...(repo.setting('exerciseRest') || {}), [key]: ex.restSeconds });
+  const routine = session.routineID ? repo.get('routines', session.routineID) : null;
+  const target = routine?.exercises.find((e) => e.name.trim().toLowerCase() === key);
+  if (target) {
+    target.restSeconds = ex.restSeconds;
+    try { await repo.save('routines', routine); } catch { /* routine stays unchanged if invalid */ }
+  }
 }
 
 /** Exercise picker: search known exercises or create a new one. Resolves to a name or null. */

@@ -21,6 +21,7 @@ export function mapWhoopRecords({ cycles = [], recoveries = [], sleeps = [] }) {
     if (!scored(c) || !isValidDate(c.start)) continue;
     add('strain', round(c.score.strain, 1), '', c.start);
     if (Number.isFinite(c.score.kilojoule)) add('caloriesExpended', round(c.score.kilojoule / 4.184), 'kcal', c.start, true);
+    if (Number.isFinite(c.score.average_heart_rate)) add('dayAverageHeartRate', round(c.score.average_heart_rate), 'bpm', c.start);
   }
   for (const r of recoveries) {
     const at = cycleStart.get(String(r.cycle_id)) || r.created_at;
@@ -29,6 +30,8 @@ export function mapWhoopRecords({ cycles = [], recoveries = [], sleeps = [] }) {
     add('recoveryScore', round(r.score.recovery_score), '%', at);
     add('restingHeartRate', round(r.score.resting_heart_rate), 'bpm', at);
     add('hrv', round(r.score.hrv_rmssd_milli, 1), 'ms', at);
+    if (Number.isFinite(r.score.spo2_percentage)) add('spo2', round(r.score.spo2_percentage, 1), '%', at);
+    if (Number.isFinite(r.score.skin_temp_celsius)) add('skinTemperature', round(r.score.skin_temp_celsius, 2), '°C', at);
   }
   for (const s of sleeps) {
     if (s.nap || !scored(s)) continue;
@@ -38,6 +41,8 @@ export function mapWhoopRecords({ cycles = [], recoveries = [], sleeps = [] }) {
     if (asleepMs > 0) add('sleepDuration', round(asleepMs / 3_600_000, 2), 'h', at);
     if (Number.isFinite(s.score.sleep_performance_percentage)) add('sleepQuality', round(s.score.sleep_performance_percentage), '%', at);
     if (Number.isFinite(s.score.respiratory_rate)) add('respiratoryRate', round(s.score.respiratory_rate, 1), 'rpm', at);
+    if (Number.isFinite(s.score.sleep_efficiency_percentage)) add('sleepEfficiency', round(s.score.sleep_efficiency_percentage), '%', at);
+    if (Number.isFinite(s.score.sleep_consistency_percentage)) add('sleepConsistency', round(s.score.sleep_consistency_percentage), '%', at);
   }
   return { samples, errors };
 }
@@ -70,6 +75,21 @@ export function mapWhoopWorkouts(records = []) {
 
 const STRENGTH_SPORT = /weight|power|lift|strength|functional|crossfit|bodybuild|kraft|gym/i;
 const SWIM_SPORT = /swim|schwimm/i;
+const SPORT_LABELS = {
+  weightlifting: 'Krafttraining', 'powerlifting': 'Powerlifting', 'functional-fitness': 'Functional Fitness', crossfit: 'CrossFit',
+  'strength-trainer': 'Krafttraining', swimming: 'Schwimmen', running: 'Laufen', cycling: 'Radfahren', walking: 'Gehen',
+  hiit: 'HIIT', yoga: 'Yoga', rowing: 'Rudern', 'spin': 'Spinning', activity: 'Aktivität', stretching: 'Dehnen',
+  hiking: 'Wandern', 'hiking/rucking': 'Wandern', boxing: 'Boxen', tennis: 'Tennis', soccer: 'Fußball', basketball: 'Basketball',
+  elliptical: 'Crosstrainer', stairmaster: 'Stepper', pilates: 'Pilates', climbing: 'Klettern', 'rock-climbing': 'Klettern'
+};
+/** German display name for a WHOOP sport_name ("weightlifting" → "Krafttraining"). */
+export function sportLabel(sport) {
+  const key = String(sport || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
+  if (SPORT_LABELS[key]) return SPORT_LABELS[key];
+  const t = String(sport || 'Workout').replace(/[-_]+/g, ' ').trim();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
 export const sportKind = (sport) => (SWIM_SPORT.test(sport) ? 'swim' : STRENGTH_SPORT.test(sport) ? 'strength' : 'other');
 
 /**
