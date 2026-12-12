@@ -1,8 +1,9 @@
 // Service worker: precaches the app shell for offline use. It never caches or sees user data
 // (user data lives in IndexedDB, not in HTTP responses). Bump CACHE_VERSION on every release.
-const CACHE_VERSION = 'pbjw-v1.0.0';
+const CACHE_VERSION = 'pbjw-v1.1.0';
 const ASSETS = [
   './',
+  'datenschutz.html',
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
@@ -23,11 +24,13 @@ const ASSETS = [
   'js/core/dates.js',
   'js/core/import/csv.js',
   'js/core/import/providers.js',
+  'js/core/import/whoop.js',
   'js/core/model.js',
   'js/core/sample.js',
   'js/core/util.js',
   'js/data/db.js',
   'js/data/repo.js',
+  'js/data/whoop.js',
   'js/ui/charts.js',
   'js/ui/dom.js',
   'js/ui/forms.js',
@@ -44,7 +47,9 @@ const ASSETS = [
   'js/ui/pages/strengthEditor.js',
   'js/ui/pages/swimEditor.js',
   'js/ui/pages/training.js',
-  'js/ui/routes.js'
+  'js/ui/pages/whoop.js',
+  'js/ui/routes.js',
+  'whoop/worker.js'
 ];
 
 self.addEventListener('install', (event) => {

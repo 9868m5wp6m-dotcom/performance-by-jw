@@ -10,6 +10,7 @@ import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrit
 import { renderBody, renderBodyEntry } from './pages/body.js';
 import { renderAnalysis } from './pages/analysis.js';
 import { renderCoach } from './pages/coach.js';
+import { renderWhoop } from './pages/whoop.js';
 import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
 
 const ID = '(?<id>[A-Za-z0-9-]+)';
@@ -56,6 +57,7 @@ export const routes = [
   r('/profile/reminders', 'profile', 'Erinnerungen', renderReminders),
   r('/profile/data', 'profile', 'Daten & Sicherung', renderData),
   r('/profile/import', 'profile', 'Import', renderImport),
+  r('/profile/whoop', 'profile', 'WHOOP', renderWhoop),
   r('/profile/quality', 'profile', 'Datenqualität', renderQuality),
   r('/profile/demo', 'profile', 'Demo-Modus', renderDemo),
   r('/profile/privacy', 'profile', 'Datenschutz & KI', renderPrivacy)

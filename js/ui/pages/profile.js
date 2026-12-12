@@ -11,8 +11,9 @@ import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '..
 import { lastDays } from '../../core/dates.js';
 import { IDB_VERSION } from '../../data/db.js';
 import { demoBanner } from './shared.js';
+import { isConnected, whoopState } from '../../data/whoop.js';
 
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll' };
 
 export function renderProfile(view, { repo }) {
@@ -31,6 +32,7 @@ export function renderProfile(view, { repo }) {
       ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
       ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
       ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Export, Wiederherstellung, CSV, lokale Sicherungen')}
+      ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/import', 'upload', 'Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
       ${item('#/profile/quality', 'check', 'Datenqualität', 'Vollständigkeit der letzten 30 Tage')}
       ${item('#/profile/demo', 'flask', 'Demo-Modus', repo.mode === 'demo' ? 'aktiv – Beispieldaten' : 'aus – echte Daten')}
@@ -223,7 +225,7 @@ export function renderImport(view, { repo, rerender }) {
   view.innerHTML = String(html`
     ${topbar('Import', { back: '#/profile' })}
     ${demoBanner(repo)}
-    <div class="banner-strip">${icon('shield')}<div class="grow small">Importe laufen ausschließlich über Dateien, die du selbst exportierst. Es gibt <strong>keine Live-Verbindung</strong> zu WHOOP, Apple Health, Hevy oder anderen Diensten und keine Zugangsdaten in der App.</div></div>
+    <div class="banner-strip">${icon('shield')}<div class="grow small">Hier importierst du Dateien, die du selbst exportierst. Für WHOOP gibt es zusätzlich den automatischen Abruf unter <a href="#/profile/whoop">Profil → WHOOP</a>. Zu Apple Health, Hevy und anderen Diensten gibt es keine Live-Verbindung.</div></div>
     <div class="card"><h2>Datei importieren</h2>
       <ul class="note-list">
         <li><strong>WHOOP:</strong> App → Profil → Export my data → <em>physiological_cycles.csv</em> (Recovery, HRV, Ruhepuls, Schlaf, Strain, Energieverbrauch).</li>
@@ -334,7 +336,7 @@ export function renderPrivacy(view, { repo }) {
       <ul class="note-list">
         <li>Alle Einträge liegen ausschließlich lokal in diesem Browser (IndexedDB). Es gibt kein Konto, keinen Server, kein Tracking und keine Analyse-Skripte.</li>
         <li>Die App lädt keine Schriftarten, Bibliotheken oder Bilder aus dem Internet.</li>
-        <li>Daten verlassen das Gerät nur, wenn du selbst eine Sicherungs- oder CSV-Datei herunterlädst.</li>
+        <li>Daten verlassen das Gerät nur, wenn du selbst eine Sicherungs- oder CSV-Datei herunterlädst. Ausnahme, nur wenn du sie einrichtest: Die WHOOP-Verbindung holt deine WHOOP-Werte über deinen eigenen Cloudflare-Zwischendienst ab. Dabei werden keine App-Daten gesendet, und der Dienst speichert nichts.</li>
         <li>Beispieldaten liegen in einer getrennten Datenbank und vermischen sich nie mit echten Daten.</li>
       </ul></div>
     <div class="card"><h2>${icon('coach')} KI-Coach</h2>

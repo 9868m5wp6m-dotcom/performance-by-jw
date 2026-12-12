@@ -1,0 +1,75 @@
+// Performance by JW – WHOOP-Zwischendienst für Cloudflare Workers (kostenloser Tarif).
+//
+// Aufgabe: Der WHOOP-Zugangsschlüssel (Client Secret) darf nicht in der Web-App liegen.
+// Dieser Dienst hält ihn als Cloudflare-Secret und leitet nur weiter. Er speichert NICHTS:
+// keine Gesundheitsdaten, keine Tokens, keine Protokolle.
+//
+// Einrichtung: Diesen Code in einen neuen Worker einfügen, dann unter
+// Settings → Variables and Secrets ein Secret namens WHOOP_CLIENT_SECRET anlegen.
+
+const CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
+const APP_ORIGIN = 'https://9868m5wp6m-dotcom.github.io';
+const REDIRECT_URI = 'https://9868m5wp6m-dotcom.github.io/performance-by-jw/';
+const WHOOP = 'https://api.prod.whoop.com';
+
+// Nur lesende Endpunkte, die die App braucht.
+const ALLOWED_PATHS = /^\/v2\/(recovery|cycle|activity\/sleep|activity\/workout|user\/profile\/basic|user\/measurement\/body)$/;
+
+const CORS = {
+  'Access-Control-Allow-Origin': APP_ORIGIN,
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+  'Access-Control-Max-Age': '86400',
+  'Vary': 'Origin'
+};
+
+function reply(body, status = 200) {
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+    status,
+    headers: { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+  });
+}
+
+async function token(request, env) {
+  if (!env.WHOOP_CLIENT_SECRET) return reply({ error: 'secret_missing' }, 500);
+  let input;
+  try { input = await request.json(); } catch { return reply({ error: 'bad_request' }, 400); }
+  const form = new URLSearchParams({ client_id: CLIENT_ID, client_secret: env.WHOOP_CLIENT_SECRET });
+  if (typeof input.code === 'string' && input.code) {
+    form.set('grant_type', 'authorization_code');
+    form.set('code', input.code);
+    form.set('redirect_uri', REDIRECT_URI);
+  } else if (typeof input.refresh_token === 'string' && input.refresh_token) {
+    form.set('grant_type', 'refresh_token');
+    form.set('refresh_token', input.refresh_token);
+    form.set('scope', 'offline');
+  } else {
+    return reply({ error: 'bad_request' }, 400);
+  }
+  const res = await fetch(`${WHOOP}/oauth/oauth2/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: form
+  });
+  return reply(await res.text(), res.status);
+}
+
+async function api(request, url) {
+  if (!ALLOWED_PATHS.test(url.pathname)) return reply({ error: 'not_allowed' }, 404);
+  const auth = request.headers.get('Authorization') || '';
+  if (!/^Bearer [\w.~+/=-]+$/.test(auth)) return reply({ error: 'unauthorized' }, 401);
+  const res = await fetch(`${WHOOP}/developer${url.pathname}${url.search}`, { headers: { Authorization: auth } });
+  return reply(await res.text(), res.status);
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.headers.get('Origin') !== APP_ORIGIN) return new Response('Forbidden', { status: 403 });
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    const url = new URL(request.url);
+    if (request.method === 'POST' && url.pathname === '/token') return token(request, env);
+    if (request.method === 'GET' && url.pathname === '/ping') return reply({ ok: true, secret: Boolean(env.WHOOP_CLIENT_SECRET) });
+    if (request.method === 'GET') return api(request, url);
+    return reply({ error: 'not_allowed' }, 405);
+  }
+};

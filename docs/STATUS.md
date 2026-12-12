@@ -23,6 +23,7 @@ Nicht geprüft: echtes iPhone/iPad-Safari, Installation über HTTPS, Bildschirml
 | Coach | Lokale, regelbasierte Empfehlungen mit Beobachtung/Begründung/Evidenz (annehmen/ausblenden), Chat zu eigenen Daten, Wochen-/30-Tage-/8-Wochen-/Athletenbericht, Plan-Check |
 | Daten | JSON-Sicherung, Wiederherstellung mit Vorschau + Bestätigung, Swift-Export-Import, CSV-Export (9 Tabellen, Formelschutz), lokale Sicherungen (automatisch vor Überschreiben/Löschen), dauerhafter Speicher anfragbar, Erinnerung an Sicherungsdatei |
 | Import | WHOOP-CSV, Hevy-CSV, Messwert-CSV; Prüf-Warteschlange mit Freigabe/Ablehnung, Dublettenschutz, Herkunftsprüfung |
+| WHOOP-Abruf (v1.1) | OAuth über eigenen Cloudflare Worker (`whoop/worker.js`, hält das Client Secret, speichert nichts); Abruf von Zyklen, Recovery und Schlaf (API v2) beim App-Start alle 6 h oder per Knopf; gleiche IDs wie CSV-Import → keine Dubletten; Werte gehen in die Prüf-Warteschlange oder optional direkt in die Daten. Tokens liegen nur im localStorage dieses Geräts und nicht in Sicherungen. |
 | Sonstiges | Profil, Erinnerungen (in der App), Datenqualität, Demo-Modus in getrennter Datenbank, Datenschutz-Seite mit Datenminimierungs-Vorschau |
 
 ## Teilweise
@@ -42,7 +43,8 @@ Nicht geprüft: echtes iPhone/iPad-Safari, Installation über HTTPS, Bildschirml
 | Funktion | Grund |
 |---|---|
 | Apple-Health-/HealthKit-Anbindung | Nur native iOS-Apps haben Zugriff. Web: Import über exportierte Dateien. |
-| WHOOP-/Hevy-/Enode-Live-Synchronisation | OAuth-Geheimnisse dürfen nicht im Browser liegen → bräuchte einen Server. Web: CSV-Import. |
+| Hevy-/Enode-Live-Synchronisation | OAuth-Geheimnisse dürfen nicht im Browser liegen → bräuchte einen Server. Web: CSV-Import. (WHOOP: siehe Zwischendienst oben.) |
+| WHOOP-Abruf im Hintergrund | Eine Web-App kann nicht zuverlässig im Hintergrund laufen; abgerufen wird beim Öffnen. |
 | Push-Benachrichtigungen im Hintergrund | Braucht Push-Server (und auf iOS eine installierte HTTPS-Web-App). |
 | Externe generative KI | Kostenpflichtig, API-Schlüssel braucht Server; nur mit ausdrücklicher Zustimmung. |
 | Geräteübergreifender Abgleich | Braucht Server oder Cloud-Speicher; heute über Sicherungsdatei. |

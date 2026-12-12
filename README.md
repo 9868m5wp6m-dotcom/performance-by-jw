@@ -53,7 +53,8 @@ node tests/e2e/browser.e2e.cjs http://127.0.0.1:8080/
 | `js/core/` | Fachlogik ohne Browser-APIs (in Node testbar) |
 | `js/core/model.js` | Datenmodell, Labels, Validierung (Feldnamen kompatibel zur Swift-Version) |
 | `js/core/analytics/` | Training, Wettkampf/Sprint, VBT, Zusammenhänge/Explorer, Ernährung/Körper, Coach |
-| `js/core/import/` | CSV-Parser, WHOOP-/Hevy-/Messwert-Import |
+| `js/core/import/` | CSV-Parser, WHOOP-/Hevy-/Messwert-Import, WHOOP-API-Umrechnung |
+| `js/data/whoop.js`, `whoop/worker.js` | WHOOP-Anmeldung und -Abruf; Cloudflare-Zwischendienst (wird vom Nutzer selbst bei Cloudflare eingefügt) |
 | `js/core/backup.js` | Sicherungsformat, Migrationen, Swift-Export-Konvertierung, CSV-Tabellen |
 | `js/core/sample.js` | Generator für Beispieldaten (nur Demo-Modus, eigene Datenbank) |
 | `js/data/db.js` | IndexedDB mit versionierten Migrationen (Fallback: flüchtiger Speicher) |
@@ -66,6 +67,6 @@ node tests/e2e/browser.e2e.cjs http://127.0.0.1:8080/
 
 - Keine externen Requests: strenge Content-Security-Policy (`connect-src 'self'`), keine Schriftarten oder Skripte von Drittanbietern.
 - Kein Git-Commit von Nutzerdaten: Exporte (`*.json`, `*.csv`) sind per `.gitignore` ausgeschlossen. Beispieldaten werden zur Laufzeit erzeugt und nie in Dateien geschrieben.
-- Keine Live-Anbindung an WHOOP, Apple Health, Hevy oder Enode: Import nur über selbst exportierte Dateien, mit Prüf-Warteschlange.
+- WHOOP: optionaler Abruf über einen eigenen, kostenlosen Cloudflare Worker, der das Client Secret hält und nichts speichert. Keine Live-Anbindung an Apple Health, Hevy oder Enode: Import nur über selbst exportierte Dateien, mit Prüf-Warteschlange.
 - Der Coach ist lokal und regelbasiert – keine generative KI, keine Datenübertragung.
 - Browser-Speicher kann durch „Websitedaten löschen“ verloren gehen → regelmäßig eine JSON-Sicherung exportieren (die App erinnert daran).

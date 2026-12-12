@@ -135,7 +135,7 @@ class Repository extends EventTarget {
     await this.store.putMany('importQueue', candidates);
     this.data.importQueue.push(...candidates);
     this.#emit();
-    return { received: samples.length, queuedForReview: candidates.length, duplicates };
+    return { received: samples.length, queuedForReview: candidates.length, duplicates, ids: candidates.map((c) => c.id) };
   }
 
   /** Approves candidates atomically: measurement + ledger entry + status update. Provenance is re-checked. */

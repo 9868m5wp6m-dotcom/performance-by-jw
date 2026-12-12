@@ -27,18 +27,21 @@ test('manifest is valid and its icons exist', () => {
 });
 
 test('no external URLs, CDNs, trackers or API keys in app code', () => {
+  // Only the WHOOP connection may name external hosts: WHOOP's sign-in page and API, and the app's own Pages origin.
+  const WHOOP_FILES = ['js/data/whoop.js', 'whoop/worker.js'];
   for (const f of appFiles.filter((x) => /\.(js|html|css)$/.test(x))) {
-    const s = readFileSync(join(root, f), 'utf8');
+    let s = readFileSync(join(root, f), 'utf8');
+    if (WHOOP_FILES.includes(f)) s = s.replace(/https:\/\/api\.prod\.whoop\.com|https:\/\/9868m5wp6m-dotcom\.github\.io/g, '');
     assert.ok(!/https?:\/\/(?!localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i.test(s.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')), `external URL in ${f}`);
-    assert.ok(!/fetch\(\s*['"`]http/i.test(s), `remote fetch in ${f}`);
-    assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js'), `possible secret in ${f}`);
+    if (!WHOOP_FILES.includes(f)) assert.ok(!/fetch\(\s*['"`]http/i.test(s), `remote fetch in ${f}`);
+    assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js') || WHOOP_FILES.includes(f) || f.endsWith('pages/whoop.js'), `possible secret in ${f}`);
   }
 });
 
 test('index.html loads only local resources under a strict CSP', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /connect-src 'self'/);
+  assert.match(html, /connect-src 'self' https:\/\/\*\.workers\.dev;/);
   assert.ok(!/<script(?![^>]*src="js\/app\.js")[^>]*>/.test(html), 'only the module entry script');
 });
 

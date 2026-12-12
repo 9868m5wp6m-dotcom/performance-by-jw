@@ -1,0 +1,142 @@
+// WHOOP connection: OAuth sign-in via WHOOP, token exchange through the user's own Cloudflare
+// Worker (it holds the client secret), read-only sync into the import review queue.
+// Tokens stay in this browser's localStorage and are never part of backups.
+import { mapWhoopRecords } from '../core/import/whoop.js';
+import { iso, addDays } from '../core/dates.js';
+
+export const WHOOP_CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
+const AUTH_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth';
+const SCOPES = 'offline read:recovery read:cycles read:sleep read:workout read:profile read:body_measurement';
+const KEY = 'pbjw-whoop';
+const STATE_KEY = 'pbjw-whoop-state';
+const AUTO_INTERVAL_MS = 6 * 3600_000;
+
+export const redirectURI = () => `${location.origin}${location.pathname}`;
+
+export function whoopState() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+}
+function save(patch) {
+  const next = { ...whoopState(), ...patch };
+  localStorage.setItem(KEY, JSON.stringify(next));
+  return next;
+}
+export const isConnected = () => Boolean(whoopState().refreshToken || whoopState().accessToken);
+
+export function normalizeProxyURL(value) {
+  let v = String(value || '').trim();
+  if (!v) return '';
+  if (!/^https:\/\//i.test(v)) v = `https://${v.replace(/^http:\/\//i, '')}`;
+  const u = new URL(v);
+  if (!/\.workers\.dev$/i.test(u.hostname)) throw new Error('Die Adresse muss auf „.workers.dev“ enden.');
+  return `https://${u.hostname}`;
+}
+export function setProxy(url) { return save({ proxyUrl: normalizeProxyURL(url) }); }
+export function setAutoApprove(on) { return save({ autoApprove: Boolean(on) }); }
+
+export async function pingProxy() {
+  const { proxyUrl } = whoopState();
+  if (!proxyUrl) throw new Error('Keine Zwischendienst-Adresse eingetragen.');
+  let res;
+  try { res = await fetch(`${proxyUrl}/ping`); } catch { throw new Error('Zwischendienst nicht erreichbar. Adresse prüfen.'); }
+  if (!res.ok) throw new Error(`Zwischendienst antwortet mit Fehler ${res.status}.`);
+  const body = await res.json();
+  if (!body.secret) throw new Error('Zwischendienst läuft, aber das Secret WHOOP_CLIENT_SECRET fehlt.');
+  return true;
+}
+
+export function startLogin() {
+  const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem(STATE_KEY, JSON.stringify({ state, at: Date.now() }));
+  const q = new URLSearchParams({ response_type: 'code', client_id: WHOOP_CLIENT_ID, redirect_uri: redirectURI(), scope: SCOPES, state });
+  location.assign(`${AUTH_URL}?${q}`);
+}
+
+async function tokenRequest(body) {
+  const { proxyUrl } = whoopState();
+  if (!proxyUrl) throw new Error('Keine Zwischendienst-Adresse eingetragen.');
+  const res = await fetch(`${proxyUrl}/token`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) {
+    const err = new Error(data.error === 'secret_missing' ? 'Im Zwischendienst fehlt das Secret WHOOP_CLIENT_SECRET.' : `WHOOP hat die Anmeldung abgelehnt (${data.error || res.status}).`);
+    err.auth = res.status === 400 || res.status === 401;
+    throw err;
+  }
+  return save({ accessToken: data.access_token, refreshToken: data.refresh_token || whoopState().refreshToken, expiresAt: Date.now() + (Number(data.expires_in) || 3600) * 1000 - 60_000 });
+}
+
+/** Handles the redirect back from WHOOP (?code=…&state=…). Returns null if the URL is not a WHOOP callback. */
+export async function handleRedirect() {
+  const q = new URLSearchParams(location.search);
+  if (!q.has('code') && !q.has('error')) return null;
+  history.replaceState(null, '', `${location.pathname}#/profile/whoop`);
+  let expected = null;
+  try { expected = JSON.parse(localStorage.getItem(STATE_KEY)); } catch { /* ignore */ }
+  localStorage.removeItem(STATE_KEY);
+  if (q.has('error')) return { ok: false, message: q.get('error') === 'access_denied' ? 'Zugriff bei WHOOP abgelehnt.' : `WHOOP meldet: ${q.get('error_description') || q.get('error')}` };
+  if (!expected || expected.state !== q.get('state') || Date.now() - expected.at > 30 * 60_000) {
+    return { ok: false, message: 'Die Anmeldung konnte nicht zugeordnet werden. Bitte in der App erneut auf „Mit WHOOP verbinden“ tippen.' };
+  }
+  try {
+    await tokenRequest({ code: q.get('code') });
+    save({ connectedAt: iso(new Date()) });
+    return { ok: true };
+  } catch (e) { return { ok: false, message: e.message }; }
+}
+
+async function accessToken() {
+  const s = whoopState();
+  if (s.accessToken && s.expiresAt > Date.now()) return s.accessToken;
+  if (!s.refreshToken) throw Object.assign(new Error('Nicht mit WHOOP verbunden.'), { auth: true });
+  return (await tokenRequest({ refresh_token: s.refreshToken })).accessToken;
+}
+
+async function getAll(path, start, end) {
+  const out = [];
+  let nextToken = null;
+  for (let page = 0; page < 60; page++) {
+    const q = new URLSearchParams({ start: iso(start), end: iso(end), limit: '25' });
+    if (nextToken) q.set('nextToken', nextToken);
+    const res = await fetch(`${whoopState().proxyUrl}${path}?${q}`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+    if (res.status === 401) { save({ accessToken: null, expiresAt: 0 }); throw Object.assign(new Error('WHOOP-Anmeldung abgelaufen. Bitte neu verbinden.'), { auth: true }); }
+    if (res.status === 429) throw new Error('WHOOP begrenzt gerade die Abrufe. Bitte später erneut versuchen.');
+    if (!res.ok) throw new Error(`WHOOP-Abruf fehlgeschlagen (${res.status}).`);
+    const body = await res.json();
+    out.push(...(body.records || []));
+    nextToken = body.next_token || body.nextToken;
+    if (!nextToken) break;
+  }
+  return out;
+}
+
+/** Fetches recent WHOOP data and stages it for review (or approves it directly if enabled). */
+export async function syncWhoop(repo, { days } = {}) {
+  if (repo.mode === 'demo') throw new Error('Im Demo-Modus wird WHOOP nicht synchronisiert.');
+  const s = whoopState();
+  const end = new Date();
+  const start = days ? addDays(end, -days) : s.lastSyncAt ? addDays(new Date(s.lastSyncAt), -3) : addDays(end, -30);
+  const [cycles, recoveries, sleeps] = [
+    await getAll('/v2/cycle', start, end),
+    await getAll('/v2/recovery', start, end),
+    await getAll('/v2/activity/sleep', start, end)
+  ];
+  const { samples, errors } = mapWhoopRecords({ cycles, recoveries, sleeps });
+  const staged = await repo.stageImports(samples, 'whoop');
+  let approved = 0;
+  if (s.autoApprove && staged.ids.length) approved = (await repo.approveImports(staged.ids)).approved;
+  save({ lastSyncAt: iso(end), lastResult: { at: iso(end), fetched: samples.length, queued: staged.queuedForReview, approved, duplicates: staged.duplicates, errors: errors.length } });
+  return { ...staged, approved, errors };
+}
+
+/** Called on app start: syncs quietly if connected and the last sync is older than 6 hours. */
+export async function autoSync(repo) {
+  const s = whoopState();
+  if (repo.mode === 'demo' || !isConnected() || !s.proxyUrl) return null;
+  if (s.lastSyncAt && Date.now() - new Date(s.lastSyncAt).getTime() < AUTO_INTERVAL_MS) return null;
+  return syncWhoop(repo);
+}
+
+export function disconnect() {
+  const { proxyUrl, autoApprove } = whoopState();
+  localStorage.setItem(KEY, JSON.stringify({ proxyUrl, autoApprove }));
+}
