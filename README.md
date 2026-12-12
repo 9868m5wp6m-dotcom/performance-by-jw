@@ -61,7 +61,6 @@ node tests/e2e/browser.e2e.cjs http://127.0.0.1:8080/
 | `js/ui/` | DOM-Helfer, Formulare, SVG-Diagramme, Seiten |
 | `tests/` | Unit-Tests (Node) und Browser-Test |
 | `docs/STATUS.md` | Funktionsstand: fertig / teilweise / offen / nicht möglich |
-| `docs/brief/` | Ursprüngliches Produkt-Briefing und Handoff |
 
 ## Datenschutz und Grenzen
 
