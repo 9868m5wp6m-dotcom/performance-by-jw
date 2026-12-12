@@ -1,0 +1,200 @@
+// Swim session editor with individual repetitions (target/actual times, rest, splits, completion).
+import { html, icon, topbar, toast, metric, $$ } from '../dom.js';
+import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail } from '../forms.js';
+import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
+import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
+import { STROKES, INTENSITIES, INTENSITY_ORDER, makeSwimRep } from '../../core/model.js';
+import { bindDelete } from './shared.js';
+
+const strokeOpts = Object.entries(STROKES);
+const intensityOpts = INTENSITY_ORDER.map((k) => [k, INTENSITIES[k]]);
+const scaleOpts = [['', '–'], ...Array.from({ length: 10 }, (_, i) => [String(i + 1), String(i + 1)])];
+
+function timeText(v) { return isNum(v) ? fmtSwimTime(v) : ''; }
+
+function repCard(r, i) {
+  return html`<div class="subcard" data-rep="${r.id}" data-skip>
+    <div class="subcard-head"><span>Wiederholung ${i + 1}</span><span class="row">
+      <button type="button" class="icon-btn" data-act="dup" aria-label="Wiederholung ${i + 1} duplizieren">${icon('copy')}</button>
+      <button type="button" class="icon-btn" data-act="del" aria-label="Wiederholung ${i + 1} entfernen">${icon('trash')}</button></span></div>
+    <div class="form">
+      <div class="field-row three">
+        ${input({ label: 'Distanz (m)', name: 'distanceMeters', value: r.distanceMeters, type: 'integer', required: true })}
+        ${select({ label: 'Lage', name: 'stroke', value: r.stroke, options: strokeOpts })}
+        ${select({ label: 'Intensität', name: 'intensity', value: r.intensity, options: intensityOpts })}
+      </div>
+      <div class="field-row three">
+        ${input({ label: 'Zielzeit', name: 'targetSeconds', value: timeText(r.targetSeconds), placeholder: '0:32,00', inputmode: 'decimal' })}
+        ${input({ label: 'Ist-Zeit', name: 'actualSeconds', value: timeText(r.actualSeconds), placeholder: '0:31,80', inputmode: 'decimal' })}
+        ${input({ label: 'Pause (s)', name: 'restSeconds', value: r.restSeconds, type: 'integer', required: true })}
+      </div>
+      <div class="field-row">
+        ${input({ label: 'Zwischenzeiten', name: 'splitsSeconds', value: (r.splitsSeconds || []).map(fmtSwimTime).join('; '), placeholder: '14,9; 16,1', hint: 'Mit Semikolon oder Leerzeichen trennen.', inputmode: 'decimal' })}
+        ${input({ label: 'Zugfrequenz (Züge/min)', name: 'strokeRate', value: r.strokeRate ?? '', type: 'decimal' })}
+      </div>
+      ${input({ label: 'Notiz', name: 'notes', value: r.notes || '' })}
+      ${checkbox({ label: 'Absolviert', name: 'completed', checked: r.completed })}
+    </div></div>`;
+}
+
+export function renderSwimEditor(view, { repo, params }) {
+  const existing = params.id ? repo.get('swims', params.id) : null;
+  if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/swim' })}<div class="card">Diese Einheit existiert nicht (mehr).</div>`); return; }
+  const profile = repo.profile();
+  const isPlanned = existing ? Boolean(existing.planned) : params.query.planned === '1';
+  const s = existing ? structuredClone(existing) : {
+    id: null, date: iso(new Date()), courseMeters: profile.preferredPoolMeters || 25, title: '', planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
+  };
+  let reps = s.reps.map((r) => makeSwimRep(r));
+  const d = new Date(s.date);
+  const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+  view.innerHTML = String(html`
+    ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: '#/training/swim' + (isPlanned ? '?planned=1' : '') })}
+    ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>` : ''}
+    <form class="form" id="swim-form" novalidate>
+      <div class="card form">
+        ${input({ label: 'Titel', name: 'title', value: s.title, required: true, placeholder: 'z. B. Sprint-Set 50 m' })}
+        <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(s.date), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: time, required: true })}</div>
+        ${select({ label: 'Becken', name: 'courseMeters', value: s.courseMeters, options: [['25', '25-m-Becken'], ['50', '50-m-Becken']] })}
+        ${checkbox({ label: 'Geplante Einheit', name: 'planned', checked: s.planned, hint: 'Geplante Einheiten zählen nicht als absolviertes Training und dürfen keine absolvierten Wiederholungen enthalten.' })}
+        <div class="field-row">${select({ label: 'RPE (Anstrengung)', name: 'rpe', value: s.rpe ?? '', options: scaleOpts })}${select({ label: 'Ermüdung danach', name: 'perceivedFatigue', value: s.perceivedFatigue ?? '', options: scaleOpts })}</div>
+        ${textarea({ label: 'Technik-Notiz', name: 'technique', value: s.technique || '' })}
+        ${textarea({ label: 'Notizen', name: 'notes', value: s.notes || '' })}
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Wiederholungen</h2><span class="badge" id="rep-count"></span></div>
+        <div class="metrics" id="swim-summary" style="margin-bottom:12px"></div>
+        <div class="stack" id="reps"></div>
+        <div class="subcard" style="margin-top:12px" data-skip>
+          <div class="subcard-head">Serie hinzufügen</div>
+          <div class="form">
+            <div class="field-row three">
+              ${input({ label: 'Anzahl', name: 'bCount', value: 4, type: 'integer', required: true })}
+              ${input({ label: 'Distanz (m)', name: 'bDist', value: 50, type: 'integer', required: true })}
+              ${input({ label: 'Pause (s)', name: 'bRest', value: 30, type: 'integer', required: true })}
+            </div>
+            <div class="field-row three">
+              ${select({ label: 'Lage', name: 'bStroke', value: 'freestyle', options: strokeOpts })}
+              ${select({ label: 'Intensität', name: 'bInt', value: 'aerobic1', options: intensityOpts })}
+              ${input({ label: 'Zielzeit', name: 'bTarget', placeholder: '0:32,00', inputmode: 'decimal' })}
+            </div>
+            ${checkbox({ label: 'Als absolviert markieren', name: 'bDone', checked: !s.planned })}
+            <button type="button" class="btn" id="add-block">${icon('plus')}Serie hinzufügen</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sticky-actions btn-row">
+        <button class="btn primary grow" type="submit">${icon('check')}Speichern</button>
+        ${existing ? html`<button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}
+      </div>
+    </form>`);
+
+  const form = view.querySelector('#swim-form');
+  const repsEl = view.querySelector('#reps');
+
+  const readReps = (strict) => $$('[data-rep]', repsEl).map((card, i) => {
+    const v = {};
+    for (const el of card.querySelectorAll('[name]')) v[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim();
+    const n = i + 1;
+    const base = reps.find((r) => r.id === card.dataset.rep) || makeSwimRep();
+    if (!strict) {
+      const num = (x) => { const t = Number(String(x).replace(',', '.')); return Number.isFinite(t) ? t : null; };
+      return { ...base, distanceMeters: num(v.distanceMeters) ?? 0, stroke: v.stroke, intensity: v.intensity, targetSeconds: readTimeSafe(v.targetSeconds), actualSeconds: readTimeSafe(v.actualSeconds), restSeconds: num(v.restSeconds) ?? 0, splitsText: v.splitsSeconds, strokeRate: num(v.strokeRate), notes: v.notes, completed: v.completed };
+    }
+    return {
+      ...base,
+      distanceMeters: readNumber(v.distanceMeters, { field: 'distanceMeters', label: `Wdh. ${n} Distanz`, integer: true, required: true, min: 1 }),
+      stroke: v.stroke, intensity: v.intensity,
+      targetSeconds: readTime(v.targetSeconds, { field: 'targetSeconds', label: `Wdh. ${n} Zielzeit` }),
+      actualSeconds: readTime(v.actualSeconds, { field: 'actualSeconds', label: `Wdh. ${n} Ist-Zeit` }),
+      restSeconds: readNumber(v.restSeconds || '0', { field: 'restSeconds', label: `Wdh. ${n} Pause`, integer: true, min: 0 }),
+      splitsSeconds: readTimes(v.splitsSeconds, { field: 'splitsSeconds', label: `Wdh. ${n} Zwischenzeiten` }),
+      strokeRate: readNumber(v.strokeRate, { field: 'strokeRate', label: `Wdh. ${n} Zugfrequenz`, min: 1, max: 200 }),
+      notes: v.notes, completed: v.completed
+    };
+  });
+
+  function readTimeSafe(t) { try { return readTime(t, { field: 'x', label: 'x' }); } catch { return null; } }
+
+  function snapshotReps() {
+    // Keep typed values when re-rendering the list (lenient parse, splits as text).
+    reps = readReps(false).map((r) => ({ ...r, splitsSeconds: String(r.splitsText || '').split(/[;\s]+/).filter(Boolean).map(readTimeSafe).filter(isNum) }));
+  }
+
+  function drawReps() {
+    repsEl.innerHTML = String(html`${reps.map((r, i) => repCard(r, i))}`);
+    if (!reps.length) repsEl.innerHTML = '<p class="muted small">Noch keine Wiederholungen. Füge unten eine Serie hinzu.</p>';
+    summary();
+  }
+
+  function summary() {
+    const cur = $$('[data-rep]', repsEl).length ? readReps(false) : [];
+    const planned = cur.reduce((a, r) => a + (r.distanceMeters || 0), 0);
+    const done = cur.filter((r) => r.completed).reduce((a, r) => a + (r.distanceMeters || 0), 0);
+    const timed = cur.filter((r) => r.completed && isNum(r.actualSeconds) && r.distanceMeters > 0);
+    const pace = mean(timed.filter((r) => r.stroke === 'freestyle').map((r) => (r.actualSeconds / r.distanceMeters) * 100));
+    view.querySelector('#rep-count').textContent = `${cur.length} Wdh.`;
+    view.querySelector('#swim-summary').innerHTML = String(html`${metric('Geplant', fmt(planned), { unit: 'm' })}${metric('Absolviert', fmt(done), { unit: 'm' })}${metric('Getimt', fmt(timed.length))}${metric('Ø Kraul', pace === null ? '—' : fmtSwimTime(pace), { unit: 's/100 m' })}`);
+  }
+
+  repsEl.addEventListener('input', summary);
+  repsEl.addEventListener('change', summary);
+  repsEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-act]');
+    if (!btn) return;
+    snapshotReps();
+    const id = btn.closest('[data-rep]').dataset.rep;
+    const idx = reps.findIndex((r) => r.id === id);
+    if (btn.dataset.act === 'del') reps.splice(idx, 1);
+    else reps.splice(idx + 1, 0, { ...structuredClone(reps[idx]), id: uuid(), actualSeconds: null, splitsSeconds: [] });
+    drawReps();
+  });
+
+  view.querySelector('#add-block').addEventListener('click', () => {
+    const v = formValues(form);
+    try {
+      const count = readNumber(form.bCount.value, { field: 'bCount', label: 'Anzahl', integer: true, required: true, min: 1, max: 100 });
+      const dist = readNumber(form.bDist.value, { field: 'bDist', label: 'Distanz', integer: true, required: true, min: 1 });
+      const rest = readNumber(form.bRest.value || '0', { field: 'bRest', label: 'Pause', integer: true, min: 0 });
+      const target = readTime(form.bTarget.value, { field: 'bTarget', label: 'Zielzeit' });
+      if (form.planned.checked && form.bDone.checked) fail('Geplante Einheiten können keine absolvierten Wiederholungen enthalten.', 'bDone');
+      snapshotReps();
+      for (let i = 0; i < count; i++) reps.push(makeSwimRep({ distanceMeters: dist, stroke: form.bStroke.value, intensity: form.bInt.value, targetSeconds: target, restSeconds: rest, completed: form.bDone.checked }));
+      form.querySelector('.form-error')?.remove();
+      drawReps();
+      void v;
+    } catch (e) { showError(form, e); }
+  });
+
+  form.planned.addEventListener('change', () => { form.bDone.checked = !form.planned.checked; });
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const v = formValues(form);
+      const record = {
+        ...s,
+        id: s.id || undefined,
+        title: v.title,
+        date: iso(readDate(v.date, v.time)),
+        courseMeters: Number(v.courseMeters),
+        planned: v.planned,
+        rpe: v.rpe ? Number(v.rpe) : null,
+        perceivedFatigue: v.perceivedFatigue ? Number(v.perceivedFatigue) : null,
+        technique: v.technique, notes: v.notes,
+        reps: readReps(true).map(({ splitsText, ...r }) => r)
+      };
+      if (!record.reps.length) fail('Bitte mindestens eine Wiederholung erfassen.', 'bCount');
+      const saved = await repo.save('swims', record);
+      toast('Schwimmeinheit gespeichert.');
+      location.hash = `#/training/swim${saved.planned ? '?planned=1' : ''}`;
+    } catch (err) { showError(form, err); }
+  });
+
+  bindDelete(view, '#delete', { repo, collection: 'swims', id: s.id, what: 'Schwimmeinheit', back: '#/training/swim' });
+  drawReps();
+  return { keep: true };
+}

@@ -1,0 +1,65 @@
+# Funktionsstand – Performance by JW (Web)
+
+Stand: 12.12.2026 · Version 1.0.0 · Datenmodell v1 · IndexedDB v2
+
+Prüfung: 53 Unit-Tests (Node, `TZ=Europe/Berlin`) bestanden · Browser-Test (Chromium, iPhone-13-Emulation + Desktop) mit 21 Prüfungen bestanden, inkl. Offline-Neustart · alle 48 Ansichten ohne Konsolenfehler und ohne horizontales Überlaufen auf 390 px Breite.
+
+Nicht geprüft: echtes iPhone/iPad-Safari, Installation über HTTPS, Bildschirmleser (VoiceOver), sehr große Datenmengen (> 5 Jahre).
+
+## Fertig
+
+| Bereich | Umfang |
+|---|---|
+| Fundament | PWA-Hülle, Router, Navigation (unten mobil, seitlich am Desktop), Designsystem, IndexedDB mit Migrationen, Repository-Schicht, Validierung |
+| Schwimmen | Einheiten mit einzelnen Wiederholungen (Distanz, Lage, Intensität, Ziel-/Ist-Zeit, Pause, Zwischenzeiten, Zugfrequenz, Notiz, absolviert), Serien-Erfassung, geplant vs. absolviert, 25/50 m getrennt, RPE, Ermüdung, Technik |
+| Kraft | Workouts mit Sätzen (Wdh., Gewicht, RIR, absolviert), Übung hinzufügen/kopieren, e1RM (Epley ≤ 12 Wdh.), Übungsübersicht |
+| VBT | Erfassung je Wiederholung pro Satz, Bindung an Übung + Last, Geschwindigkeitsverlust je Satz, Verlauf je Übung/Last (nie zusammengelegt), Kaskaden beim Löschen |
+| Pläne | Pläne mit Einheiten, Status, Umsetzung, Plan/Ist-Abgleich 1:1, Vorschau nächste 7 Tage, Periodisierungsgerüst |
+| Wettkampf | Ergebnisse (offiziell / Zeittest / Staffel-Split getrennt), Splits, Reaktionszeit, Taper, Wettkampfziele mit Phase und Abstand, Sprintanalyse (Median der letzten 10) |
+| Recovery | Täglicher Check-in (6 Skalen 1–10, Tastatur-bedienbar), Messwerte (HRV, Recovery, Ruhepuls, Schlaf, Strain, Atemfrequenz), nur vorhandene Werte werden gezeigt |
+| Ernährung | Mahlzeiten mit Makros/Ballaststoffen, Tagesansicht, Ziel nur nach Freigabe, Vorschlag mit Begründung (nie automatisch aktiv), Energiebilanz nur mit Verbrauchswert, fehlende Tage ≠ 0 kcal |
+| Körper | Gewicht, Körperfett, Muskelmasse, fettfreie Masse (abgeleitet nur am selben Tag), Wochenmittel nur ab 2 Messungen, Wiege-Erinnerung |
+| Analyse | 28-Tage-Vergleich, Tempo-/Kraft-Progression, Zielzeiten-Treffer, Explorer (21 Metriken, Tage/Wochen, Abdeckung), Zusammenhänge mit r, n und „Korrelation ≠ Kausalität“, Wettkampf- und Ernährungsanalyse |
+| Coach | Lokale, regelbasierte Empfehlungen mit Beobachtung/Begründung/Evidenz (annehmen/ausblenden), Chat zu eigenen Daten, Wochen-/30-Tage-/8-Wochen-/Athletenbericht, Plan-Check |
+| Daten | JSON-Sicherung, Wiederherstellung mit Vorschau + Bestätigung, Swift-Export-Import, CSV-Export (9 Tabellen, Formelschutz), lokale Sicherungen (automatisch vor Überschreiben/Löschen), dauerhafter Speicher anfragbar, Erinnerung an Sicherungsdatei |
+| Import | WHOOP-CSV, Hevy-CSV, Messwert-CSV; Prüf-Warteschlange mit Freigabe/Ablehnung, Dublettenschutz, Herkunftsprüfung |
+| Sonstiges | Profil, Erinnerungen (in der App), Datenqualität, Demo-Modus in getrennter Datenbank, Datenschutz-Seite mit Datenminimierungs-Vorschau |
+
+## Teilweise
+
+- **Erinnerungen:** erscheinen beim Öffnen der App, nicht als Hintergrund-Benachrichtigung (siehe unten).
+- **Geplante Einheiten im Plan:** Titel, Art, Meter, Dauer, Status editierbar; detaillierte geplante Wiederholungen/Sätze werden angezeigt, aber nicht im Plan-Editor bearbeitet.
+- **Barrierefreiheit:** Tastaturbedienung, Labels, Fokus-Stil, Diagramme mit Tabellenansicht und Tastatur-Tooltip; nicht mit Screenreader auf echtem Gerät getestet.
+
+## Offen (sinnvolle nächste Schritte)
+
+- Kostenloses HTTPS-Hosting einrichten (nach deiner Zustimmung) und auf echtem iPhone testen.
+- Lebensmitteldatenbank (z. B. Open-Food-Facts-Datei offline) – bewusst nicht ohne Zustimmung eingebunden.
+- Vorlagen für wiederkehrende Schwimm-/Kraftprogramme.
+
+## Technisch nicht möglich ohne native App oder Backend
+
+| Funktion | Grund |
+|---|---|
+| Apple-Health-/HealthKit-Anbindung | Nur native iOS-Apps haben Zugriff. Web: Import über exportierte Dateien. |
+| WHOOP-/Hevy-/Enode-Live-Synchronisation | OAuth-Geheimnisse dürfen nicht im Browser liegen → bräuchte einen Server. Web: CSV-Import. |
+| Push-Benachrichtigungen im Hintergrund | Braucht Push-Server (und auf iOS eine installierte HTTPS-Web-App). |
+| Externe generative KI | Kostenpflichtig, API-Schlüssel braucht Server; nur mit ausdrücklicher Zustimmung. |
+| Geräteübergreifender Abgleich | Braucht Server oder Cloud-Speicher; heute über Sicherungsdatei. |
+
+## Abgleich mit der Swift-Referenz
+
+| Swift (`Sources/PerformanceCore`) | Web |
+|---|---|
+| DomainModels, AthleteProfile | `js/core/model.js` |
+| SQLiteDatabase, Repository, DatabaseLocation | `js/data/db.js`, `js/data/repo.js` |
+| TrainingIntelligence, TrainingLoadReview, TrainingPlanning, PlannedTrainingPreview, TrainingPerformanceAnalytics, SwimTrainingQualityAnalytics, TrainingPeriodComparison | `js/core/analytics/training.js` |
+| RacePerformanceAnalytics, SprintPerformanceAnalytics, CompetitionPreparation | `js/core/analytics/race.js` |
+| VBTAnalytics | `js/core/analytics/vbt.js` |
+| PerformanceInsights, PerformanceTrendAnalyzer, PerformanceExplorer | `js/core/analytics/insights.js` |
+| NutritionIntelligence, BodyCompositionAnalytics, NutritionPerformanceReview | `js/core/analytics/nutrition.js` |
+| CoachRecommendations, CoachContext, CoachChatEngine, CoachProviderBoundary, MonthlyPerformanceReport, AthletePerformanceReview, AdaptiveTrainingReview, DataQuality, PerformanceControlCenter | `js/core/analytics/coach.js` |
+| DatabaseDiagnostics | Profil → Datenqualität (technische Prüfung) |
+| ProviderIntegration (Import-Warteschlange) | `js/core/import/providers.js` + Repository |
+| HealthKitImportService | nicht übertragbar (siehe oben) |
+| Backend (OAuth-Server) | nicht übernommen – kein Backend in dieser Version |

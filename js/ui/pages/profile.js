@@ -1,0 +1,352 @@
+// Profile & settings: athlete profile, reminders, data (backup/restore/CSV/snapshots), imports with review queue,
+// data quality, demo mode, privacy & AI boundary.
+import { html, icon, topbar, toast, metric, emptyState, noteList, confirmDialog, modal, download, readFile } from '../dom.js';
+import { input, select, checkbox, formValues, showError } from '../forms.js';
+import { fmt, groupBy } from '../../core/util.js';
+import { formatDate, formatDateTime, iso, dayKey, toDate } from '../../core/dates.js';
+import { MEASUREMENT_KINDS, ORIGIN_LABELS, DATA_SCHEMA_VERSION, defaultReminders } from '../../core/model.js';
+import { csvTables, COLLECTIONS } from '../../core/backup.js';
+import { parseWhoopCSV, parseMeasurementCSV, parseHevyCSV } from '../../core/import/providers.js';
+import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '../../core/analytics/coach.js';
+import { lastDays } from '../../core/dates.js';
+import { IDB_VERSION } from '../../data/db.js';
+import { demoBanner } from './shared.js';
+
+export const APP_VERSION = '1.0.0';
+const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll' };
+
+export function renderProfile(view, { repo }) {
+  const p = repo.profile();
+  const pending = repo.data.importQueue.filter((c) => c.status === 'pending').length;
+  const item = (href, ic, title, sub) => html`<li><a class="list-item" href="${href}"><span class="tile-icon" style="width:34px;height:34px">${icon(ic)}</span><div class="li-main"><div class="li-title">${title}</div><div class="li-sub">${sub}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
+  view.innerHTML = String(html`
+    ${topbar('Profil')}
+    ${demoBanner(repo)}
+    <div class="card"><div class="row"><div class="brand-logo" style="width:52px;height:52px;font-size:1.1rem">${(p.displayName || 'JW').slice(0, 2).toUpperCase()}</div>
+      <div class="grow"><div class="li-title">${p.displayName || 'Athlet:in'}</div><div class="li-sub">${p.primarySport} · ${p.primaryEvent || 'keine Hauptdisziplin'} · bevorzugt ${p.preferredPoolMeters}-m-Becken</div></div>
+      <a class="btn small" href="#/profile/edit">${icon('edit')}Bearbeiten</a></div>
+      ${p.trainingFocus ? html`<p class="small muted" style="margin:10px 0 0">Fokus: ${p.trainingFocus}</p>` : ''}
+    </div>
+    <div class="card"><ul class="list">
+      ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
+      ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
+      ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Export, Wiederherstellung, CSV, lokale Sicherungen')}
+      ${item('#/profile/import', 'upload', 'Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
+      ${item('#/profile/quality', 'check', 'Datenqualität', 'Vollständigkeit der letzten 30 Tage')}
+      ${item('#/profile/demo', 'flask', 'Demo-Modus', repo.mode === 'demo' ? 'aktiv – Beispieldaten' : 'aus – echte Daten')}
+      ${item('#/profile/privacy', 'shield', 'Datenschutz & KI', 'Was gespeichert wird, keine Cloud')}
+    </ul></div>
+    <p class="note" style="text-align:center">Performance by JW · Version ${APP_VERSION} · Datenmodell v${DATA_SCHEMA_VERSION} · Datenbank v${IDB_VERSION}</p>
+  `);
+}
+
+export function renderProfileEdit(view, { repo }) {
+  const p = repo.profile();
+  view.innerHTML = String(html`
+    ${topbar('Profil bearbeiten', { back: '#/profile' })}
+    <form class="card form" id="p-form" novalidate>
+      ${input({ label: 'Name', name: 'displayName', value: p.displayName, hint: 'Wird nur lokal zur Begrüßung genutzt.' })}
+      ${input({ label: 'Sportart', name: 'primarySport', value: p.primarySport, required: true })}
+      ${input({ label: 'Hauptdisziplin', name: 'primaryEvent', value: p.primaryEvent })}
+      ${select({ label: 'Bevorzugte Beckenlänge', name: 'preferredPoolMeters', value: p.preferredPoolMeters, options: [['25', '25 m'], ['50', '50 m']] })}
+      ${input({ label: 'Trainingsfokus', name: 'trainingFocus', value: p.trainingFocus })}
+      <button class="btn primary" type="submit">${icon('check')}Speichern</button>
+    </form>`);
+  const form = view.querySelector('#p-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const v = formValues(form);
+      await repo.saveSetting('profile', { ...p, ...v, preferredPoolMeters: Number(v.preferredPoolMeters), onboardingCompleted: true, updatedAt: iso(new Date()) });
+      toast('Profil gespeichert.');
+      location.hash = '#/profile';
+    } catch (err) { showError(form, err); }
+  });
+  return { keep: true };
+}
+
+export function renderReminders(view, { repo }) {
+  const r = repo.reminders();
+  const days = [[1, 'Mo'], [2, 'Di'], [3, 'Mi'], [4, 'Do'], [5, 'Fr'], [6, 'Sa'], [0, 'So']];
+  view.innerHTML = String(html`
+    ${topbar('Erinnerungen', { back: '#/profile' })}
+    <div class="banner-strip warn">${icon('info')}<div class="grow small">Erinnerungen erscheinen <strong>beim Öffnen der App</strong> auf der Startseite. Echte Push-Benachrichtigungen im Hintergrund bräuchten einen Push-Server – das ist in dieser kostenlosen, lokalen Version bewusst nicht enthalten.</div></div>
+    <form class="card form" id="r-form">
+      <h2>Täglicher Check-in</h2>
+      ${checkbox({ label: 'Erinnern', name: 'ciOn', checked: r.dailyCheckIn.enabled })}
+      ${input({ label: 'Ab Uhrzeit', name: 'ciTime', type: 'time', value: r.dailyCheckIn.time, required: true })}
+      <div class="divider"></div>
+      <h2>Schwimmtraining dokumentieren</h2>
+      ${checkbox({ label: 'Erinnern', name: 'swOn', checked: r.swimDocumentation.enabled })}
+      <div class="chips" role="group" aria-label="Wochentage">${days.map(([d, l]) => html`<label class="chip"><input type="checkbox" name="wd${d}" ${r.swimDocumentation.weekdays.includes(d) ? html`checked` : ''} style="margin-right:6px">${l}</label>`)}</div>
+      ${input({ label: 'Ab Uhrzeit', name: 'swTime', type: 'time', value: r.swimDocumentation.time, required: true })}
+      <p class="note">Wiegen: Wenn in der laufenden Woche weniger als zwei Gewichtsmessungen vorliegen, erscheint ab Dienstag ein Hinweis.</p>
+      <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button><button class="btn" type="button" id="reset">Standard</button></div>
+    </form>`);
+  const form = view.querySelector('#r-form');
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = formValues(form);
+    await repo.saveSetting('reminders', { dailyCheckIn: { enabled: v.ciOn, time: v.ciTime || '08:00' }, swimDocumentation: { enabled: v.swOn, time: v.swTime || '20:00', weekdays: days.map(([d]) => d).filter((d) => v[`wd${d}`]) } });
+    toast('Erinnerungen gespeichert.');
+    location.hash = '#/profile';
+  });
+  view.querySelector('#reset').addEventListener('click', async () => { await repo.saveSetting('reminders', defaultReminders()); toast('Standard wiederhergestellt.'); location.hash = '#/profile'; });
+  return { keep: true };
+}
+
+// ---------- Data & backup ----------
+function stamp() { const d = new Date(); return `${dayKey(d)}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`; }
+
+export function renderData(view, { repo, rerender }) {
+  const counts = COLLECTIONS.filter((c) => !['importQueue', 'externalRecords'].includes(c)).map((c) => [c, repo.data[c].length]);
+  const total = counts.reduce((a, [, n]) => a + n, 0);
+  const last = repo.setting('lastExportAt');
+  view.innerHTML = String(html`
+    ${topbar('Daten & Sicherung', { back: '#/profile' })}
+    ${demoBanner(repo)}
+    <div class="card"><h2>${icon('database')} Gespeichert in diesem Browser</h2>
+      <div class="table-wrap"><table><tbody>${counts.map(([c, n]) => html`<tr><td>${COLLECTION_LABELS[c]}</td><td class="num">${fmt(n)}</td></tr>`)}</tbody></table></div>
+      <dl class="kv" id="storage" style="margin-top:12px"><dt>Speicher</dt><dd>wird ermittelt …</dd></dl>
+      <p class="note">Die Daten liegen in IndexedDB dieses Browsers auf diesem Gerät. Ein anderer Browser oder ein anderes Gerät sieht sie nicht. Löschen der Websitedaten entfernt sie.</p>
+      <button class="btn small" id="persist" type="button">Dauerhaften Speicher anfragen</button>
+    </div>
+    <div class="card"><h2>${icon('download')} Sicherung exportieren</h2>
+      <p class="muted small">Eine JSON-Datei mit allen Daten und Einstellungen. Bewahre sie z. B. in deinem Cloud-Ordner oder auf einem anderen Gerät auf.${last ? ` Letzte Sicherungsdatei: ${formatDateTime(last)}.` : ''}</p>
+      <div class="btn-row"><button class="btn primary" id="export-json" ${total ? '' : html`disabled`}>${icon('download')}JSON-Sicherung</button></div>
+      <h3>CSV-Export (für Tabellen)</h3>
+      <div class="btn-row" id="csv-buttons">${Object.keys(csvTables(repo.data)).map((k) => html`<button class="btn small" data-csv="${k}">${k}.csv</button>`)}</div>
+      <p class="note">CSV-Dateien sind UTF-8, kommagetrennt mit Dezimalpunkt (international lesbar; in Excel ggf. über „Daten → Aus Text/CSV“ öffnen). Werte, die mit = + − @ beginnen, werden gegen Formel-Ausführung geschützt.</p>
+    </div>
+    <div class="card"><h2>${icon('upload')} Sicherung wiederherstellen</h2>
+      <p class="muted small">Akzeptiert Sicherungen dieser App und JSON-Exporte der Swift-Version. Vor dem Überschreiben siehst du eine Vorschau und musst bestätigen. Der aktuelle Stand wird vorher automatisch lokal gesichert.</p>
+      <label class="btn" for="restore-file">${icon('upload')}Datei wählen</label><input type="file" id="restore-file" accept=".json,application/json" hidden>
+    </div>
+    <div class="card"><h2>Lokale Sicherungen</h2><div id="snapshots"><p class="muted small">wird geladen …</p></div>
+      <button class="btn small" id="snap-now" type="button">${icon('plus')}Jetzt lokal sichern</button>
+      <p class="note">Bis zu 5 Sicherungen werden in diesem Browser aufbewahrt (automatisch vor Wiederherstellung und Löschen). Sie schützen vor Bedienfehlern, nicht vor dem Löschen der Browserdaten – dafür ist die JSON-Datei da.</p>
+    </div>
+    <div class="card"><h2>${icon('trash')} Alle Daten löschen</h2>
+      <p class="muted small">Entfernt alle ${repo.mode === 'demo' ? 'Demo-' : ''}Daten und Einstellungen aus diesem Browser. Vorher wird automatisch eine lokale Sicherung angelegt.</p>
+      <button class="btn danger" id="wipe">Alle Daten löschen</button>
+    </div>`);
+
+  repo.storageInfo().then((s) => {
+    const el = view.querySelector('#storage');
+    if (!el) return;
+    const mb = (b) => `${fmt(b / 1048576, 1)} MB`;
+    el.innerHTML = String(html`<dt>Speicher</dt><dd>${s.persistent ? 'IndexedDB' : 'nur flüchtig (nicht gespeichert!)'}</dd><dt>Dauerhaft geschützt</dt><dd>${s.persisted === true ? 'ja' : s.persisted === false ? 'nein (Browser darf bei Platzmangel löschen)' : 'unbekannt'}</dd>${s.usage !== null ? html`<dt>Belegt</dt><dd>${mb(s.usage)}${s.quota ? ` von ca. ${mb(s.quota)}` : ''}</dd>` : ''}`);
+  });
+  view.querySelector('#persist').addEventListener('click', async () => {
+    const ok = await repo.requestPersistence();
+    toast(ok ? 'Der Browser schützt die Daten jetzt vor automatischem Löschen.' : 'Der Browser hat dauerhaften Speicher nicht gewährt. Regelmäßige Sicherungsdateien sind deshalb besonders wichtig.');
+    rerender();
+  });
+  view.querySelector('#export-json').addEventListener('click', async () => {
+    download(`performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${stamp()}.json`, JSON.stringify(repo.backup(), null, 2));
+    if (repo.mode === 'real') await repo.saveSetting('lastExportAt', iso(new Date()));
+    toast('Sicherung heruntergeladen.');
+  });
+  view.querySelector('#csv-buttons').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-csv]');
+    if (!b) return;
+    const tables = csvTables(repo.data);
+    download(`${b.dataset.csv}_${stamp()}.csv`, `﻿${tables[b.dataset.csv]}`, 'text/csv');
+  });
+  view.querySelector('#restore-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const report = repo.inspect(await readFile(file));
+    await restorePreview(repo, report, file.name);
+  });
+  const drawSnaps = async () => {
+    const list = await repo.listSnapshots();
+    const el = view.querySelector('#snapshots');
+    if (!el) return;
+    el.innerHTML = list.length ? String(html`<ul class="list">${list.map((s) => html`<li class="list-item"><div class="li-main"><div class="li-title">${formatDateTime(s.createdAt)}</div><div class="li-sub">${s.reason} · ${fmt(s.recordCount)} Einträge</div></div>
+      <button class="btn small" data-snap="${s.id}">Wiederherstellen</button><button class="icon-btn" data-snap-del="${s.id}" aria-label="Sicherung löschen">${icon('trash')}</button></li>`)}</ul>`) : '<p class="muted small">Noch keine lokalen Sicherungen.</p>';
+  };
+  drawSnaps();
+  view.querySelector('#snapshots').addEventListener('click', async (e) => {
+    const r = e.target.closest('[data-snap]'); const d = e.target.closest('[data-snap-del]');
+    if (r && await confirmDialog({ title: 'Lokale Sicherung wiederherstellen?', body: 'Der aktuelle Stand wird durch diese Sicherung ersetzt. Der aktuelle Stand wird vorher selbst gesichert.', confirmLabel: 'Wiederherstellen', danger: true })) {
+      try { await repo.restoreSnapshot(r.dataset.snap); toast('Sicherung wiederhergestellt.'); } catch (err) { toast(err.message, { error: true }); }
+      drawSnaps();
+    }
+    if (d) { await repo.deleteSnapshot(d.dataset.snapDel); drawSnaps(); }
+  });
+  view.querySelector('#snap-now').addEventListener('click', async () => { await repo.createSnapshot('Manuell'); toast('Lokale Sicherung erstellt.'); drawSnaps(); });
+  view.querySelector('#wipe').addEventListener('click', async () => {
+    const ok = await confirmDialog({ title: 'Wirklich alle Daten löschen?', body: html`Alle Einträge und Einstellungen in diesem Browser werden entfernt. <strong>Hast du eine aktuelle Sicherungsdatei?</strong>`, confirmLabel: 'Weiter', danger: true });
+    if (!ok) return;
+    const ok2 = await confirmDialog({ title: 'Letzte Bestätigung', body: 'Dieser Schritt kann nur über eine Sicherung rückgängig gemacht werden.', confirmLabel: 'Endgültig löschen', danger: true });
+    if (!ok2) return;
+    await repo.wipe();
+    toast('Alle Daten gelöscht. Eine lokale Sicherung wurde vorher angelegt.');
+    rerender();
+  });
+}
+
+async function restorePreview(repo, report, name) {
+  const rows = COLLECTIONS.filter((c) => report.counts?.[c] || report.invalid?.[c]);
+  const ok = await modal(html`
+    <h2>Sicherung prüfen</h2>
+    <p class="small muted">${name}${report.source === 'swift' ? ' · Swift-Export' : ''}${report.backup?.exportedAt ? ` · erstellt ${formatDateTime(report.backup.exportedAt)}` : ''}</p>
+    ${report.errors.length ? html`<div class="form-error">${report.errors.join(' ')}</div>` : html`
+      <div class="table-wrap"><table><thead><tr><th>Bereich</th><th class="num">In Datei</th><th class="num">Gültig</th><th class="num">Aktuell</th></tr></thead>
+      <tbody>${rows.map((c) => html`<tr><td>${COLLECTION_LABELS[c]}</td><td class="num">${report.counts[c] || 0}</td><td class="num">${report.backup.data[c].length}</td><td class="num">${repo.data[c].length}</td></tr>`)}</tbody></table></div>
+      ${report.migrations.length ? html`<p class="note">Angewendete Migrationen: ${report.migrations.join(', ')}</p>` : ''}
+      ${noteList(report.warnings, 'Hinweise')}
+      <div class="banner-strip warn" style="margin-top:12px">${icon('alert')}<div class="grow small">Beim Wiederherstellen werden <strong>alle aktuellen ${repo.mode === 'demo' ? 'Demo-' : ''}Daten ersetzt</strong>. Ungültige Einträge werden nicht übernommen. Der aktuelle Stand wird vorher lokal gesichert.</div></div>`}
+    <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Abbrechen</button>${report.ok ? html`<button class="btn primary" data-close="true">Daten ersetzen</button>` : ''}</div>`, { label: 'Sicherung prüfen' });
+  if (ok !== true) return;
+  try {
+    await repo.restore(report);
+    toast('Sicherung wiederhergestellt.');
+  } catch (e) { toast(`Wiederherstellung fehlgeschlagen, alter Stand bleibt erhalten: ${e.message}`, { error: true, ms: 6000 }); }
+}
+
+// ---------- Import ----------
+function detect(text) {
+  const head = text.slice(0, 2000).toLowerCase();
+  if (head.includes('exercise_title')) return 'hevy';
+  if (head.includes('cycle start time') || head.includes('recovery score') || head.includes('heart rate variability')) return 'whoop';
+  if (/(^|[;,])\s*kind\s*([;,]|$)/m.test(head.split('\n')[0])) return 'measurements';
+  return null;
+}
+
+export function renderImport(view, { repo, rerender }) {
+  const pending = repo.data.importQueue.filter((c) => c.status === 'pending').sort((a, b) => toDate(a.payload.measuredAt) - toDate(b.payload.measuredAt));
+  const processed = repo.data.importQueue.filter((c) => c.status !== 'pending').length;
+  const byKind = [...groupBy(pending, (c) => `${c.origin}|${c.recordType}`).entries()];
+  view.innerHTML = String(html`
+    ${topbar('Import', { back: '#/profile' })}
+    ${demoBanner(repo)}
+    <div class="banner-strip">${icon('shield')}<div class="grow small">Importe laufen ausschließlich über Dateien, die du selbst exportierst. Es gibt <strong>keine Live-Verbindung</strong> zu WHOOP, Apple Health, Hevy oder anderen Diensten und keine Zugangsdaten in der App.</div></div>
+    <div class="card"><h2>Datei importieren</h2>
+      <ul class="note-list">
+        <li><strong>WHOOP:</strong> App → Profil → Export my data → <em>physiological_cycles.csv</em> (Recovery, HRV, Ruhepuls, Schlaf, Strain, Energieverbrauch).</li>
+        <li><strong>Hevy:</strong> Einstellungen → Daten exportieren → <em>workouts.csv</em> (Kraftsätze; Aufwärmsätze zählen nicht als Arbeitssätze).</li>
+        <li><strong>Messwerte-CSV:</strong> Spalten <code>date;kind;value</code> (optional <code>unit;origin;is_estimate</code>), z. B. aus einer Waage oder Apple Health über eine Export-App. Gültige <code>kind</code>-Werte: ${Object.keys(MEASUREMENT_KINDS).join(', ')}.</li>
+      </ul>
+      <div class="field" style="margin-top:12px"><label for="imp-type">Format</label><select class="input" id="imp-type"><option value="auto">Automatisch erkennen</option><option value="whoop">WHOOP physiological_cycles.csv</option><option value="hevy">Hevy workouts.csv</option><option value="measurements">Messwerte-CSV</option></select></div>
+      <label class="btn primary" for="imp-file" style="margin-top:10px">${icon('upload')}CSV-Datei wählen</label><input type="file" id="imp-file" accept=".csv,text/csv,text/plain" hidden>
+      <div id="imp-result"></div>
+    </div>
+    <div class="card"><div class="card-head"><h2>Prüf-Warteschlange</h2><span class="badge ${pending.length ? 'warn' : ''}">${pending.length} offen</span></div>
+      ${pending.length ? html`
+        <p class="muted small">Importierte Messwerte werden erst nach deiner Freigabe gespeichert. Bereits bekannte Werte (gleiche Quelle + ID) werden nie doppelt aufgenommen.</p>
+        <div class="table-wrap"><table><thead><tr><th>Quelle · Messwert</th><th class="num">Anzahl</th><th>Zeitraum</th><th></th></tr></thead>
+        <tbody>${byKind.map(([key, list]) => { const [o, k] = key.split('|'); return html`<tr><td>${ORIGIN_LABELS[o] || o} · ${MEASUREMENT_KINDS[k]?.label || k}${list.some((c) => c.payload.isEstimate) ? html` <span class="badge est">geschätzt</span>` : ''}</td><td class="num">${list.length}</td><td>${formatDate(list[0].payload.measuredAt)} – ${formatDate(list[list.length - 1].payload.measuredAt)}</td><td><button class="btn small" data-approve-group="${key}">Freigeben</button> <button class="btn small ghost" data-reject-group="${key}">Ablehnen</button></td></tr>`; })}</tbody></table></div>
+        <details><summary>Einzelwerte ansehen (erste 100)</summary><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Messwert</th><th class="num">Wert</th></tr></thead><tbody>${pending.slice(0, 100).map((c) => html`<tr><td>${formatDateTime(c.payload.measuredAt)}</td><td>${MEASUREMENT_KINDS[c.recordType]?.label}</td><td class="num">${fmt(c.payload.value, 1)} ${c.payload.unit}</td></tr>`)}</tbody></table></div></details>
+        <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="approve-all">${icon('check')}Alle ${pending.length} freigeben</button><button class="btn danger" id="reject-all">Alle ablehnen</button></div>`
+      : html`<p class="muted small">Keine offenen Werte.</p>`}
+      ${processed ? html`<button class="btn small ghost" id="clear-processed" style="margin-top:10px">${processed} erledigte Einträge aus der Liste entfernen</button>` : ''}
+    </div>`);
+
+  const result = view.querySelector('#imp-result');
+  view.querySelector('#imp-file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await readFile(file);
+    let type = view.querySelector('#imp-type').value;
+    if (type === 'auto') type = detect(text);
+    if (!type) { result.innerHTML = String(html`<div class="form-error" style="margin-top:12px">Format nicht erkannt. Bitte oben das Format auswählen.</div>`); return; }
+    if (type === 'hevy') {
+      const r = parseHevyCSV(text);
+      const known = new Set(repo.data.strength.map((w) => w.externalID).filter(Boolean));
+      const fresh = r.workouts.filter((w) => !known.has(w.externalID));
+      result.innerHTML = String(html`<div class="subcard" style="margin-top:12px"><div class="subcard-head">Hevy-Vorschau · ${file.name}</div>
+        <div class="metrics">${metric('Zeilen', fmt(r.rowCount))}${metric('Workouts', fmt(r.workouts.length))}${metric('Neu', fmt(fresh.length))}${metric('Bereits vorhanden', fmt(r.workouts.length - fresh.length))}</div>
+        ${fresh.length ? html`<ul class="note-list">${fresh.slice(0, 8).map((w) => html`<li>${formatDate(w.date)} · ${w.trainingDay} · ${w.sets.filter((s) => s.completed).length} Arbeitssätze</li>`)}${fresh.length > 8 ? html`<li>… und ${fresh.length - 8} weitere</li>` : ''}</ul>` : ''}
+        ${noteList(r.errors.slice(0, 10), r.errors.length ? `${r.errors.length} Hinweise` : null)}
+        ${r.skippedRows ? html`<p class="note">${r.skippedRows} Zeilen ohne Wiederholungen (z. B. Zeit-/Distanzübungen) wurden übersprungen.</p>` : ''}
+        ${fresh.length ? html`<button class="btn primary" id="hevy-import" style="margin-top:10px">${fresh.length} Workouts übernehmen</button>` : ''}</div>`);
+      result.querySelector('#hevy-import')?.addEventListener('click', async () => {
+        const out = await repo.importWorkouts(fresh);
+        toast(`${out.imported} Workouts importiert${out.duplicates ? `, ${out.duplicates} übersprungen` : ''}.`);
+        rerender();
+      });
+      return;
+    }
+    const r = type === 'whoop' ? parseWhoopCSV(text) : parseMeasurementCSV(text);
+    const kinds = [...groupBy(r.samples, (s) => s.kind).entries()];
+    result.innerHTML = String(html`<div class="subcard" style="margin-top:12px"><div class="subcard-head">${type === 'whoop' ? 'WHOOP' : 'Messwerte'}-Vorschau · ${file.name}</div>
+      <div class="metrics">${metric('Zeilen', fmt(r.rowCount))}${metric('Messwerte', fmt(r.samples.length))}</div>
+      ${r.mappedColumns ? noteList(r.mappedColumns, 'Erkannte Spalten') : ''}
+      ${kinds.length ? html`<ul class="note-list">${kinds.map(([k, list]) => html`<li>${MEASUREMENT_KINDS[k].label}: ${list.length} Werte</li>`)}</ul>` : ''}
+      ${noteList(r.errors.slice(0, 10), r.errors.length ? `${r.errors.length} Hinweise` : null)}
+      ${r.samples.length ? html`<button class="btn primary" id="stage" style="margin-top:10px">Zur Prüfung vormerken</button>` : ''}</div>`);
+    result.querySelector('#stage')?.addEventListener('click', async () => {
+      let queued = 0; let dup = 0;
+      for (const [origin, list] of groupBy(r.samples, (s) => s.origin)) { const o = await repo.stageImports(list, origin); queued += o.queuedForReview; dup += o.duplicates; }
+      toast(`${queued} Werte zur Prüfung vorgemerkt${dup ? `, ${dup} bereits bekannt` : ''}.`);
+      rerender();
+    });
+  });
+  const ids = (key) => pending.filter((c) => !key || `${c.origin}|${c.recordType}` === key).map((c) => c.id);
+  view.querySelector('#approve-all')?.addEventListener('click', async () => { const o = await repo.approveImports(ids()); toast(`${o.approved} Werte gespeichert${o.invalid ? `, ${o.invalid} ungültig` : ''}.`); });
+  view.querySelector('#reject-all')?.addEventListener('click', async () => { if (await confirmDialog({ title: 'Alle ablehnen?', body: 'Abgelehnte Werte werden gemerkt und bei einem erneuten Import nicht wieder angeboten.', confirmLabel: 'Ablehnen', danger: true })) { await repo.rejectImports(ids()); toast('Abgelehnt.'); } });
+  for (const b of view.querySelectorAll('[data-approve-group]')) b.addEventListener('click', async () => { const o = await repo.approveImports(ids(b.dataset.approveGroup)); toast(`${o.approved} Werte gespeichert.`); });
+  for (const b of view.querySelectorAll('[data-reject-group]')) b.addEventListener('click', async () => { await repo.rejectImports(ids(b.dataset.rejectGroup)); toast('Abgelehnt.'); });
+  view.querySelector('#clear-processed')?.addEventListener('click', async () => { await repo.clearProcessedImports(); toast('Liste bereinigt. Das Importprotokoll gegen Dubletten bleibt erhalten.'); });
+}
+
+// ---------- Data quality ----------
+export function renderQuality(view, { repo }) {
+  const q = dataQuality(repo.snapshot());
+  const cls = { complete: 'good', partial: 'warn', missing: 'crit', attention: 'warn' };
+  const ic = { complete: 'check', partial: 'info', missing: 'x', attention: 'alert' };
+  const strengthIDs = new Set(repo.data.strength.map((w) => w.id));
+  const orphanVBT = repo.data.vbt.filter((v) => !strengthIDs.has(v.workoutID)).length;
+  view.innerHTML = String(html`
+    ${topbar('Datenqualität', { back: '#/profile' })}
+    <div class="card"><div class="metrics">${metric('Einträge (30 T)', fmt(q.totalRecords))}${metric('Bereiche mit Lücken', fmt(q.attentionCount))}${metric('Offene Importe', fmt(q.pendingImports))}${metric('Aktive Pläne', fmt(q.activePlans))}</div></div>
+    ${q.domains.map((d) => html`<div class="card"><div class="card-head"><h2>${d.title}</h2><span class="badge ${cls[d.level]}">${icon(ic[d.level], { size: 12 })} ${QUALITY_LABELS[d.level]}</span></div>
+      <p class="small">${d.explanation}</p><p class="muted small">${d.activeDays} aktive Tage · zuletzt ${d.lastRecordedAt ? formatDate(d.lastRecordedAt) : '—'}</p>${d.recommendation ? html`<p class="small"><strong>Tipp:</strong> ${d.recommendation}</p>` : ''}</div>`)}
+    <div class="card"><h2>Technische Prüfung</h2><dl class="kv"><dt>VBT ohne Workout</dt><dd>${orphanVBT}</dd><dt>Datenbankversion</dt><dd>${IDB_VERSION}</dd><dt>Datenmodell</dt><dd>${DATA_SCHEMA_VERSION}</dd><dt>Speicher</dt><dd>${repo.isPersistent ? 'IndexedDB' : 'flüchtig'}</dd></dl></div>`);
+}
+
+// ---------- Demo mode ----------
+export function renderDemo(view, { repo, rerender }) {
+  view.innerHTML = String(html`
+    ${topbar('Demo-Modus', { back: '#/profile' })}
+    <div class="card"><h2>${icon('flask')} ${repo.mode === 'demo' ? 'Demo-Modus ist aktiv' : 'Demo-Modus ist aus'}</h2>
+      <p class="muted small">Der Demo-Modus nutzt eine <strong>eigene, getrennte Datenbank</strong> mit erfundenen Beispieldaten (16 Wochen Schwimmen, Kraft, VBT, Recovery, Ernährung, Wettkämpfe). Deine echten Daten werden dabei weder verändert noch mit Beispieldaten vermischt.</p>
+      <div class="btn-row">${repo.mode === 'demo'
+        ? html`<button class="btn primary" id="to-real">Zu meinen echten Daten</button><button class="btn" id="reset-demo">Beispieldaten neu erzeugen</button>`
+        : html`<button class="btn primary" id="to-demo">Demo-Modus starten</button>`}</div>
+    </div>`);
+  view.querySelector('#to-demo')?.addEventListener('click', async () => { await repo.setMode('demo'); toast('Demo-Modus aktiv.'); location.hash = '#/home'; });
+  view.querySelector('#to-real')?.addEventListener('click', async () => { await repo.setMode('real'); toast('Echte Daten aktiv.'); location.hash = '#/home'; });
+  view.querySelector('#reset-demo')?.addEventListener('click', async () => { await repo.resetDemo(); toast('Beispieldaten neu erzeugt.'); rerender(); });
+}
+
+// ---------- Privacy & AI boundary ----------
+export function renderPrivacy(view, { repo }) {
+  let preview = null;
+  try { preview = buildModelRequest(coachContext(repo.snapshot(), lastDays(30)), { ...repo.aiConsent(), enabled: true }); } catch { preview = null; }
+  view.innerHTML = String(html`
+    ${topbar('Datenschutz & KI', { back: '#/profile' })}
+    <div class="card"><h2>${icon('shield')} Wo deine Daten liegen</h2>
+      <ul class="note-list">
+        <li>Alle Einträge liegen ausschließlich lokal in diesem Browser (IndexedDB). Es gibt kein Konto, keinen Server, kein Tracking und keine Analyse-Skripte.</li>
+        <li>Die App lädt keine Schriftarten, Bibliotheken oder Bilder aus dem Internet.</li>
+        <li>Daten verlassen das Gerät nur, wenn du selbst eine Sicherungs- oder CSV-Datei herunterlädst.</li>
+        <li>Beispieldaten liegen in einer getrennten Datenbank und vermischen sich nie mit echten Daten.</li>
+      </ul></div>
+    <div class="card"><h2>${icon('coach')} KI-Coach</h2>
+      <p class="small">Der Coach in dieser Version ist <strong>regelbasiert und läuft lokal</strong>. Er ist keine generative KI und ruft keinen externen KI-Dienst auf.</p>
+      <p class="muted small">Eine externe KI-Anbindung würde einen kostenpflichtigen Dienst und einen Server für den API-Schlüssel erfordern (Schlüssel dürfen nie im Browser liegen). Sie ist deshalb nicht enthalten und ließe sich nur mit deiner ausdrücklichen Zustimmung zu Kosten und Datenweitergabe ergänzen.</p>
+      <details><summary>Welche Daten eine spätere KI-Anbindung höchstens bekäme (Datenminimierung)</summary>
+        <p class="note">Nur zusammengefasste Kennzahlen der letzten 30 Tage, keine Einzeleinträge, keine Namen. Körperwerte sind standardmäßig ausgeschlossen.</p>
+        ${preview ? html`<pre class="code">${JSON.stringify(preview, null, 2).slice(0, 4000)}</pre>` : html`<p class="muted small">Keine Vorschau verfügbar.</p>`}
+      </details>
+    </div>
+    <div class="card"><h2>Installation als App</h2>
+      <ul class="note-list"><li>Lokal (z. B. <code>http://localhost</code>) läuft die App im Browser inkl. Offline-Cache.</li><li>Für die Installation auf dem iPhone-Home-Bildschirm muss die App über <strong>HTTPS</strong> erreichbar sein (z. B. kostenloses Static-Hosting). Danach: Safari → Teilen → „Zum Home-Bildschirm“.</li><li>Achtung: Auf iOS hat jede installierte Web-App ihren eigenen Speicher. Daten aus Safari werden nicht automatisch übernommen – nutze Export/Import.</li></ul></div>`);
+}
+
+export { emptyState };

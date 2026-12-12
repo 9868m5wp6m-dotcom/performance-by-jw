@@ -1,0 +1,285 @@
+// Domain model, labels and validation. Field names intentionally match the Codable
+// models of the Swift reference implementation so Swift JSON exports stay importable.
+import { isNum, uuid } from './util.js';
+import { isValidDate, iso } from './dates.js';
+
+export const DATA_SCHEMA_VERSION = 1;
+
+export const ORIGINS = ['manual', 'whoop', 'appleHealth', 'hevy', 'openFoodFacts', 'bls', 'enode', 'other'];
+export const ORIGIN_LABELS = {
+  manual: 'Manuell', whoop: 'WHOOP', appleHealth: 'Apple Health', hevy: 'Hevy',
+  openFoodFacts: 'Open Food Facts', bls: 'BLS', enode: 'Enode', other: 'Andere Quelle', demo: 'Beispieldaten'
+};
+
+export const MEASUREMENT_KINDS = {
+  bodyWeight: { label: 'Körpergewicht', unit: 'kg', group: 'body' },
+  bodyFatPercent: { label: 'Körperfett', unit: '%', group: 'body' },
+  fatFreeMass: { label: 'Fettfreie Masse', unit: 'kg', group: 'body' },
+  muscleMass: { label: 'Muskelmasse', unit: 'kg', group: 'body' },
+  recoveryScore: { label: 'Recovery Score', unit: '%', group: 'recovery' },
+  hrv: { label: 'HRV', unit: 'ms', group: 'recovery' },
+  restingHeartRate: { label: 'Ruhepuls', unit: 'bpm', group: 'recovery' },
+  sleepDuration: { label: 'Schlafdauer', unit: 'h', group: 'recovery' },
+  sleepQuality: { label: 'Schlafleistung (Gerät)', unit: '%', group: 'recovery' },
+  strain: { label: 'Strain', unit: '', group: 'recovery' },
+  respiratoryRate: { label: 'Atemfrequenz', unit: 'rpm', group: 'recovery' },
+  caloriesConsumed: { label: 'Kalorienaufnahme (Messwert)', unit: 'kcal', group: 'nutrition' },
+  caloriesExpended: { label: 'Energieverbrauch (gesamt)', unit: 'kcal', group: 'nutrition' }
+};
+export const BODY_KINDS = ['bodyWeight', 'bodyFatPercent', 'fatFreeMass', 'muscleMass'];
+export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate'];
+
+export const STROKES = {
+  freestyle: 'Freistil', butterfly: 'Schmetterling', backstroke: 'Rücken',
+  breaststroke: 'Brust', individualMedley: 'Lagen', kick: 'Beine'
+};
+export const INTENSITIES = {
+  recovery: 'Regeneration', aerobic1: 'GA1', aerobic2: 'GA2', threshold: 'Schwelle',
+  vo2max: 'VO₂max', lactate: 'Laktat', sprint: 'Sprint', technique: 'Technik', strength: 'Kraft (Wasser)'
+};
+export const INTENSITY_ORDER = ['recovery', 'aerobic1', 'aerobic2', 'threshold', 'vo2max', 'lactate', 'sprint', 'technique', 'strength'];
+export const HIGH_INTENSITIES = ['threshold', 'vo2max', 'lactate', 'sprint'];
+
+export const COURSES = { '25m': '25-m-Becken', '50m': '50-m-Becken' };
+export const RESULT_TYPES = { official: 'Offizieller Wettkampf', trainingTest: 'Trainingszeittest', relaySplit: 'Staffel-Split' };
+export const MEAL_TYPES = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snack'];
+export const PLAN_STATUS = { draft: 'Entwurf', active: 'Aktiv', completed: 'Abgeschlossen', archived: 'Archiviert' };
+export const PLANNED_KIND = { swimming: 'Schwimmen', strength: 'Kraft', recovery: 'Regeneration' };
+export const PLANNED_STATUS = { scheduled: 'Geplant', completed: 'Erledigt', skipped: 'Ausgefallen' };
+
+export const WELLNESS_FIELDS = [
+  { key: 'fatigue', label: 'Allgemeine Müdigkeit', hint: '1 = frisch · 10 = sehr müde' },
+  { key: 'soreness', label: 'Muskelkater', hint: '1 = keiner · 10 = stark' },
+  { key: 'motivation', label: 'Motivation', hint: '1 = keine · 10 = sehr hoch' },
+  { key: 'legFatigue', label: 'Beinermüdung', hint: '1 = frisch · 10 = sehr schwer' },
+  { key: 'upperBodyFatigue', label: 'Oberkörperermüdung', hint: '1 = frisch · 10 = sehr schwer' },
+  { key: 'sleepQuality', label: 'Schlafqualität (subjektiv)', hint: '1 = sehr schlecht · 10 = sehr gut' }
+];
+
+export class ValidationError extends Error {
+  constructor(message, field) {
+    super(message);
+    this.name = 'ValidationError';
+    this.field = field;
+  }
+}
+
+const fail = (msg, field) => { throw new ValidationError(msg, field); };
+const nonEmpty = (s) => typeof s === 'string' && s.trim().length > 0;
+const optNum = (v) => v === null || v === undefined;
+
+// ---------- Measurements ----------
+export function validateMeasurement(m) {
+  if (!MEASUREMENT_KINDS[m.kind]) fail('Unbekannter Messwerttyp.', 'kind');
+  if (!isNum(m.value)) fail('Der Messwert muss eine gültige Zahl sein.', 'value');
+  if (typeof m.unit !== 'string') fail('Einheit fehlt.', 'unit');
+  if (!isValidDate(m.measuredAt)) fail('Ungültiger Messzeitpunkt.', 'measuredAt');
+  if (m.externalID !== null && m.externalID !== undefined && !nonEmpty(m.externalID)) fail('Ungültige externe ID.', 'externalID');
+  const v = m.value;
+  switch (m.kind) {
+    case 'bodyWeight': if (!(v > 0 && v < 400)) fail('Körpergewicht muss zwischen 0 und 400 kg liegen.', 'value'); break;
+    case 'fatFreeMass': case 'muscleMass': if (!(v > 0 && v < 300)) fail('Masse muss zwischen 0 und 300 kg liegen.', 'value'); break;
+    case 'bodyFatPercent': if (!(v > 0 && v < 75)) fail('Körperfett muss zwischen 0 und 75 % liegen.', 'value'); break;
+    case 'recoveryScore': case 'sleepQuality': if (!(v >= 0 && v <= 100)) fail('Wert muss zwischen 0 und 100 liegen.', 'value'); break;
+    case 'strain': if (!(v >= 0 && v <= 100)) fail('Strain muss zwischen 0 und 100 liegen.', 'value'); break;
+    case 'sleepDuration': if (!(v >= 0 && v <= 24)) fail('Schlafdauer muss zwischen 0 und 24 h liegen.', 'value'); break;
+    case 'respiratoryRate': if (!(v > 0 && v < 100)) fail('Atemfrequenz ist unplausibel.', 'value'); break;
+    case 'hrv': if (!(v > 0 && v < 500)) fail('HRV ist unplausibel.', 'value'); break;
+    case 'restingHeartRate': if (!(v > 20 && v < 250)) fail('Ruhepuls ist unplausibel.', 'value'); break;
+    case 'caloriesExpended': case 'caloriesConsumed': if (!(v >= 0 && v < 20000)) fail('Kalorienwert ist unplausibel.', 'value'); break;
+    default: break;
+  }
+}
+
+export function makeMeasurement({ kind, value, measuredAt, origin = 'manual', externalID = null, isEstimate = false, unit }) {
+  const m = {
+    id: uuid(), kind, value, unit: unit ?? MEASUREMENT_KINDS[kind]?.unit ?? '',
+    measuredAt: iso(measuredAt), origin, externalID, isEstimate: Boolean(isEstimate)
+  };
+  validateMeasurement(m);
+  return m;
+}
+
+// ---------- Swimming ----------
+export function validateSwimSession(s) {
+  if (!isValidDate(s.date)) fail('Ungültiges Datum.', 'date');
+  if (![25, 50].includes(Number(s.courseMeters))) fail('Beckenlänge muss 25 m oder 50 m sein.', 'courseMeters');
+  if (!nonEmpty(s.title)) fail('Bitte einen Titel angeben.', 'title');
+  if (!Array.isArray(s.reps)) fail('Wiederholungen fehlen.', 'reps');
+  s.reps.forEach((r, i) => {
+    const n = i + 1;
+    if (!Number.isInteger(r.distanceMeters) || r.distanceMeters <= 0 || r.distanceMeters > 10000) fail(`Wiederholung ${n}: Distanz muss eine positive ganze Zahl sein.`, 'distanceMeters');
+    if (!STROKES[r.stroke]) fail(`Wiederholung ${n}: unbekannte Schwimmart.`, 'stroke');
+    if (!INTENSITIES[r.intensity]) fail(`Wiederholung ${n}: unbekannte Intensität.`, 'intensity');
+    if (!Number.isInteger(r.restSeconds) || r.restSeconds < 0) fail(`Wiederholung ${n}: Pause darf nicht negativ sein.`, 'restSeconds');
+    for (const key of ['targetSeconds', 'actualSeconds']) {
+      if (!optNum(r[key]) && !(isNum(r[key]) && r[key] > 0)) fail(`Wiederholung ${n}: Zeiten müssen positiv sein.`, key);
+    }
+    if (r.splitsSeconds && !r.splitsSeconds.every((x) => isNum(x) && x > 0)) fail(`Wiederholung ${n}: Zwischenzeiten müssen positiv sein.`, 'splitsSeconds');
+    if (s.planned && r.completed) fail(`Wiederholung ${n}: Eine geplante Einheit kann keine absolvierten Wiederholungen enthalten.`, 'completed');
+  });
+  for (const key of ['rpe', 'perceivedFatigue']) {
+    if (!optNum(s[key]) && !(Number.isInteger(s[key]) && s[key] >= 1 && s[key] <= 10)) fail('Skalen müssen zwischen 1 und 10 liegen.', key);
+  }
+}
+
+export function makeSwimRep(partial = {}) {
+  return {
+    id: partial.id || uuid(),
+    distanceMeters: partial.distanceMeters ?? 50,
+    stroke: partial.stroke || 'freestyle',
+    intensity: partial.intensity || 'aerobic1',
+    targetSeconds: partial.targetSeconds ?? null,
+    actualSeconds: partial.actualSeconds ?? null,
+    restSeconds: partial.restSeconds ?? 0,
+    completed: Boolean(partial.completed),
+    splitsSeconds: partial.splitsSeconds || [],
+    strokeRate: partial.strokeRate ?? null,
+    notes: partial.notes || ''
+  };
+}
+
+export const completedMeters = (s) => s.reps.filter((r) => r.completed).reduce((a, r) => a + r.distanceMeters, 0);
+export const plannedMeters = (s) => s.reps.reduce((a, r) => a + r.distanceMeters, 0);
+
+// ---------- Strength ----------
+export function validateStrengthWorkout(w) {
+  if (!isValidDate(w.date)) fail('Ungültiges Datum.', 'date');
+  if (!nonEmpty(w.trainingDay)) fail('Bitte einen Trainingsnamen angeben.', 'trainingDay');
+  w.sets.forEach((s, i) => {
+    const n = i + 1;
+    if (!nonEmpty(s.exercise)) fail(`Satz ${n}: Übung fehlt.`, 'exercise');
+    if (!Number.isInteger(s.setNumber) || s.setNumber <= 0) fail(`Satz ${n}: ungültige Satznummer.`, 'setNumber');
+    if (!Number.isInteger(s.reps) || s.reps <= 0 || s.reps > 200) fail(`Satz ${n}: Wiederholungen müssen eine positive ganze Zahl sein.`, 'reps');
+    if (!isNum(s.weightKg) || s.weightKg < 0 || s.weightKg > 1000) fail(`Satz ${n}: Gewicht muss zwischen 0 und 1000 kg liegen.`, 'weightKg');
+    if (!optNum(s.rir) && !(isNum(s.rir) && s.rir >= 0 && s.rir <= 10)) fail(`Satz ${n}: RIR muss zwischen 0 und 10 liegen.`, 'rir');
+  });
+}
+
+export function makeStrengthSet(partial = {}) {
+  return {
+    id: partial.id || uuid(), exercise: partial.exercise || '', setNumber: partial.setNumber ?? 1,
+    reps: partial.reps ?? 5, weightKg: partial.weightKg ?? 0, rir: partial.rir ?? null, completed: Boolean(partial.completed)
+  };
+}
+
+export const completedSetCount = (w) => w.sets.filter((s) => s.completed).length;
+export const completedTonnageKg = (w) => w.sets.filter((s) => s.completed).reduce((a, s) => a + s.reps * s.weightKg, 0);
+export const epley = (weightKg, reps) => weightKg * (1 + reps / 30);
+
+// ---------- Nutrition ----------
+export function validateMeal(m) {
+  if (!isValidDate(m.date)) fail('Ungültiges Datum.', 'date');
+  if (!nonEmpty(m.name)) fail('Bitte einen Namen angeben.', 'name');
+  if (!Number.isInteger(m.calories) || m.calories < 0 || m.calories > 10000) fail('Kalorien müssen eine ganze Zahl zwischen 0 und 10000 sein.', 'calories');
+  for (const key of ['proteinGrams', 'carbohydrateGrams', 'fatGrams']) {
+    if (!isNum(m[key]) || m[key] < 0 || m[key] > 1500) fail('Makronährstoffe müssen zwischen 0 und 1500 g liegen.', key);
+  }
+  if (!optNum(m.fiberGrams) && !(isNum(m.fiberGrams) && m.fiberGrams >= 0 && m.fiberGrams < 300)) fail('Ballaststoffe sind unplausibel.', 'fiberGrams');
+}
+
+export function validateTargets(t) {
+  if (!Number.isInteger(t.calories) || t.calories <= 0 || t.calories > 10000) fail('Kalorienziel muss positiv sein.', 'calories');
+  for (const key of ['proteinGrams', 'carbohydrateGrams', 'fatGrams']) {
+    if (!isNum(t[key]) || t[key] < 0 || t[key] > 1500) fail('Makroziele müssen zwischen 0 und 1500 g liegen.', key);
+  }
+}
+
+// ---------- Wellness ----------
+export function validateWellness(c) {
+  if (!isValidDate(c.date)) fail('Ungültiges Datum.', 'date');
+  for (const f of WELLNESS_FIELDS) {
+    if (!Number.isInteger(c[f.key]) || c[f.key] < 1 || c[f.key] > 10) fail(`${f.label} muss zwischen 1 und 10 liegen.`, f.key);
+  }
+}
+
+// ---------- Races & goals ----------
+export function validateRace(r) {
+  if (!nonEmpty(r.event)) fail('Bitte die Disziplin angeben.', 'event');
+  if (!COURSES[r.course]) fail('Ungültige Beckenlänge.', 'course');
+  if (!RESULT_TYPES[r.resultType]) fail('Ungültiger Ergebnistyp.', 'resultType');
+  if (!isNum(r.timeSeconds) || r.timeSeconds <= 0 || r.timeSeconds > 7200) fail('Zeit muss positiv sein.', 'timeSeconds');
+  if (!isValidDate(r.date)) fail('Ungültiges Datum.', 'date');
+  if (!Array.isArray(r.splitsSeconds) || !r.splitsSeconds.every((x) => isNum(x) && x > 0)) fail('Zwischenzeiten müssen positiv sein.', 'splitsSeconds');
+  if (!optNum(r.reactionSeconds) && !(isNum(r.reactionSeconds) && r.reactionSeconds > 0 && r.reactionSeconds < 3)) fail('Reaktionszeit ist unplausibel.', 'reactionSeconds');
+}
+
+export function validateGoal(g) {
+  if (!nonEmpty(g.competitionName)) fail('Bitte den Wettkampf benennen.', 'competitionName');
+  if (!nonEmpty(g.event)) fail('Bitte die Disziplin angeben.', 'event');
+  if (!COURSES[g.course]) fail('Ungültige Beckenlänge.', 'course');
+  if (!isNum(g.targetSeconds) || g.targetSeconds <= 0) fail('Zielzeit muss positiv sein.', 'targetSeconds');
+  if (!isValidDate(g.competitionDate)) fail('Ungültiges Datum.', 'competitionDate');
+}
+
+// ---------- VBT ----------
+export function validateVBT(v) {
+  if (!nonEmpty(v.exercise)) fail('Übung fehlt.', 'exercise');
+  if (!nonEmpty(v.workoutID)) fail('VBT-Messung muss einem Kraftworkout zugeordnet sein.', 'workoutID');
+  if (!isNum(v.loadKg) || v.loadKg < 0) fail('Last muss ≥ 0 kg sein.', 'loadKg');
+  if (!isValidDate(v.measuredAt)) fail('Ungültiger Messzeitpunkt.', 'measuredAt');
+  for (const key of ['meanVelocityMetersPerSecond', 'peakVelocityMetersPerSecond']) {
+    if (!optNum(v[key]) && !(isNum(v[key]) && v[key] > 0 && v[key] <= 10)) fail('Geschwindigkeit muss zwischen 0 und 10 m/s liegen.', key);
+  }
+  for (const key of ['meanPowerWatts', 'peakPowerWatts']) {
+    if (!optNum(v[key]) && !(isNum(v[key]) && v[key] >= 0 && v[key] <= 10000)) fail('Leistung muss zwischen 0 und 10000 W liegen.', key);
+  }
+  if (v.externalID !== null && v.externalID !== undefined && !nonEmpty(v.externalID)) fail('Ungültige externe ID.', 'externalID');
+  if (isNum(v.meanVelocityMetersPerSecond) && isNum(v.peakVelocityMetersPerSecond) && v.peakVelocityMetersPerSecond < v.meanVelocityMetersPerSecond) fail('Spitzengeschwindigkeit darf nicht kleiner als die mittlere Geschwindigkeit sein.', 'peakVelocityMetersPerSecond');
+  if (isNum(v.meanPowerWatts) && isNum(v.peakPowerWatts) && v.peakPowerWatts < v.meanPowerWatts) fail('Spitzenleistung darf nicht kleiner als die mittlere Leistung sein.', 'peakPowerWatts');
+  const hasMetric = ['meanVelocityMetersPerSecond', 'peakVelocityMetersPerSecond', 'meanPowerWatts', 'peakPowerWatts'].some((k) => isNum(v[k]));
+  if (!hasMetric) fail('Mindestens ein gemessener Geschwindigkeits- oder Leistungswert ist erforderlich.', 'meanVelocityMetersPerSecond');
+}
+
+export function isValidVBT(v) {
+  try { validateVBT(v); return true; } catch { return false; }
+}
+
+// ---------- Plans ----------
+export function validatePlan(p) {
+  if (!nonEmpty(p.name)) fail('Bitte einen Plannamen angeben.', 'name');
+  if (!isValidDate(p.startDate) || !isValidDate(p.endDate)) fail('Ungültiger Zeitraum.', 'startDate');
+  if (new Date(p.startDate) > new Date(p.endDate)) fail('Das Enddatum muss nach dem Startdatum liegen.', 'endDate');
+  if (!PLAN_STATUS[p.status]) fail('Ungültiger Planstatus.', 'status');
+  const start = new Date(p.startDate); start.setHours(0, 0, 0, 0);
+  const end = new Date(p.endDate); end.setHours(23, 59, 59, 999);
+  p.sessions.forEach((s, i) => {
+    const n = i + 1;
+    if (!nonEmpty(s.title)) fail(`Einheit ${n}: Titel fehlt.`, 'title');
+    if (!PLANNED_KIND[s.kind]) fail(`Einheit ${n}: unbekannte Art.`, 'kind');
+    if (!PLANNED_STATUS[s.status]) fail(`Einheit ${n}: unbekannter Status.`, 'status');
+    const d = new Date(s.date);
+    if (Number.isNaN(d.getTime()) || d < start || d > end) fail(`Einheit ${n}: Datum muss im Planzeitraum liegen.`, 'date');
+    if (!Number.isInteger(s.plannedMeters) || s.plannedMeters < 0) fail(`Einheit ${n}: geplante Meter dürfen nicht negativ sein.`, 'plannedMeters');
+    if (!optNum(s.plannedDurationMinutes) && !(Number.isInteger(s.plannedDurationMinutes) && s.plannedDurationMinutes > 0)) fail(`Einheit ${n}: Dauer muss positiv sein.`, 'plannedDurationMinutes');
+    (s.swimReps || []).forEach((r) => {
+      if (!(r.distanceMeters > 0) || r.restSeconds < 0) fail(`Einheit ${n}: ungültige Schwimmwiederholung.`, 'swimReps');
+    });
+    (s.strengthSets || []).forEach((st) => {
+      if (!(st.reps > 0) || !(st.weightKg >= 0)) fail(`Einheit ${n}: ungültiger Kraftsatz.`, 'strengthSets');
+    });
+  });
+}
+
+export const plannedSessionMeters = (s) => (s.plannedMeters > 0 ? s.plannedMeters : (s.swimReps || []).reduce((a, r) => a + r.distanceMeters, 0));
+
+// ---------- Profile ----------
+export function defaultProfile() {
+  return {
+    displayName: '', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25,
+    measurementSystem: 'Metrisch', trainingFocus: '', onboardingCompleted: false, updatedAt: new Date().toISOString()
+  };
+}
+
+export function validateProfile(p) {
+  if (![25, 50].includes(p.preferredPoolMeters)) fail('Bevorzugte Beckenlänge muss 25 oder 50 m sein.', 'preferredPoolMeters');
+  if (!nonEmpty(p.primarySport)) fail('Sportart fehlt.', 'primarySport');
+  if ((p.displayName || '').length > 80) fail('Name ist zu lang.', 'displayName');
+}
+
+export function defaultReminders() {
+  return {
+    dailyCheckIn: { enabled: true, time: '08:00' },
+    swimDocumentation: { enabled: true, weekdays: [4, 0], time: '20:00' } // 4 = Donnerstag, 0 = Sonntag
+  };
+}

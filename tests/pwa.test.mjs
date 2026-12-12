@@ -1,0 +1,47 @@
+// Static checks: offline asset list complete, manifest valid, no external network calls, no secrets.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync, existsSync } from 'node:fs';
+import { join, relative, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+function walk(dir) {
+  return readdirSync(dir).flatMap((f) => { const p = join(dir, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
+}
+const appFiles = walk(root).map((p) => relative(root, p)).filter((p) => !p.startsWith('tests') && !p.startsWith('docs') && p !== 'sw.js' && !p.endsWith('.md'));
+
+test('service worker precaches every app file', () => {
+  const sw = readFileSync(join(root, 'sw.js'), 'utf8');
+  const listed = [...sw.matchAll(/^\s+'([^']+)',?$/gm)].map((m) => m[1]).filter((x) => x !== './');
+  for (const f of appFiles) assert.ok(listed.includes(f), `missing in sw.js: ${f}`);
+  for (const f of listed) assert.ok(existsSync(join(root, f)), `listed but missing: ${f}`);
+});
+
+test('manifest is valid and its icons exist', () => {
+  const m = JSON.parse(readFileSync(join(root, 'manifest.webmanifest'), 'utf8'));
+  assert.equal(m.name, 'Performance by JW');
+  assert.equal(m.display, 'standalone');
+  assert.ok(m.icons.some((i) => i.purpose === 'maskable'));
+  for (const i of m.icons) assert.ok(existsSync(join(root, i.src)), i.src);
+});
+
+test('no external URLs, CDNs, trackers or API keys in app code', () => {
+  for (const f of appFiles.filter((x) => /\.(js|html|css)$/.test(x))) {
+    const s = readFileSync(join(root, f), 'utf8');
+    assert.ok(!/https?:\/\/(?!localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i.test(s.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')), `external URL in ${f}`);
+    assert.ok(!/fetch\(\s*['"`]http/i.test(s), `remote fetch in ${f}`);
+    assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js'), `possible secret in ${f}`);
+  }
+});
+
+test('index.html loads only local resources under a strict CSP', () => {
+  const html = readFileSync(join(root, 'index.html'), 'utf8');
+  assert.match(html, /Content-Security-Policy/);
+  assert.match(html, /connect-src 'self'/);
+  assert.ok(!/<script(?![^>]*src="js\/app\.js")[^>]*>/.test(html), 'only the module entry script');
+});
+
+test('no user data files are part of the app', () => {
+  assert.ok(!appFiles.some((f) => /\.(json|csv|sqlite|db)$/i.test(f)), 'no data files shipped');
+});

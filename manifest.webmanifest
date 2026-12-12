@@ -1,0 +1,25 @@
+{
+  "name": "Performance by JW",
+  "short_name": "Performance JW",
+  "description": "Your Personal Athlete OS – lokale Trainings-, Recovery-, Ernährungs- und Wettkampfanalyse.",
+  "lang": "de",
+  "dir": "ltr",
+  "start_url": "./index.html#/home",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0c11",
+  "theme_color": "#0a0c11",
+  "categories": ["sports", "health", "fitness"],
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Check-in", "url": "./index.html#/recovery/checkin" },
+    { "name": "Schwimmeinheit erfassen", "url": "./index.html#/training/swim/new" },
+    { "name": "Mahlzeit erfassen", "url": "./index.html#/nutrition/meal/new" }
+  ]
+}

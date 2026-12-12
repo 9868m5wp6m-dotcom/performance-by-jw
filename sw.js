@@ -1,0 +1,80 @@
+// Service worker: precaches the app shell for offline use. It never caches or sees user data
+// (user data lives in IndexedDB, not in HTTP responses). Bump CACHE_VERSION on every release.
+const CACHE_VERSION = 'pbjw-v1.0.0';
+const ASSETS = [
+  './',
+  'index.html',
+  'manifest.webmanifest',
+  'css/app.css',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'icons/icon-maskable.svg',
+  'icons/icon.svg',
+  'js/app.js',
+  'js/core/analytics/coach.js',
+  'js/core/analytics/insights.js',
+  'js/core/analytics/nutrition.js',
+  'js/core/analytics/race.js',
+  'js/core/analytics/training.js',
+  'js/core/analytics/vbt.js',
+  'js/core/backup.js',
+  'js/core/dates.js',
+  'js/core/import/csv.js',
+  'js/core/import/providers.js',
+  'js/core/model.js',
+  'js/core/sample.js',
+  'js/core/util.js',
+  'js/data/db.js',
+  'js/data/repo.js',
+  'js/ui/charts.js',
+  'js/ui/dom.js',
+  'js/ui/forms.js',
+  'js/ui/pages/analysis.js',
+  'js/ui/pages/body.js',
+  'js/ui/pages/coach.js',
+  'js/ui/pages/home.js',
+  'js/ui/pages/nutrition.js',
+  'js/ui/pages/plans.js',
+  'js/ui/pages/profile.js',
+  'js/ui/pages/races.js',
+  'js/ui/pages/recovery.js',
+  'js/ui/pages/shared.js',
+  'js/ui/pages/strengthEditor.js',
+  'js/ui/pages/swimEditor.js',
+  'js/ui/pages/training.js',
+  'js/ui/routes.js'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(caches.open(CACHE_VERSION).then((cache) => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('pbjw-') && k !== CACHE_VERSION).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Cache-first for the app shell; network fallback; navigation requests fall back to index.html when offline.
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  event.respondWith(
+    caches.match(req, { ignoreSearch: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(req).then((res) => {
+        if (res.ok && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_VERSION).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      }).catch(() => (req.mode === 'navigate' ? caches.match('index.html') : Response.error()));
+    })
+  );
+});

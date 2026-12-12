@@ -1,0 +1,177 @@
+// Deterministic demo data for the separate demo database. Never written to real user data.
+import { uuid } from './util.js';
+import { startOfDay, addDays, iso, startOfWeek } from './dates.js';
+import { makeSwimRep, makeStrengthSet } from './model.js';
+import { emptyData } from './backup.js';
+
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const at = (day, h, m = 0) => { const d = new Date(day); d.setHours(h, m, 0, 0); return d; };
+
+export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
+  const rand = rng(seed);
+  const jitter = (base, spread) => base + (rand() * 2 - 1) * spread;
+  const round = (v, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
+  const clampInt = (v) => Math.max(1, Math.min(10, Math.round(v)));
+  const data = emptyData();
+  const today = startOfDay(now);
+  const start = addDays(startOfWeek(today), -7 * (weeks - 1));
+  let weight = 84.2; let fat = 13.8; let fitness = 0;
+
+  for (let day = start; day <= today; day = addDays(day, 1)) {
+    const dow = day.getDay(); // 0 So … 6 Sa
+    const progress = (day - start) / (today - start || 1);
+    fitness = progress;
+    const deloadWeek = Math.floor((day - start) / (7 * 86400000)) % 4 === 3;
+    const isToday = day.getTime() === today.getTime();
+
+    // WHOOP-like recovery metrics (origin whoop, as if imported from CSV)
+    const hrv = round(jitter(72 + fitness * 8 - (dow === 1 || dow === 5 ? 4 : 0), 9), 0);
+    data.measurements.push({ id: uuid(), kind: 'hrv', value: hrv, unit: 'ms', measuredAt: iso(at(day, 7, 5)), origin: 'whoop', externalID: `demo-hrv-${day.toISOString()}`, isEstimate: false });
+    data.measurements.push({ id: uuid(), kind: 'restingHeartRate', value: round(jitter(52 - fitness * 2, 3), 0), unit: 'bpm', measuredAt: iso(at(day, 7, 5)), origin: 'whoop', externalID: `demo-rhr-${day.toISOString()}`, isEstimate: false });
+    data.measurements.push({ id: uuid(), kind: 'recoveryScore', value: Math.max(5, Math.min(99, round(jitter(hrv - 8, 12), 0))), unit: '%', measuredAt: iso(at(day, 7, 5)), origin: 'whoop', externalID: `demo-rec-${day.toISOString()}`, isEstimate: false });
+    data.measurements.push({ id: uuid(), kind: 'sleepDuration', value: round(jitter(7.4, 0.8), 2), unit: 'h', measuredAt: iso(at(day, 7, 0)), origin: 'whoop', externalID: `demo-sleep-${day.toISOString()}`, isEstimate: false });
+    if (!isToday) {
+      data.measurements.push({ id: uuid(), kind: 'strain', value: round(jitter([1, 3, 5, 4, 6].includes(dow) ? 14 : 8, 2.5), 1), unit: '', measuredAt: iso(at(day, 22)), origin: 'whoop', externalID: `demo-strain-${day.toISOString()}`, isEstimate: false });
+      data.measurements.push({ id: uuid(), kind: 'caloriesExpended', value: round(jitter([0, 4].includes(dow) ? 3350 : 2950, 180), 0), unit: 'kcal', measuredAt: iso(at(day, 23, 30)), origin: 'whoop', externalID: `demo-kcal-${day.toISOString()}`, isEstimate: true });
+    }
+
+    // Body composition twice a week (Tue/Fri) with occasional gaps
+    if ((dow === 2 || dow === 5) && rand() > 0.12) {
+      weight = weight - 0.025 + (rand() - 0.5) * 0.3 + (84 - weight) * 0.05;
+      fat = fat - 0.03 + (rand() - 0.5) * 0.25;
+      data.measurements.push({ id: uuid(), kind: 'bodyWeight', value: round(weight, 1), unit: 'kg', measuredAt: iso(at(day, 6, 45)), origin: 'manual', externalID: null, isEstimate: false });
+      data.measurements.push({ id: uuid(), kind: 'bodyFatPercent', value: round(fat, 1), unit: '%', measuredAt: iso(at(day, 6, 45)), origin: 'manual', externalID: null, isEstimate: false });
+      if (dow === 5) data.measurements.push({ id: uuid(), kind: 'muscleMass', value: round(41.2 + fitness * 0.8 + (rand() - 0.5) * 0.4, 1), unit: 'kg', measuredAt: iso(at(day, 6, 45)), origin: 'manual', externalID: null, isEstimate: false });
+    }
+
+    // Daily check-in (skip ~10 % of days)
+    if (rand() > 0.1) {
+      const hard = [0, 1, 4].includes(dow);
+      const legs = clampInt(jitter(hard ? 6 : 4, 1.5) + (deloadWeek ? -1.5 : 0));
+      data.wellness.push({ id: uuid(), date: iso(at(day, 8, 10)), fatigue: clampInt(jitter(hard ? 5.5 : 4, 1.5)), soreness: clampInt(jitter(hard ? 5 : 3.5, 1.5)), motivation: clampInt(jitter(7.5, 1.5)),
+        legFatigue: legs, upperBodyFatigue: clampInt(jitter(dow === 2 || dow === 5 ? 6 : 4, 1.5)), sleepQuality: clampInt(jitter(7, 1.5)), notes: rand() > 0.93 ? 'Leichte Verspannung Schulter links' : '' });
+    }
+
+    // Swims: Thursday + Sunday (+ Tuesday technique)
+    if ((dow === 4 || dow === 0 || dow === 2) && !isToday) {
+      const course = dow === 0 ? 50 : 25;
+      const reps = [];
+      const push = (n, dist, stroke, intensity, target, rest) => {
+        for (let i = 0; i < n; i++) {
+          const base = target ?? null;
+          const fatigue = i * 0.15;
+          const actual = base ? round(base * (1 + (rand() - 0.45) * 0.05) - fitness * base * 0.02 + fatigue, 2) : null;
+          reps.push(makeSwimRep({ distanceMeters: dist, stroke, intensity, targetSeconds: base, actualSeconds: actual, restSeconds: rest, completed: rand() > 0.03 }));
+        }
+      };
+      if (dow === 2) {
+        push(1, 400, 'freestyle', 'recovery', null, 30);
+        push(8, 50, 'butterfly', 'technique', null, 20);
+        push(6, 100, 'freestyle', 'aerobic1', 78, 15);
+        push(1, 200, 'freestyle', 'recovery', null, 0);
+      } else if (dow === 4) {
+        push(1, 600, 'freestyle', 'aerobic1', null, 30);
+        push(4, 50, 'freestyle', 'aerobic1', 34, 20);
+        push(6, 25, 'freestyle', 'sprint', 11.6, 90);
+        push(4, 15, 'freestyle', 'sprint', 6.9, 60);
+        push(4, 50, 'butterfly', 'threshold', 31.5, 40);
+        push(1, 300, 'freestyle', 'recovery', null, 0);
+      } else {
+        push(1, 800, 'freestyle', 'aerobic1', null, 30);
+        push(deloadWeek ? 6 : 10, 100, 'freestyle', 'aerobic2', 72, 20);
+        push(4, 50, 'freestyle', 'sprint', 25.4, 180);
+        push(2, 100, 'butterfly', 'lactate', 62, 240);
+        push(1, 400, 'freestyle', 'recovery', null, 0);
+      }
+      data.swims.push({ id: uuid(), date: iso(at(day, dow === 0 ? 10 : 18, 30)), courseMeters: course, title: dow === 2 ? 'Technik & Delfin' : dow === 4 ? 'Sprint Donnerstag' : 'Sonntag Langbahn',
+        planned: false, reps, notes: '', rpe: clampInt(jitter(dow === 2 ? 5 : 7, 1)), perceivedFatigue: clampInt(jitter(5, 1.5)), technique: rand() > 0.8 ? 'Wenden sauberer, Unterwasserphase 12 m' : '' });
+    }
+
+    // Strength: Monday / Wednesday / Friday
+    if ((dow === 1 || dow === 3 || dow === 5) && !isToday) {
+      const wid = uuid();
+      const prog = 1 + fitness * 0.08 - (deloadWeek ? 0.1 : 0);
+      const plan = dow === 1
+        ? [['Kniebeuge', 4, 5, 120], ['Rumänisches Kreuzheben', 3, 8, 90], ['Box Jumps', 4, 3, 0]]
+        : dow === 3
+          ? [['Bankdrücken', 4, 5, 92.5], ['Klimmzüge', 4, 6, 10], ['Schulterdrücken', 3, 8, 45]]
+          : [['Trap-Bar-Kreuzheben', 4, 4, 150], ['Bulgarian Split Squat', 3, 8, 24], ['Latzug', 3, 10, 70]];
+      const sets = [];
+      for (const [exercise, n, reps, load] of plan) {
+        for (let i = 1; i <= n; i++) {
+          sets.push(makeStrengthSet({ exercise, setNumber: i, reps, weightKg: Math.round(load * prog / 2.5) * 2.5, rir: Math.max(0, Math.round(jitter(2, 1))), completed: rand() > 0.04 }));
+        }
+      }
+      const date = at(day, 7, 0);
+      data.strength.push({ id: wid, date: iso(date), programName: 'Kraft Block', trainingDay: dow === 1 ? 'Unterkörper A' : dow === 3 ? 'Oberkörper' : 'Unterkörper B', sets, notes: '' });
+      // VBT on the first main lift
+      const main = sets.filter((s) => s.exercise === plan[0][0] && s.completed);
+      main.forEach((s, si) => {
+        const v0 = jitter(dow === 1 ? 0.62 : dow === 3 ? 0.55 : 0.7, 0.03) + fitness * 0.04;
+        for (let r = 0; r < s.reps; r++) {
+          const v = round(v0 * (1 - r * 0.035 - si * 0.01), 2);
+          data.vbt.push({ id: uuid(), workoutID: wid, strengthSetID: s.id, exercise: s.exercise, measuredAt: iso(new Date(date.getTime() + (si * 180 + r * 4) * 1000)), loadKg: s.weightKg,
+            meanVelocityMetersPerSecond: v, peakVelocityMetersPerSecond: round(v * 1.45, 2), meanPowerWatts: round(s.weightKg * 9.81 * v, 0), peakPowerWatts: round(s.weightKg * 9.81 * v * 1.6, 0), origin: 'manual', externalID: null });
+        }
+      });
+    }
+
+    // Meals: most days
+    if (rand() > 0.15) {
+      const meals = [['Frühstück', 'Haferflocken, Skyr, Beeren', 820, 45, 118, 16], ['Mittagessen', 'Reis, Hähnchen, Gemüse', 1050, 62, 140, 22], ['Snack', 'Banane, Proteinshake', 430, 32, 62, 5], ['Abendessen', 'Nudeln, Lachs, Salat', 1080, 55, 125, 34]];
+      for (const [type, name, kcal, p, c, f] of meals) {
+        if (isToday && type !== 'Frühstück') continue;
+        if (rand() < 0.08) continue;
+        const k = jitter(1, 0.12);
+        data.meals.push({ id: uuid(), date: iso(at(day, type === 'Frühstück' ? 7 : type === 'Mittagessen' ? 12 : type === 'Snack' ? 16 : 19, 30)), mealType: type, name,
+          calories: Math.round(kcal * k), proteinGrams: round(p * k, 1), carbohydrateGrams: round(c * k, 1), fatGrams: round(f * k, 1), fiberGrams: round(8 * k, 1), origin: 'manual' });
+      }
+    }
+  }
+
+  // Races & tests
+  const race = (daysAgo, event, course, type, t, splits = [], competition = null, extra = {}) => data.races.push({ id: uuid(), event, course, resultType: type, timeSeconds: t, date: iso(at(addDays(today, -daysAgo), 15)), competition, splitsSeconds: splits, reactionSeconds: extra.reaction ?? null, conditions: extra.conditions || '', taperState: extra.taper || '' });
+  race(400, '50 m Freistil', '25m', 'official', 23.71, [11.42, 12.29], 'Bezirksmeisterschaften', { reaction: 0.66, taper: 'voller Taper' });
+  race(110, '50 m Freistil', '25m', 'official', 23.48, [11.31, 12.17], 'Kurzbahn-Landesmeisterschaften', { reaction: 0.64, taper: 'Mini-Taper' });
+  race(110, '100 m Freistil', '25m', 'official', 51.92, [24.9, 27.02], 'Kurzbahn-Landesmeisterschaften', { reaction: 0.67 });
+  race(60, '50 m Freistil', '50m', 'official', 24.12, [], 'Sommer-Meeting', { reaction: 0.65, conditions: 'Freibad, Wind' });
+  race(60, '50 m Schmetterling', '50m', 'official', 25.88, [], 'Sommer-Meeting');
+  race(30, '100 m Schmetterling', '25m', 'official', 57.35, [26.4, 30.95], 'Vereinsmeisterschaften');
+  race(25, '200 m Freistil', '25m', 'official', 1 * 60 + 55.8, [26.9, 29.1, 29.8, 30.0], 'Vereinsmeisterschaften');
+  race(20, '50 m Freistil', '25m', 'trainingTest', 23.95, [11.5, 12.45], null, { conditions: 'Test aus dem Training, Startsprung' });
+  race(6, '50 m Freistil', '25m', 'trainingTest', 23.78, [11.44, 12.34]);
+  race(30, '4×50 m Freistil Staffel', '25m', 'relaySplit', 22.95, [], 'Vereinsmeisterschaften');
+
+  data.goals.push({ id: uuid(), competitionName: 'Deutsche Kurzbahnmeisterschaften', competitionDate: iso(at(addDays(today, 38), 9)), event: '50 m Freistil', course: '25m', targetSeconds: 23.2, priority: true, notes: 'Hauptwettkampf der Saison' });
+  data.goals.push({ id: uuid(), competitionName: 'Landesmeisterschaften Langbahn', competitionDate: iso(at(addDays(today, 150), 9)), event: '100 m Schmetterling', course: '50m', targetSeconds: 57.9, priority: false, notes: '' });
+
+  // Active plan covering last 2 weeks + next 3 weeks
+  const planStart = addDays(startOfWeek(today), -14);
+  const planEnd = addDays(planStart, 34);
+  const sessions = [];
+  for (let d = planStart; d <= planEnd; d = addDays(d, 1)) {
+    const dow = d.getDay();
+    const past = d < today;
+    const status = past ? (rand() > 0.1 ? 'completed' : 'skipped') : 'scheduled';
+    if (dow === 4 || dow === 0) sessions.push({ id: uuid(), date: iso(at(d, 18)), kind: 'swimming', title: dow === 4 ? 'Sprint Donnerstag' : 'Sonntag Langbahn', focus: dow === 4 ? 'Start, 15 m, Sprint' : 'GA2 + Laktat', plannedMeters: dow === 4 ? 1900 : 2600, plannedDurationMinutes: 90, swimReps: [], strengthSets: [], notes: '', status });
+    if (dow === 1 || dow === 5) sessions.push({ id: uuid(), date: iso(at(d, 7)), kind: 'strength', title: dow === 1 ? 'Unterkörper A' : 'Unterkörper B', focus: 'Maximalkraft', plannedMeters: 0, plannedDurationMinutes: 60, swimReps: [], strengthSets: Array.from({ length: 11 }, (_, i) => makeStrengthSet({ exercise: 'geplant', setNumber: i + 1, reps: 5, weightKg: 0 })), notes: '', status });
+    if (dow === 6) sessions.push({ id: uuid(), date: iso(at(d, 10)), kind: 'recovery', title: 'Mobility & Spaziergang', focus: '', plannedMeters: 0, plannedDurationMinutes: 40, swimReps: [], strengthSets: [], notes: '', status });
+  }
+  data.plans.push({ id: uuid(), name: 'Block 3 – Wettkampfvorbereitung DKM', primaryGoal: '50 m Freistil unter 23,2 s', startDate: iso(planStart), endDate: iso(planEnd), status: 'active', weeklyFocus: ['Sprintqualität', 'Starts & Wenden', 'Maximalkraft halten'], sessions, notes: 'Beispielplan' });
+
+  data.settings = {
+    profile: { displayName: 'JW', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25, measurementSystem: 'Metrisch', trainingFocus: 'Sprint 50/100 m Freistil & Schmetterling', onboardingCompleted: true, updatedAt: iso(now) },
+    targets: { calories: 3100, proteinGrams: 175, carbohydrateGrams: 380, fatGrams: 85, updatedAt: iso(addDays(now, -20)), approvedByUser: true }
+  };
+  return data;
+}

@@ -1,0 +1,62 @@
+// Route table: pattern → page renderer. Sections drive the active tab in the navigation.
+import { renderHome } from './pages/home.js';
+import { renderTrainingOverview, renderSwimList, renderStrengthList, renderVBT } from './pages/training.js';
+import { renderSwimEditor } from './pages/swimEditor.js';
+import { renderStrengthEditor, renderWorkoutVBT } from './pages/strengthEditor.js';
+import { renderPlanList, renderPlanDetail, renderPlanEditor, renderPlanSession, renderPeriodization } from './pages/plans.js';
+import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.js';
+import { renderRecovery, renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
+import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrition.js';
+import { renderBody, renderBodyEntry } from './pages/body.js';
+import { renderAnalysis } from './pages/analysis.js';
+import { renderCoach } from './pages/coach.js';
+import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
+
+const ID = '(?<id>[A-Za-z0-9-]+)';
+const r = (path, section, title, render) => ({ pattern: new RegExp(`^${path}$`), section, title, render });
+
+export const routes = [
+  r('/home', 'home', 'Home', renderHome),
+  r('/training', 'training', 'Training', renderTrainingOverview),
+  r('/training/swim', 'training', 'Schwimmen', renderSwimList),
+  r('/training/swim/new', 'training', 'Schwimmeinheit', renderSwimEditor),
+  r(`/training/swim/${ID}`, 'training', 'Schwimmeinheit', renderSwimEditor),
+  r('/training/strength', 'training', 'Kraft', renderStrengthList),
+  r('/training/strength/new', 'training', 'Krafttraining', renderStrengthEditor),
+  r(`/training/strength/${ID}/vbt`, 'training', 'VBT erfassen', renderWorkoutVBT),
+  r(`/training/strength/${ID}`, 'training', 'Krafttraining', renderStrengthEditor),
+  r('/training/vbt', 'training', 'VBT', renderVBT),
+  r('/training/plan', 'training', 'Trainingspläne', renderPlanList),
+  r('/training/plan/new', 'training', 'Neuer Plan', renderPlanEditor),
+  r('/training/plan/periodization', 'training', 'Periodisierung', renderPeriodization),
+  r(`/training/plan/${ID}/edit`, 'training', 'Plan bearbeiten', renderPlanEditor),
+  r(`/training/plan/${ID}/session/(?<sid>[A-Za-z0-9-]+)`, 'training', 'Geplante Einheit', renderPlanSession),
+  r(`/training/plan/${ID}`, 'training', 'Trainingsplan', renderPlanDetail),
+  r('/training/races', 'training', 'Wettkampf', renderRaces),
+  r('/training/races/new', 'training', 'Zeit erfassen', renderRaceEditor),
+  r(`/training/races/${ID}`, 'training', 'Ergebnis', renderRaceEditor),
+  r('/training/goals/new', 'training', 'Wettkampfziel', renderGoalEditor),
+  r(`/training/goals/${ID}`, 'training', 'Wettkampfziel', renderGoalEditor),
+  r('/recovery', 'home', 'Recovery', renderRecovery),
+  r('/recovery/checkin', 'home', 'Check-in', renderCheckIn),
+  r('/measurement/new', 'home', 'Messwert', renderMeasurementEditor),
+  r(`/measurement/${ID}`, 'home', 'Messwert', renderMeasurementEditor),
+  r('/nutrition', 'home', 'Ernährung', renderNutrition),
+  r('/nutrition/meal/new', 'home', 'Mahlzeit', renderMealEditor),
+  r(`/nutrition/meal/${ID}`, 'home', 'Mahlzeit', renderMealEditor),
+  r('/nutrition/targets', 'home', 'Ernährungsziel', renderTargets),
+  r('/body', 'home', 'Körper', renderBody),
+  r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
+  r('/analysis', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>explorer|correlations|races|nutrition)', 'analysis', 'Analyse', renderAnalysis),
+  r('/coach', 'coach', 'KI-Coach', renderCoach),
+  r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),
+  r('/profile', 'profile', 'Profil', renderProfile),
+  r('/profile/edit', 'profile', 'Profil bearbeiten', renderProfileEdit),
+  r('/profile/reminders', 'profile', 'Erinnerungen', renderReminders),
+  r('/profile/data', 'profile', 'Daten & Sicherung', renderData),
+  r('/profile/import', 'profile', 'Import', renderImport),
+  r('/profile/quality', 'profile', 'Datenqualität', renderQuality),
+  r('/profile/demo', 'profile', 'Demo-Modus', renderDemo),
+  r('/profile/privacy', 'profile', 'Datenschutz & KI', renderPrivacy)
+];
