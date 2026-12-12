@@ -43,8 +43,9 @@ export function renderSwimEditor(view, { repo, params }) {
   if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/swim' })}<div class="card">Diese Einheit existiert nicht (mehr).</div>`); return; }
   const profile = repo.profile();
   const isPlanned = existing ? Boolean(existing.planned) : params.query.planned === '1';
+  const fromWhoop = !existing && params.query.whoop ? repo.get('activities', params.query.whoop) : null;
   const s = existing ? structuredClone(existing) : {
-    id: null, date: iso(new Date()), courseMeters: profile.preferredPoolMeters || 25, title: '', planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
+    id: null, date: iso(fromWhoop ? fromWhoop.start : new Date()), courseMeters: profile.preferredPoolMeters || 25, title: fromWhoop ? 'Schwimmen' : '', planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
   };
   let reps = s.reps.map((r) => makeSwimRep(r));
   const d = new Date(s.date);
@@ -53,6 +54,7 @@ export function renderSwimEditor(view, { repo, params }) {
   view.innerHTML = String(html`
     ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: backTo(params, '#/training/swim' + (isPlanned ? '?planned=1' : '')) })}
     ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>${s.planned ? '' : activityCard(activityFor(s, 'swim', repo.data.activities))}` : ''}
+    ${fromWhoop ? html`<div class="banner-strip">${icon('heart')}<div class="grow small">Details zur WHOOP-Einheit vom ${formatWeekdayDate(fromWhoop.start)} nachtragen. Puls und Zonen hängen automatisch dran. Alles hier ist optional – auch ohne Eintrag zählt die Einheit in deinen Wochenwerten.</div></div>${activityCard(fromWhoop)}` : ''}
     <form class="form" id="swim-form" novalidate>
       <div class="card form">
         ${input({ label: 'Titel', name: 'title', value: s.title, required: true, placeholder: 'z. B. Sprint-Set 50 m' })}

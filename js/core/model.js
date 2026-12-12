@@ -28,11 +28,18 @@ export const MEASUREMENT_KINDS = {
   sleepEfficiency: { label: 'Schlafeffizienz', unit: '%', group: 'recovery' },
   sleepConsistency: { label: 'Schlafkonstanz', unit: '%', group: 'recovery' },
   dayAverageHeartRate: { label: 'Ø Herzfrequenz (Tag)', unit: 'bpm', group: 'recovery' },
+  deepSleep: { label: 'Tiefschlaf', unit: 'h', group: 'recovery' },
+  remSleep: { label: 'REM-Schlaf', unit: 'h', group: 'recovery' },
+  lightSleep: { label: 'Leichtschlaf', unit: 'h', group: 'recovery' },
+  awakeTime: { label: 'Wachzeit im Bett', unit: 'h', group: 'recovery' },
+  sleepNeed: { label: 'Schlafbedarf', unit: 'h', group: 'recovery' },
+  sleepDebt: { label: 'Schlafschuld', unit: 'h', group: 'recovery' },
+  sleepDisturbances: { label: 'Schlafstörungen', unit: 'x', group: 'recovery' },
   caloriesConsumed: { label: 'Kalorienaufnahme (Messwert)', unit: 'kcal', group: 'nutrition' },
   caloriesExpended: { label: 'Energieverbrauch (gesamt)', unit: 'kcal', group: 'nutrition' }
 };
 export const BODY_KINDS = ['bodyWeight', 'bodyFatPercent', 'fatFreeMass', 'muscleMass'];
-export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepEfficiency', 'sleepConsistency', 'dayAverageHeartRate'];
+export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepEfficiency', 'sleepConsistency', 'dayAverageHeartRate', 'deepSleep', 'remSleep', 'lightSleep', 'awakeTime', 'sleepNeed', 'sleepDebt', 'sleepDisturbances'];
 
 export const STROKES = {
   freestyle: 'Freistil', butterfly: 'Schmetterling', backstroke: 'Rücken',
@@ -90,7 +97,9 @@ export function validateMeasurement(m) {
     case 'dayAverageHeartRate': if (!(v > 20 && v < 250)) fail('Herzfrequenz ist unplausibel.', 'value'); break;
     case 'recoveryScore': case 'sleepQuality': case 'sleepEfficiency': case 'sleepConsistency': if (!(v >= 0 && v <= 100)) fail('Wert muss zwischen 0 und 100 liegen.', 'value'); break;
     case 'strain': if (!(v >= 0 && v <= 100)) fail('Strain muss zwischen 0 und 100 liegen.', 'value'); break;
+    case 'deepSleep': case 'remSleep': case 'lightSleep': case 'awakeTime': case 'sleepNeed': case 'sleepDebt':
     case 'sleepDuration': if (!(v >= 0 && v <= 24)) fail('Schlafdauer muss zwischen 0 und 24 h liegen.', 'value'); break;
+    case 'sleepDisturbances': if (!(Number.isInteger(v) && v >= 0 && v < 200)) fail('Anzahl Störungen ist unplausibel.', 'value'); break;
     case 'respiratoryRate': if (!(v > 0 && v < 100)) fail('Atemfrequenz ist unplausibel.', 'value'); break;
     case 'hrv': if (!(v > 0 && v < 500)) fail('HRV ist unplausibel.', 'value'); break;
     case 'restingHeartRate': if (!(v > 20 && v < 250)) fail('Ruhepuls ist unplausibel.', 'value'); break;

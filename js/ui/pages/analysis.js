@@ -9,8 +9,9 @@ import { performanceInsights, strengthLabel, EXPLORER_METRICS, performanceExplor
 import { racePerformance, sprintPerformance, competitionPreparation } from '../../core/analytics/race.js';
 import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
+import { dashboard, strengthTab, zonesTab, recoveryTab } from './analysisTabs.js';
 
-const TABS = [['#/analysis', 'Überblick'], ['#/analysis/explorer', 'Explorer'], ['#/analysis/correlations', 'Zusammenhänge'], ['#/analysis/races', 'Wettkampf'], ['#/analysis/nutrition', 'Ernährung & Körper']];
+const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Zonen'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/races', 'Schwimmen'], ['#/analysis/nutrition', 'Körper & Ernährung'], ['#/analysis/explorer', 'Explorer']];
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 
 function rangeChips(base, days, extra = '') {
@@ -19,28 +20,39 @@ function rangeChips(base, days, extra = '') {
 
 export function renderAnalysis(view, ctx) {
   const tab = ctx.params.tab || '';
-  const fn = { '': overview, explorer, correlations, races, nutrition }[tab] || overview;
+  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations, races: swimTab, nutrition }[tab] || overviewTab;
   const body = fn(ctx);
-  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, `#/analysis${tab ? `/${tab}` : ''}`)}${body.html}`);
+  const current = tab === 'correlations' ? '#/analysis/explorer' : `#/analysis${tab ? `/${tab}` : ''}`;
+  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${body.html}`);
   body.bind?.(view);
 }
 
 // ---------- Overview ----------
-function overview({ repo, params }) {
+function overviewTab(ctx) {
+  const d = dashboard(ctx);
+  const cmp = trainingPeriodComparison(ctx.repo.snapshot(), { daysPerPeriod: 28 });
+  return { html: html`${d.html}
+    <div class="card"><h2>28 Tage im Vergleich zu den 28 Tagen davor</h2>
+      <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Vorher</th><th class="num">Zuletzt</th><th class="num">Veränderung</th></tr></thead>
+      <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
+      ${noteList(cmp.notes)}
+    </div>
+    <div class="card"><h2>Längere Berichte</h2><div class="btn-row"><a class="btn small" href="#/coach/reports">Wochen-, Monats- & 8-Wochen-Bericht</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a></div></div>` };
+}
+
+function swimTab(ctx) {
+  const a = swimProgress(ctx); const b = races(ctx);
+  return { html: html`${b.html}${a.html}`, bind(view) { a.bind(view); b.bind(view); } };
+}
+
+function swimProgress({ repo, params }) {
   const data = repo.snapshot();
-  const cmp = trainingPeriodComparison(data, { daysPerPeriod: 28 });
   const perf = trainingPerformance(data);
   const swimSel = perf.swimProgressions.find((p) => p.id === params.query.swim) || perf.swimProgressions.slice().sort((a, b) => b.points.length - a.points.length)[0];
-  const strSel = perf.strengthProgressions.find((p) => p.exercise === params.query.ex) || perf.strengthProgressions.slice().sort((a, b) => b.points.length - a.points.length)[0];
   const quality = swimTrainingQuality(data, lastDays(28));
   const swimLabel = (p) => `${p.distanceMeters} m ${STROKES[p.stroke]} · ${p.courseMeters}-m-Becken`;
   return {
     html: html`
-      <div class="card"><h2>28 Tage im Vergleich zu den 28 Tagen davor</h2>
-        <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Vorher</th><th class="num">Zuletzt</th><th class="num">Veränderung</th></tr></thead>
-        <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
-        ${noteList(cmp.notes)}
-      </div>
       <div class="card"><h2>Schwimmtempo-Progression</h2>
         ${perf.swimProgressions.length ? html`
           <div class="field"><label for="swim-sel">Distanz · Lage · Becken</label><select class="input" id="swim-sel">${perf.swimProgressions.map((p) => html`<option value="${p.id}" ${p === swimSel ? html`selected` : ''}>${swimLabel(p)} (${p.points.length})</option>`)}</select></div>
@@ -49,14 +61,6 @@ function overview({ repo, params }) {
           <p class="note">Niedrigere Werte = schneller. Nur absolvierte, getimte Wiederholungen mit exakt gleicher Distanz, Lage und Beckenlänge; Intensitäten können sich unterscheiden (im Tooltip).</p>`
         : emptyState('Noch keine getimten Wiederholungen.')}
       </div>
-      <div class="card"><h2>Kraft-Progression (e1RM)</h2>
-        ${perf.strengthProgressions.length ? html`
-          <div class="field"><label for="ex-sel">Übung</label><select class="input" id="ex-sel">${perf.strengthProgressions.map((p) => html`<option value="${p.exercise}" ${p === strSel ? html`selected` : ''}>${p.exercise} (${p.points.length} Workouts)</option>`)}</select></div>
-          <div class="metrics" style="margin:12px 0">${metric('Bestes Gewicht', fmt(strSel.personalBestWeightKg, 1), { unit: 'kg' })}${metric('Bester e1RM', fmt(strSel.estimatedOneRepMaxKg, 1), { unit: 'kg' })}${metric('Letzter e1RM', fmt(strSel.latestEstimatedOneRepMaxKg, 1), { unit: 'kg' })}${metric('Arbeitssätze', fmt(strSel.totalCompletedSets))}</div>
-          ${chart({ type: 'line', series: [{ name: 'e1RM', slot: 1, points: strSel.points.map((p) => ({ x: p.date, y: p.bestEstimatedOneRepMaxKg, note: `${fmt(p.bestSetWeightKg, 1)} kg × ${p.repsAtBestSet}` })) }], yUnit: 'kg', yFormat: (v) => fmt(v, 1), ariaLabel: `Geschätztes 1RM ${strSel.exercise}` })}
-          <p class="note">Geschätztes Einwiederholungsmaximum nach Epley aus dem besten Satz (≤ 12 Wdh.) je Workout – kein getesteter Wert.</p>`
-        : emptyState('Noch keine abgeschlossenen Kraftsätze.')}
-      </div>
       <div class="card"><h2>Zielzeiten-Treffer (28 Tage)</h2>
         <div class="metrics">${metric('Zieltreffer', isNum(quality.onTargetPercent) ? fmt(quality.onTargetPercent) : '—', { unit: '%', sub: `Toleranz ±${quality.tolerancePercent} %` })}${metric('Ø Abweichung', isNum(quality.meanAbsoluteTargetDeviationPercent) ? fmt(quality.meanAbsoluteTargetDeviationPercent, 1) : '—', { unit: '%' })}${metric('Mit Zielzeit', fmt(quality.targetedRepetitionCount))}${metric('Zielabdeckung', isNum(quality.targetCoveragePercent) ? fmt(quality.targetCoveragePercent) : '—', { unit: '%' })}</div>
         ${quality.targetExecutionGroups.length ? html`<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Gruppe</th><th class="num">Wdh.</th><th class="num">Treffer</th><th class="num">Ø Δ Zeit</th></tr></thead>
@@ -64,8 +68,7 @@ function overview({ repo, params }) {
           <p class="note">Δ Zeit = Ist − Ziel; positiv bedeutet langsamer als geplant.</p>` : ''}
       </div>`,
     bind(view) {
-      view.querySelector('#swim-sel')?.addEventListener('change', (e) => { location.hash = `#/analysis?swim=${encodeURIComponent(e.target.value)}&ex=${encodeURIComponent(strSel?.exercise || '')}`; });
-      view.querySelector('#ex-sel')?.addEventListener('change', (e) => { location.hash = `#/analysis?swim=${encodeURIComponent(swimSel?.id || '')}&ex=${encodeURIComponent(e.target.value)}`; });
+      view.querySelector('#swim-sel')?.addEventListener('change', (e) => { location.hash = `#/analysis/races?swim=${encodeURIComponent(e.target.value)}`; });
     }
   };
 }
@@ -89,6 +92,7 @@ function explorer({ repo, params }) {
     html: html`
       <form class="card form" id="exp-form">
         <div class="field-row"><div class="field"><label for="ea">Metrik</label><select class="input" id="ea" name="a">${opts(a, false)}</select></div><div class="field"><label for="eb">Vergleichen mit</label><select class="input" id="eb" name="b">${opts(b, true)}</select></div></div>
+        <p class="small" style="margin:0"><a href="#/analysis/correlations">Automatisch gefundene Zusammenhänge ansehen ${icon('chevron', { size: 12 })}</a></p>
         <div class="field-row"><div class="field"><label for="ed">Zeitraum</label><select class="input" id="ed" name="days">${RANGES.map(([d, l]) => html`<option value="${d}" ${d === days ? html`selected` : ''}>${l.replace(' T', ' Tage').replace(' M', ' Monate').replace(' J', ' Jahr')}</option>`)}</select></div><div class="field"><label for="eg">Auflösung</label><select class="input" id="eg" name="g"><option value="weekly" ${gran === 'weekly' ? html`selected` : ''}>Wochen</option><option value="daily" ${gran === 'daily' ? html`selected` : ''}>Tage</option></select></div></div>
       </form>
       ${seriesCard(sa, 0)}

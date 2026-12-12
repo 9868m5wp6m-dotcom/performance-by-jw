@@ -10,7 +10,7 @@ const cycles = [{ id: 93845, start: '2026-12-09T22:15:00.000Z', end: '2026-12-10
   { id: 93846, start: '2026-12-10T22:30:00.000Z', score_state: 'PENDING_SCORE' }];
 const recoveries = [{ cycle_id: 93845, sleep_id: 'sleep-a', created_at: '2026-12-10T06:40:00.000Z', score_state: 'SCORED', score: { recovery_score: 66, resting_heart_rate: 51, hrv_rmssd_milli: 72.456 } }];
 const sleeps = [
-  { id: 'sleep-a', start: '2026-12-09T22:15:00.000Z', nap: false, score_state: 'SCORED', score: { stage_summary: { total_light_sleep_time_milli: 14_400_000, total_slow_wave_sleep_time_milli: 5_400_000, total_rem_sleep_time_milli: 7_200_000 }, sleep_performance_percentage: 91, respiratory_rate: 15.43 } },
+  { id: 'sleep-a', start: '2026-12-09T22:15:00.000Z', nap: false, score_state: 'SCORED', score: { stage_summary: { total_light_sleep_time_milli: 14_400_000, total_slow_wave_sleep_time_milli: 5_400_000, total_rem_sleep_time_milli: 7_200_000, total_awake_time_milli: 1_800_000, disturbance_count: 7 }, sleep_needed: { baseline_milli: 28_800_000, need_from_sleep_debt_milli: 1_800_000, need_from_recent_strain_milli: 900_000, need_from_recent_nap_milli: 0 }, sleep_performance_percentage: 91, respiratory_rate: 15.43 } },
   { id: 'nap-1', start: '2026-12-10T13:00:00.000Z', nap: true, score_state: 'SCORED', score: { stage_summary: {}, sleep_performance_percentage: 50 } }
 ];
 
@@ -18,7 +18,10 @@ test('maps scored WHOOP records to measurements on the cycle day', () => {
   const { samples, errors } = mapWhoopRecords({ cycles, recoveries, sleeps });
   assert.deepEqual(errors, []);
   const by = Object.fromEntries(samples.map((s) => [s.kind, s]));
-  assert.equal(samples.length, 9, 'pending cycle and nap are skipped');
+  assert.equal(samples.length, 16, 'pending cycle and nap are skipped');
+  const v = (k) => samples.find((x) => x.kind === k)?.value;
+  assert.equal(v('deepSleep'), 1.5); assert.equal(v('remSleep'), 2); assert.equal(v('awakeTime'), 0.5);
+  assert.equal(v('sleepDisturbances'), 7); assert.equal(v('sleepNeed'), 8.75); assert.equal(v('sleepDebt'), 0.5);
   assert.equal(by.dayAverageHeartRate.value, 70);
   assert.equal(by.strain.value, 12.3);
   assert.equal(by.caloriesExpended.value, 3000);

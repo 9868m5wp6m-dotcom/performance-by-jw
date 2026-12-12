@@ -324,3 +324,23 @@ body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
 .btn.primary .type-letter { background: rgba(255, 255, 255, 0.18); color: #fff; }
 .rest-chip { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-secondary); font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
 .rest-chip .ic { width: 12px; height: 12px; }
+
+/* Heart-rate intensity bands: one blue ramp, light = locker → dark = hart (values always printed too). */
+:root { --band-low: #9ccaf6; --band-moderate: #3f8fe6; --band-high: #2860c0; }
+.band-low { background: var(--band-low); } .band-moderate { background: var(--band-moderate); } .band-high { background: var(--band-high); }
+.chart-legend i.band-low, .chart-legend i.band-moderate, .chart-legend i.band-high { height: 10px; width: 10px; border-radius: 3px; }
+.band-dot { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
+.band-bars { display: grid; gap: 6px; margin: 4px 0 8px; }
+.band-row { display: grid; grid-template-columns: 70px minmax(0, 1fr) 64px; gap: 8px; align-items: center; }
+.band-row .num { text-align: right; font-variant-numeric: tabular-nums; }
+.band-track { position: relative; display: flex; gap: 2px; height: 14px; background: var(--surface-2); border-radius: 4px; overflow: visible; }
+.band-seg { display: block; height: 100%; border-radius: 3px; min-width: 2px; }
+.band-target { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--text-secondary); }
+.band-split { display: flex; gap: 2px; height: 16px; border-radius: 5px; overflow: hidden; background: var(--surface-2); }
+.kpi-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.kpi { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.kpi .kpi-label { font-size: 0.75rem; color: var(--text-secondary); }
+.kpi .kpi-value { font-size: 1.35rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; hyphens: auto; min-width: 0; }
+.kpi { min-width: 0; }
+.kpi .kpi-sub { font-size: 0.72rem; color: var(--text-muted); }
+.tier { font-size: 0.7rem; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); width: fit-content; }

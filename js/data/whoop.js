@@ -9,7 +9,9 @@ const AUTH_URL = 'https://api.prod.whoop.com/oauth/oauth2/auth';
 const SCOPES = 'offline read:recovery read:cycles read:sleep read:workout read:profile read:body_measurement';
 const KEY = 'pbjw-whoop';
 const STATE_KEY = 'pbjw-whoop-state';
-const AUTO_INTERVAL_MS = 6 * 3600_000;
+const AUTO_INTERVAL_MS = 2 * 3600_000;
+// Bump to re-fetch 90 days once after the app learns to read new WHOOP fields.
+const BACKFILL_VERSION = 2;
 
 // Always the app's folder URL (…/performance-by-jw/), also when started as …/index.html from the home screen.
 export const redirectURI = () => new URL('./', location.href).href.replace(/[?#].*$/, '');
@@ -118,7 +120,10 @@ export async function syncWhoop(repo, { days } = {}) {
   if (repo.mode === 'demo') throw new Error('Im Demo-Modus wird WHOOP nicht synchronisiert.');
   const s = whoopState();
   const end = new Date();
-  const start = days ? addDays(end, -days) : s.lastSyncAt ? addDays(new Date(s.lastSyncAt), -3) : addDays(end, -30);
+  const backfill = !days && (s.backfillVersion || 0) < BACKFILL_VERSION;
+  const span = days || (backfill ? 90 : null);
+  const start = span ? addDays(end, -span) : s.lastSyncAt ? addDays(new Date(s.lastSyncAt), -3) : addDays(end, -90);
+  const auto = s.autoApprove !== false; // WHOOP values are taken over automatically unless switched off
   const [cycles, recoveries, sleeps, workouts] = [
     await getAll('/v2/cycle', start, end),
     await getAll('/v2/recovery', start, end),
@@ -136,11 +141,27 @@ export async function syncWhoop(repo, { days } = {}) {
     if (changed.length) await repo.saveMany('activities', changed);
     activities = mapped.activities.length;
   }
+  // Body data (max heart rate for zone labels); optional.
+  try {
+    const res = await fetch(`${whoopState().proxyUrl}/v2/user/measurement/body`, { headers: { Authorization: `Bearer ${await accessToken()}` } });
+    if (res.ok) {
+      const b = await res.json();
+      if (Number.isFinite(b.max_heart_rate)) await repo.saveSetting('whoopBody', { maxHeartRate: b.max_heart_rate, heightMeter: b.height_meter ?? null, weightKilogram: b.weight_kilogram ?? null, updatedAt: iso(end) });
+    }
+  } catch { /* optional */ }
   const staged = await repo.stageImports(samples, 'whoop');
-  let approved = 0;
-  if (s.autoApprove && staged.ids.length) approved = (await repo.approveImports(staged.ids)).approved;
-  save({ lastSyncAt: iso(end), lastResult: { at: iso(end), workouts: activities, workoutsMissing: !workouts, fetched: samples.length, queued: staged.queuedForReview, approved, duplicates: staged.duplicates, errors: errors.length } });
-  return { ...staged, approved, errors, activities, workoutsMissing: !workouts };
+  let approved = 0; let updated = 0;
+  if (auto) {
+    // Also take over values that are still waiting in the review queue from earlier syncs.
+    const pending = repo.data.importQueue.filter((c) => c.origin === 'whoop' && c.status === 'pending').map((c) => c.id);
+    if (pending.length) approved = (await repo.approveImports(pending)).approved;
+    // Values of days that were still running at the last sync (e.g. today's strain) are refreshed.
+    const byExt = new Map(repo.data.measurements.filter((m) => m.origin === 'whoop' && m.externalID).map((m) => [m.externalID, m]));
+    const changed = samples.map((x) => { const old = byExt.get(x.externalID); return old && old.value !== x.value ? { ...old, value: x.value, measuredAt: x.measuredAt } : null; }).filter(Boolean);
+    if (changed.length) { await repo.saveMany('measurements', changed); updated = changed.length; }
+  }
+  save({ lastSyncAt: iso(end), ...(backfill || days >= 90 ? { backfillVersion: BACKFILL_VERSION } : {}), lastResult: { at: iso(end), workouts: activities, workoutsMissing: !workouts, fetched: samples.length, queued: auto ? 0 : staged.queuedForReview, approved, updated, duplicates: staged.duplicates, errors: errors.length, days: span || null } });
+  return { ...staged, queuedForReview: auto ? 0 : staged.queuedForReview, approved, updated, errors, activities, workoutsMissing: !workouts };
 }
 
 /** Called on app start: syncs quietly if connected and the last sync is older than 6 hours. */

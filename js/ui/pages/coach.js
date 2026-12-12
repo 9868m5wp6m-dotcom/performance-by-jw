@@ -5,7 +5,7 @@ import { formatDate, formatTime, lastDays } from '../../core/dates.js';
 import { coachRecommendations, CATEGORY_LABELS, PRIORITY_LABELS, weeklyReport, monthlyReport, longitudinalReport, athleteReview, adaptiveTrainingReview, coachAnswer } from '../../core/analytics/coach.js';
 import { demoBanner } from './shared.js';
 
-export const COACH_TABS = [['#/coach', 'Empfehlungen'], ['#/coach/ai', 'KI-Bericht'], ['#/coach/chat', 'Chat'], ['#/coach/reports', 'Berichte'], ['#/coach/plan', 'Plan-Check']];
+export const COACH_TABS = [['#/coach/ai', 'KI-Coach'], ['#/coach', 'Hinweise'], ['#/coach/chat', 'Schnellfragen']];
 const TABS = COACH_TABS;
 const SUGGESTIONS = ['Wie war meine Woche?', 'Wie viele Sprintmeter in den letzten 14 Tagen?', 'Bestzeiten', 'Wie lange bis zum Wettkampf?', 'Wie ist meine HRV diese Woche?', 'Ernährung der letzten 30 Tage', 'Gibt es Zusammenhänge?', 'Datenqualität'];
 

@@ -1,0 +1,133 @@
+// "Plan mit KI": prompt for any AI to create or adapt a periodised plan (phases, weekly zone minutes,
+// sessions) and a strict parser that turns the JSON answer back into a training plan of this app.
+import { uuid, isNum, fmt, mean, sum } from './util.js';
+import { iso, startOfWeek, addDays, toDate, formatDate, dayKey, startOfDay } from './dates.js';
+import { validatePlan, PLANNED_KIND, COURSES } from './model.js';
+import { PHASE_TITLES } from './analytics/training.js';
+import { weeklyZones } from './analytics/zones.js';
+import { strengthDashboard, KEY_FIGURES } from './analytics/strength.js';
+import { fmtSwimTime } from './util.js';
+
+const DAYS = { mo: 0, montag: 0, mon: 0, monday: 0, di: 1, dienstag: 1, tue: 1, tuesday: 1, mi: 2, mittwoch: 2, wed: 2, wednesday: 2, do: 3, donnerstag: 3, thu: 3, thursday: 3, fr: 4, freitag: 4, fri: 4, friday: 4, sa: 5, samstag: 5, sat: 5, saturday: 5, so: 6, sonntag: 6, sun: 6, sunday: 6 };
+const KIND_ALIASES = { swimming: 'swimming', swim: 'swimming', schwimmen: 'swimming', strength: 'strength', kraft: 'strength', gym: 'strength', recovery: 'recovery', regeneration: 'recovery', erholung: 'recovery', rest: 'recovery', mobility: 'recovery' };
+const PHASES = Object.keys(PHASE_TITLES);
+const fmtMin = (m) => `${Math.round(m)} min`;
+
+/** Compact summary of the last 8 weeks for the prompt. */
+export function loadSummary(data, now = new Date()) {
+  const zw = weeklyZones(data.activities, { weeks: 9, endingAt: now }).slice(0, 8);
+  const sw = weeklyZones(data.activities, { weeks: 9, endingAt: now, kind: 'swim' }).slice(0, 8);
+  const lines = zw.map((w, i) => {
+    const end = addDays(w.weekStart, 7);
+    const str = (data.strength || []).filter((x) => toDate(x.date) >= w.weekStart && toDate(x.date) < end);
+    const swims = (data.swims || []).filter((x) => !x.planned && toDate(x.date) >= w.weekStart && toDate(x.date) < end);
+    const sets = sum(str.map((x) => x.sets.filter((s) => s.completed && s.setType !== 'warmup').length));
+    const rec = (data.measurements || []).filter((m) => m.kind === 'recoveryScore' && toDate(m.measuredAt) >= w.weekStart && toDate(m.measuredAt) < end).map((m) => m.value);
+    return `- Woche ab ${formatDate(w.weekStart)}: ${w.sessions} WHOOP-Workouts (${fmtMin(w.minutes)}; locker ${fmtMin(w.bands.low)}, mittel ${fmtMin(w.bands.moderate)}, hart ${fmtMin(w.bands.high)}), davon Schwimmen ${sw[i].sessions}× ${fmtMin(sw[i].minutes)}${swims.length ? ` (${swims.length} dokumentiert)` : ''}; Kraft ${str.length}× mit ${sets} Arbeitssätzen; Ø Recovery ${rec.length ? `${fmt(mean(rec))} %` : '–'}`;
+  });
+  return lines.join('\n');
+}
+
+export function buildPlanPrompt(opts, data, now = new Date()) {
+  const { mode = 'create', goal = '', startDate = null, weeks = 8, swimDays = '', strengthDays = '', sessionMinutes = '', notes = '', plan = null, includeHistory = true } = opts;
+  const profile = data.profile || {};
+  const goals = (data.goals || []).filter((g) => toDate(g.competitionDate) >= startOfDay(now)).sort((a, b) => toDate(a.competitionDate) - toDate(b.competitionDate));
+  const start = startDate ? startOfWeek(startDate) : startOfWeek(addDays(now, 7));
+  const out = [];
+  out.push(mode === 'adapt' && plan
+    ? 'Du bist mein Schwimm- und Krafttrainer. Passe meinen bestehenden Trainingsplan an meine Periodisierung, meinen aktuellen Zustand und meine Ziele an.'
+    : 'Du bist mein Schwimm- und Krafttrainer. Erstelle mir einen periodisierten Trainingsplan für Schwimmen und Krafttraining.');
+  out.push('', '## Ziel & Rahmen');
+  out.push(`- Ziel: ${goal.trim() || plan?.primaryGoal || profile.primaryEvent || '(bitte sinnvoll annehmen)'}`);
+  if (profile.primarySport) out.push(`- Sportart: ${profile.primarySport}${profile.primaryEvent ? `, Hauptdisziplin ${profile.primaryEvent}` : ''}${profile.trainingFocus ? `, Fokus ${profile.trainingFocus}` : ''}`);
+  for (const g of goals.slice(0, 3)) out.push(`- Wettkampf: ${g.competitionName} am ${formatDate(g.competitionDate)} – ${g.event} (${COURSES[g.course] || g.course}), Zielzeit ${fmtSwimTime(g.targetSeconds)}`);
+  out.push(`- Planbeginn: Montag ${formatDate(start)}, Dauer ${weeks} Wochen`);
+  if (swimDays) out.push(`- Schwimmeinheiten pro Woche: ${swimDays}`);
+  if (strengthDays) out.push(`- Krafteinheiten pro Woche: ${strengthDays}`);
+  if (sessionMinutes) out.push(`- Typische Dauer pro Einheit: ${sessionMinutes} min`);
+  if (notes.trim()) out.push(`- Hinweise: ${notes.trim()}`);
+  if (mode === 'adapt' && plan) {
+    out.push('', '## Bestehender Plan', `Name: ${plan.name} · ${formatDate(plan.startDate)} – ${formatDate(plan.endDate)}${plan.primaryGoal ? ` · Ziel: ${plan.primaryGoal}` : ''}`);
+    for (const w of plan.periodization || []) out.push(`- Woche ${w.weekNumber} ab ${formatDate(w.startDate)}: ${w.phaseTitle || PHASE_TITLES[w.phase] || w.phase}, Last ${w.targetLoadPercent} %, ${w.focus || ''}${w.zoneTargets ? ` · Ziel locker ${w.zoneTargets.low} / mittel ${w.zoneTargets.moderate} / hart ${w.zoneTargets.high} min` : ''}`);
+    const upcoming = (plan.sessions || []).filter((s) => toDate(s.date) >= startOfDay(now)).sort((a, b) => toDate(a.date) - toDate(b.date)).slice(0, 40);
+    if (upcoming.length) { out.push('Geplante Einheiten:'); for (const s of upcoming) out.push(`- ${formatDate(s.date)} ${PLANNED_KIND[s.kind]}: ${s.title}${s.plannedDurationMinutes ? `, ${s.plannedDurationMinutes} min` : ''}${s.plannedMeters ? `, ${s.plannedMeters} m` : ''}${s.targetZone ? `, ${s.targetZone}` : ''}`); }
+  }
+  if (includeHistory) {
+    out.push('', '## Meine letzten 8 Wochen (WHOOP + App)', loadSummary(data, now));
+    const sd = strengthDashboard(data, now);
+    const figs = KEY_FIGURES.filter((f) => sd.figures[f.id]).map((f) => `${f.label} ${fmt(sd.figures[f.id].value, 2)}`);
+    if (figs.length) out.push(`Kraftwerte (geschätztes 1RM ÷ Körpergewicht): ${figs.join(', ')}`);
+    const routines = (data.routines || []).map((r) => r.name);
+    if (routines.length) out.push(`Meine Gym-Routinen in der App: ${routines.join(', ')}`);
+  }
+  out.push('', '## Herzfrequenz-Zonen (WHOOP, % der max. HF)', 'Z1 50–60 % · Z2 60–70 % · Z3 70–80 % · Z4 80–90 % · Z5 90–100 %. „locker“ = Z1–2, „mittel“ = Z3, „hart“ = Z4–5.');
+  out.push('', '## Was du lieferst',
+    '- Phasen (Grundlagen, Aufbau, wettkampfspezifisch, Taper, Entlastung) passend zu Wettkampfterminen, Entlastungswochen einplanen.',
+    '- Pro Woche die Zielminuten in den Intensitätsbereichen (locker/mittel/hart) über alle Einheiten – begründet nach meinem Ziel und der Phase.',
+    '- Pro Woche die konkreten Einheiten mit Tag, Art, Dauer, ggf. Metern, Zielbereich und Inhalt; Krafteinheiten gern mit dem Namen meiner Routine.',
+    '- Steigere die Belastung nicht sprunghaft gegenüber meinen letzten Wochen (Faustregel: höchstens ca. 10–20 % mehr pro Woche).',
+    '', 'Antworte AUSSCHLIESSLICH mit einem JSON-Objekt in diesem Format (keine Erklärungen außerhalb, Begründungen in „notes“):',
+    '```json',
+    JSON.stringify({ name: 'Planname', primaryGoal: 'Ziel', startDate: dayKey(start), notes: 'kurze Begründung der Periodisierung',
+      weeks: [{ week: 1, phase: 'foundation|development|specific|taper|recovery', focus: 'Schwerpunkt', loadPercent: 90, zoneMinutes: { low: 300, moderate: 30, high: 25 },
+        sessions: [{ day: 'Mo', time: '07:00', kind: 'swimming|strength|recovery', title: 'Titel', durationMinutes: 90, meters: 4000, zone: 'z. B. Z2 + 8×25 Z5', zoneMinutes: { low: 60, moderate: 10, high: 8 }, notes: 'Inhalt', routine: 'Name der Routine (optional)' }] }] }, null, 2),
+    '```');
+  return out.join('\n');
+}
+
+function extractJSON(text) {
+  const s = String(text || '');
+  const fence = s.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const body = fence ? fence[1] : s.slice(s.indexOf('{'), s.lastIndexOf('}') + 1);
+  if (!body || !body.trim().startsWith('{')) throw new Error('In der Antwort wurde kein JSON gefunden. Bitte die komplette Antwort der KI einfügen.');
+  try { return JSON.parse(body); } catch { throw new Error('Das JSON in der Antwort ist fehlerhaft. Bitte die KI bitten, nur gültiges JSON zu liefern.'); }
+}
+const int = (v, lo, hi) => { const n = Math.round(Number(String(v ?? '').replace(',', '.'))); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
+const zones = (z) => (z && typeof z === 'object' ? { low: int(z.low, 0, 3000) ?? 0, moderate: int(z.moderate, 0, 3000) ?? 0, high: int(z.high, 0, 3000) ?? 0 } : null);
+
+/** Parses the AI answer into a plan. `base` (existing plan) keeps id/status and past sessions. */
+export function parsePlanAnswer(text, { base = null, fallbackStart = null, now = new Date() } = {}) {
+  const j = extractJSON(text);
+  const weeks = Array.isArray(j.weeks) ? j.weeks : [];
+  if (!weeks.length) throw new Error('Die Antwort enthält keine Wochen („weeks“).');
+  const warnings = [];
+  const startRaw = j.startDate && !Number.isNaN(new Date(j.startDate).getTime()) ? new Date(`${String(j.startDate).slice(0, 10)}T00:00:00`) : fallbackStart || addDays(startOfWeek(now), 7);
+  const start = startOfWeek(startRaw);
+  const periodization = []; const sessions = [];
+  weeks.forEach((w, i) => {
+    const ws = addDays(start, 7 * i);
+    const phase = PHASES.includes(w.phase) ? w.phase : 'development';
+    if (!PHASES.includes(w.phase)) warnings.push(`Woche ${i + 1}: unbekannte Phase „${w.phase}“ → Aufbau.`);
+    periodization.push({ weekNumber: i + 1, startDate: iso(ws), endDate: iso(addDays(ws, 6)), phase, phaseTitle: PHASE_TITLES[phase], focus: String(w.focus || '').slice(0, 200),
+      targetLoadPercent: int(w.loadPercent, 20, 200) ?? 100, isRecoveryWeek: phase === 'recovery', zoneTargets: zones(w.zoneMinutes) });
+    for (const s of Array.isArray(w.sessions) ? w.sessions : []) {
+      const kind = KIND_ALIASES[String(s.kind || '').toLowerCase()];
+      if (!kind) { warnings.push(`Woche ${i + 1}: Einheit „${s.title || '?'}“ ohne gültige Art übersprungen.`); continue; }
+      const d = DAYS[String(s.day || '').toLowerCase().replace(/\.$/, '')];
+      const [hh, mm] = String(s.time || (kind === 'swimming' ? '07:00' : '17:00')).split(':').map(Number);
+      const date = addDays(ws, isNum(d) ? d : 0); date.setHours(Number.isFinite(hh) ? hh : 17, Number.isFinite(mm) ? mm : 0, 0, 0);
+      const notes = [s.notes, s.routine ? `Routine: ${s.routine}` : ''].filter(Boolean).join(' · ');
+      sessions.push({ id: uuid(), date: iso(date), kind, title: String(s.title || PLANNED_KIND[kind]).slice(0, 120), focus: String(s.zone || '').slice(0, 120),
+        plannedMeters: kind === 'swimming' ? int(s.meters, 0, 30000) ?? 0 : 0, plannedDurationMinutes: int(s.durationMinutes, 1, 600),
+        swimReps: [], strengthSets: [], notes: notes.slice(0, 1000), status: 'scheduled', targetZone: String(s.zone || '').slice(0, 120), zoneTargets: zones(s.zoneMinutes), routineName: s.routine ? String(s.routine).slice(0, 80) : null });
+    }
+  });
+  const end = addDays(start, 7 * weeks.length - 1);
+  const today = startOfDay(now);
+  let plan;
+  if (base) {
+    const keep = (base.sessions || []).filter((s) => toDate(s.date) < today);
+    const fresh = sessions.filter((s) => toDate(s.date) >= today);
+    const pStart = new Date(Math.min(toDate(base.startDate).getTime(), start.getTime()));
+    const pEnd = new Date(Math.max(toDate(base.endDate).getTime(), end.getTime()));
+    const keepWeeks = (base.periodization || []).filter((w) => toDate(w.endDate) < start);
+    plan = { ...base, name: String(j.name || base.name).slice(0, 120), primaryGoal: String(j.primaryGoal || base.primaryGoal || '').slice(0, 200), startDate: iso(startOfDay(pStart)), endDate: iso(pEnd),
+      sessions: [...keep, ...fresh], periodization: [...keepWeeks, ...periodization].map((w, i) => ({ ...w, weekNumber: i + 1 })), notes: j.notes ? String(j.notes).slice(0, 2000) : base.notes, source: 'ai', updatedAt: iso(now) };
+    if (sessions.length !== fresh.length) warnings.push(`${sessions.length - fresh.length} Einheiten lagen in der Vergangenheit und wurden nicht übernommen.`);
+  } else {
+    plan = { id: uuid(), name: String(j.name || 'Plan von KI').slice(0, 120), primaryGoal: String(j.primaryGoal || '').slice(0, 200), startDate: iso(start), endDate: iso(end), status: 'draft',
+      weeklyFocus: [], sessions, notes: String(j.notes || '').slice(0, 2000), periodization, source: 'ai', createdAt: iso(now) };
+  }
+  validatePlan(plan);
+  return { plan, warnings, weeks: periodization.length, sessions: sessions.length };
+}

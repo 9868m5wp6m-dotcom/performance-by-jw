@@ -15,6 +15,8 @@ import { renderWhoop } from './pages/whoop.js';
 import { renderLive } from './pages/live.js';
 import { renderRoutineEditor } from './pages/routines.js';
 import { renderRoutineAI } from './pages/routineAI.js';
+import { renderStrengthImport } from './pages/strengthImport.js';
+import { renderPlanAI } from './pages/planAI.js';
 import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
 
 const ID = '(?<id>[A-Za-z0-9-]+)';
@@ -32,6 +34,7 @@ export const routes = [
   r('/training/routines/ai', 'training', 'Routinen mit KI', renderRoutineAI),
   r('/training/routines/new', 'training', 'Neue Routine', renderRoutineEditor),
   r(`/training/routines/${ID}`, 'training', 'Routine', renderRoutineEditor),
+  r('/training/strength/import', 'training', 'Training importieren', renderStrengthImport),
   r('/training/strength/new', 'training', 'Krafttraining', renderStrengthEditor),
   r(`/training/strength/${ID}/vbt`, 'training', 'VBT erfassen', renderWorkoutVBT),
   r(`/training/strength/${ID}`, 'training', 'Krafttraining', renderStrengthEditor),
@@ -39,6 +42,7 @@ export const routes = [
   r('/training/plan', 'training', 'Trainingspläne', renderPlanList),
   r('/training/plan/new', 'training', 'Neuer Plan', renderPlanEditor),
   r('/training/plan/periodization', 'training', 'Periodisierung', renderPeriodization),
+  r('/training/plan/ai', 'training', 'Plan mit KI', renderPlanAI),
   r(`/training/plan/${ID}/edit`, 'training', 'Plan bearbeiten', renderPlanEditor),
   r(`/training/plan/${ID}/session/(?<sid>[A-Za-z0-9-]+)`, 'training', 'Geplante Einheit', renderPlanSession),
   r(`/training/plan/${ID}`, 'training', 'Trainingsplan', renderPlanDetail),
@@ -58,7 +62,7 @@ export const routes = [
   r('/body', 'home', 'Körper', renderBody),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
-  r('/analysis/(?<tab>explorer|correlations|races|nutrition)', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>explorer|correlations|races|nutrition|strength|zones|recovery)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
   r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),

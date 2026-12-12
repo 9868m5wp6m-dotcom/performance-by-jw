@@ -36,6 +36,9 @@ export function renderAIReport(view, { repo }) {
     ${topbar('KI-Coach')}${demoBanner(repo)}${segmented(COACH_TABS, '#/coach/ai')}
     <div class="banner-strip">${icon('sparkle')}<div class="grow small"><strong>Echte Auswertung mit einer KI deiner Wahl</strong> (z. B. Claude oder ChatGPT). Die App fasst deine Daten zu einem Bericht zusammen, du teilst ihn in deinen KI-Chat. <strong>Kostenlos und ohne Zugangsschlüssel</strong> – es verlässt nur das dein Gerät, was du selbst teilst oder kopierst.</div></div>
 
+    <div class="card"><h2>${icon('sparkle')} Weitere KI-Helfer</h2>
+      <div class="btn-row"><a class="btn small" href="#/training/plan/ai">${icon('calendar')}Plan & Periodisierung</a><a class="btn small" href="#/training/routines/ai">${icon('strength')}Gym-Routinen</a><a class="btn small" href="#/training/strength/import">${icon('upload')}Training importieren</a></div>
+      <p class="note">Alle funktionieren gleich: Anfrage kopieren → in deiner KI-App einfügen → Antwort zurück in die App.</p></div>
     <form class="card form" id="ar-goal" novalidate>
       <h2>${icon('target')} 1. Einmalig: Ziel & KI-Projekt</h2>
       ${textarea({ label: 'Mein Ziel (die KI richtet alles danach aus)', name: 'goal', value: s.goal, rows: 3, hint: 'z. B. „50 m Freistil unter 24,0 s bis Juni, dabei Maximalkraft halten und 2 kg Muskelmasse aufbauen“' })}

@@ -10,6 +10,10 @@ import { storageBanner, demoBanner } from './shared.js';
 import { loadSession } from './live.js';
 import { sessionStats } from '../../core/live.js';
 import { reportDue } from '../../core/aiReport.js';
+import { readiness } from '../../core/analytics/readiness.js';
+import { weeklyZones, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
+import { PLANNED_KIND } from '../../core/model.js';
+import { fmtMin, targetRows } from '../zonesView.js';
 
 function greeting(now) {
   const h = now.getHours();
@@ -48,15 +52,13 @@ export function renderHome(view, { repo }) {
   const reminders = dueReminders(data, repo.reminders(), now);
   if (reportDue(repo.setting('aiCoach'), now)) reminders.push({ id: 'aireport', icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
   const latest = (kind) => data.measurements.filter((m) => m.kind === kind).sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0] || null;
-  const recoveryKinds = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration'].map((k) => [k, latest(k)]).filter(([, m]) => m && (now - toDate(m.measuredAt)) < 3 * 86400000);
   const todayCheck = data.wellness.find((c) => dayKey(c.date) === dayKey(now));
-  const ws = startOfWeek(now);
+  const rd = readiness(data, now);
+  const pw = planWeekFor(data.plans, now);
+  const activePlan = pw?.plan || data.plans.find((p) => p.status === 'active') || null;
+  const todaySessions = activePlan ? activePlan.sessions.filter((x) => dayKey(x.date) === dayKey(now)).sort((a, b) => toDate(a.date) - toDate(b.date)) : [];
+  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now })[0];
 
-  const recent = [
-    ...data.swims.filter((s) => !s.planned).map((s) => ({ date: s.date, icon: 'swim', title: s.title, sub: `${fmt(s.reps.filter((r) => r.completed).reduce((a, r) => a + r.distanceMeters, 0))} m · ${s.courseMeters}-m-Becken`, href: `#/training/swim/${s.id}` })),
-    ...data.strength.map((w) => ({ date: w.date, icon: 'strength', title: w.trainingDay, sub: `${w.sets.filter((s) => s.completed).length} Arbeitssätze`, href: `#/training/strength/${w.id}` })),
-    ...data.races.map((r) => ({ date: r.date, icon: 'trophy', title: `${r.event} · ${fmtSwimTime(r.timeSeconds)} s`, sub: r.competition || 'Zeittest', href: `#/training/races/${r.id}` }))
-  ].sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 5);
 
   view.innerHTML = String(html`
     <h1 class="sr-only">Home</h1>
@@ -74,6 +76,7 @@ export function renderHome(view, { repo }) {
     ${liveBanner(repo)}
     ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p><a class="btn small primary" href="${r.href}">${r.action}</a></div></div>`)}
 
+    ${todayCard(data, rd, todaySessions, activePlan, zw)}
     <div class="card">
       <div class="card-head"><h2>Schnell erfassen</h2></div>
       <div class="fab-row">
@@ -94,20 +97,6 @@ export function renderHome(view, { repo }) {
       ${tile('#/training/races', 'trophy', 'Wettkampf', next ? `${next.daysUntilCompetition} Tage bis ${next.goal.competitionName}` : `${data.races.length} Ergebnisse`)}
     </nav>
 
-    <div class="card">
-      <div class="card-head"><h2>Diese Woche</h2><span class="muted tiny">seit ${formatDate(ws)}</span></div>
-      <div class="metrics">
-        ${metric('Schwimmmeter', fmt(week.currentWeek.completedMeters), { unit: 'm', sub: html`Vorwoche ${fmt(week.previousWeek.completedMeters)} m` })}
-        ${metric('Schwimmeinheiten', fmt(week.currentWeek.sessionCount), { sub: html`Vorwoche ${fmt(week.previousWeek.sessionCount)}` })}
-        ${metric('Kraft-Arbeitssätze', fmt(week.currentWeek.completedStrengthSets), { sub: html`Vorwoche ${fmt(week.previousWeek.completedStrengthSets)}` })}
-        ${metric('Check-ins', fmt(week.currentWeekWellnessCheckIns), { sub: html`Vorwoche ${fmt(week.previousWeekWellnessCheckIns)}` })}
-      </div>
-      <p class="note">Die laufende Woche ist noch nicht abgeschlossen; Vergleiche mit der Vorwoche sind deshalb vorläufig.</p>
-    </div>
-
-    ${recoveryKinds.length ? html`<div class="card"><div class="card-head"><h2>Recovery aktuell</h2><a class="small" href="#/recovery">Details</a></div>
-      <div class="metrics">${recoveryKinds.map(([k, m]) => metric(MEASUREMENT_KINDS[k].label, fmt(m.value, k === 'sleepDuration' ? 1 : 0), { unit: MEASUREMENT_KINDS[k].unit, est: m.isEstimate, sub: `${formatDate(m.measuredAt)} · ${m.origin === 'manual' ? 'manuell' : m.origin === 'whoop' ? 'WHOOP' : m.origin}` }))}</div></div>` : ''}
-
     ${next ? html`<div class="card"><div class="card-head"><h2>${icon('target')} Nächstes Wettkampfziel</h2><a class="small" href="#/analysis/races">Analyse</a></div>
       <div class="row-between"><div><div class="li-title">${next.goal.competitionName}</div><div class="li-sub">${next.goal.event} · ${next.goal.course === '50m' ? '50-m-Becken' : '25-m-Becken'} · ${formatDate(next.goal.competitionDate)}</div></div><div class="hero-number" style="font-size:1.8rem">${next.daysUntilCompetition}<span class="muted small"> Tage</span></div></div>
       <div class="metrics" style="margin-top:10px">${metric('Zielzeit', fmtSwimTime(next.goal.targetSeconds), { unit: 's' })}${metric('Offizielle Bestzeit', next.officialPersonalBest ? fmtSwimTime(next.officialPersonalBest.timeSeconds) : '—', { unit: 's', sub: next.officialPersonalBest ? formatDate(next.officialPersonalBest.date) : 'kein offizielles Ergebnis' })}${metric('Abstand zum Ziel', isNum(next.secondsToTarget) ? fmt(next.secondsToTarget, 2) : '—', { unit: 's' })}${metric('Phase', next.phaseTitle)}</div>
@@ -118,10 +107,6 @@ export function renderHome(view, { repo }) {
         : html`<p class="muted small">Für die letzten 14 Tage gibt es keine regelbasierten Hinweise. Das bedeutet nur, dass keine definierte Schwelle überschritten wurde.</p>`}
     </div>
 
-    <div class="card"><div class="card-head"><h2>Zuletzt erfasst</h2></div>
-      ${recent.length ? html`<ul class="list">${recent.map((r) => html`<li><a class="list-item" href="${r.href}"><span class="tile-icon" style="width:34px;height:34px">${icon(r.icon)}</span><div class="li-main"><div class="li-title">${r.title}</div><div class="li-sub">${formatDate(r.date)} · ${r.sub}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
-        : emptyState('Noch keine Einträge vorhanden.')}
-    </div>
   `);
 }
 
@@ -141,4 +126,23 @@ function liveBanner(repo) {
   const min = Math.max(0, Math.round((Date.now() - toDate(live.startedAt)) / 60000));
   const st = sessionStats(live);
   return html`<div class="banner-strip live-banner">${icon('strength')}<div class="grow"><strong>${live.name || 'Krafttraining'} läuft seit ${min} min</strong><p class="muted small">${st.done} Sätze abgehakt · ${fmt(st.volume)} kg Volumen</p><a class="btn small primary" href="#/live?from=home">Fortsetzen</a></div></div>`;
+}
+
+function todayCard(data, rd, sessions, plan, zw) {
+  const pct = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))} %` : '');
+  const cls = { high: 'good', medium: 'accent', low: 'warn' }[rd.level] || '';
+  const check = zoneTargetCheck(zw, planWeekFor(data.plans, new Date())?.week?.zoneTargets);
+  return html`<div class="card"><div class="card-head"><h2>${icon('heart')} Heute</h2>${rd.level ? html`<span class="badge ${cls}">${rd.label}</span>` : ''}</div>
+    <div class="kpi-grid">
+      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Recovery</span><span class="kpi-value">${rd.rec ? `${fmt(rd.rec.value)} %` : '—'}</span><span class="kpi-sub">WHOOP</span></a>
+      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">HRV</span><span class="kpi-value">${rd.hrv ? `${fmt(rd.hrv.value)} ms` : '—'}</span><span class="kpi-sub">${isNum(rd.hrvDelta) ? `${pct(rd.hrvDelta)} ggü. Normalwert` : 'Normalwert ab 5 Tagen'}</span></a>
+      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Ruhepuls</span><span class="kpi-value">${rd.rhr ? `${fmt(rd.rhr.value)}` : '—'}<small> bpm</small></span><span class="kpi-sub">${isNum(rd.rhrDelta) ? `${rd.rhrDelta > 0 ? '+' : rd.rhrDelta < 0 ? '−' : '±'}${fmt(Math.abs(rd.rhrDelta))} bpm ggü. Normal` : ''}</span></a>
+      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Schlaf</span><span class="kpi-value">${rd.sleep ? `${fmt(rd.sleep.value, 1)} h` : '—'}</span><span class="kpi-sub">${rd.need ? `Bedarf ${fmt(rd.need.value, 1)} h` : ''}</span></a>
+    </div>
+    <p class="small" style="margin:10px 0 0">${rd.advice}${rd.reasons.length ? html` <span class="muted">(${rd.reasons.join(' · ')})</span>` : ''}</p>
+    ${sessions.length ? html`<h3>Geplant heute</h3><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title}</div><div class="li-sub">${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}${x.routineName ? ` · Routine ${x.routineName}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
+    <h3>Woche: Intensität${check ? ' vs. Ziel' : ''}</h3>
+    ${check ? targetRows(check) : html`<p class="small" style="margin:0">Locker ${fmtMin(zw.bands.low)} · Mittel ${fmtMin(zw.bands.moderate)} · Hart ${fmtMin(zw.bands.high)} <a href="#/training">Woche ansehen</a></p>`}
+    <p class="note">Tagesform = Orientierung aus Recovery, HRV und Ruhepuls im Vergleich zu deinem 28-Tage-Normalwert, Schlaf und Check-in – keine medizinische Bewertung.</p>
+  </div>`;
 }

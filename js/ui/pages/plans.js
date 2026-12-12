@@ -7,6 +7,7 @@ import { toDateInput, iso, formatDate, formatWeekdayDate, startOfWeek, toDate, a
 import { PLAN_STATUS, PLANNED_KIND, PLANNED_STATUS, plannedSessionMeters } from '../../core/model.js';
 import { trainingAdherence, auditTrainingPlan, plannedTrainingPreview, weeklyTrainingTrend, buildPeriodization, periodizationIsValid, PHASE_TITLES } from '../../core/analytics/training.js';
 import { TRAINING_TABS } from './training.js';
+import { weeklyZones } from '../../core/analytics/zones.js';
 import { bindDelete } from './shared.js';
 
 export function renderPlanList(view, { repo }) {
@@ -19,6 +20,7 @@ export function renderPlanList(view, { repo }) {
       return html`<li><a class="list-item" href="#/training/plan/${p.id}"><div class="li-main"><div class="li-title">${p.name} <span class="badge ${p.status === 'active' ? 'accent' : ''}">${PLAN_STATUS[p.status]}</span></div>
         <div class="li-sub">${formatDate(p.startDate)} – ${formatDate(p.endDate)} · ${p.sessions.length} Einheiten${a.plannedSessions ? ` · ${fmt(a.completionPercent)} % erledigt` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
     })}</ul>` : emptyState('Noch kein Trainingsplan angelegt.', { href: '#/training/plan/new', label: 'Plan anlegen' })}</div>
+    <div class="card"><h2>${icon('sparkle')} Plan mit KI erstellen oder anpassen</h2><p class="muted small">Phasen, Zielminuten pro Intensität (locker/mittel/hart) und Einheiten – passend zu Ziel, Wettkämpfen und deiner Belastung der letzten Wochen.</p><a class="btn primary" href="#/training/plan/ai">Mit KI planen</a></div>
     <div class="card"><h2>${icon('calendar')} Periodisierung entwerfen</h2><p class="muted small">Erzeugt ein transparentes Phasengerüst (Grundlagen, Aufbau, Entlastung, Wettkampfspezifisch, Taper) als Ausgangspunkt für einen Plan – keine individuelle physiologische Verordnung.</p><a class="btn" href="#/training/plan/periodization">Gerüst erstellen</a></div>
   `);
 }
@@ -38,9 +40,12 @@ export function renderPlanDetail(view, { repo, params }) {
     weeks.get(k).push(s);
   }
   const phases = plan.periodization || [];
+  const hasZones = phases.some((p) => p.zoneTargets);
+  const zoneWeeks = new Map(weeklyZones(data.activities, { weeks: 60, endingAt: new Date() }).map((w) => [dayKey(w.weekStart), w]));
+  const fmtM = (m) => (Number.isFinite(m) ? `${Math.round(m)}` : '–');
 
   view.innerHTML = String(html`
-    ${topbar(plan.name, { back: '#/training/plan', actions: html`<a class="btn small" href="#/training/plan/${plan.id}/edit">${icon('edit')}Bearbeiten</a>` })}
+    ${topbar(plan.name, { back: '#/training/plan', actions: html`<a class="btn small" href="#/training/plan/ai?plan=${plan.id}">${icon('sparkle')}Mit KI</a><a class="btn small" href="#/training/plan/${plan.id}/edit">${icon('edit')}Bearbeiten</a>` })}
     <p class="muted small" style="margin-top:-8px">${PLAN_STATUS[plan.status]} · ${formatDate(plan.startDate)} – ${formatDate(plan.endDate)}${plan.primaryGoal ? ` · Ziel: ${plan.primaryGoal}` : ''}</p>
     ${plan.weeklyFocus?.length ? html`<div class="chips" style="margin-bottom:12px">${plan.weeklyFocus.map((f) => html`<span class="badge accent">${f}</span>`)}</div>` : ''}
     <div class="card"><h2>Umsetzung</h2>
@@ -54,7 +59,7 @@ export function renderPlanDetail(view, { repo, params }) {
         ${progress('Schwimmmeter', `${fmt(a.actualSwimMeters)} von ${fmt(a.plannedSwimMeters)} m`, a.swimMeterCompletionPercent)}
         ${progress('Kraftsätze', `${fmt(a.actualStrengthSets)} von ${fmt(a.plannedStrengthSets)}`, a.strengthSetCompletionPercent)}
       </div>
-      <p class="note">Zuordnung 1:1 je Tag und Art: Jede tatsächliche Einheit wird höchstens einer geplanten zugeordnet. ${audit.extraActualSessions} zusätzliche Einheiten ohne Plan, ${audit.unmatchedPlannedSessions} geplante ohne Ist-Einheit.</p>
+      <p class="note"><a href="#/coach/plan">Regelbasierter Plan-Check</a> · Zuordnung 1:1 je Tag und Art: Jede tatsächliche Einheit wird höchstens einer geplanten zugeordnet. ${audit.extraActualSessions} zusätzliche Einheiten ohne Plan, ${audit.unmatchedPlannedSessions} geplante ohne Ist-Einheit.</p>
     </div>
     <div class="card"><h2>Nächste 7 Tage im Vergleich</h2>
       <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Geplant</th><th class="num">Ø letzte Wochen</th><th class="num">Abweichung</th></tr></thead>
@@ -62,16 +67,18 @@ export function renderPlanDetail(view, { repo, params }) {
       ${noteList(preview.observations)}
       <details><summary>Grenzen dieser Auswertung</summary>${noteList(preview.limitations)}</details>
     </div>
-    ${phases.length ? html`<div class="card"><h2>Periodisierung</h2><div class="table-wrap"><table><thead><tr><th>Woche</th><th>Phase</th><th class="num">Ziel-Last</th><th>Fokus</th></tr></thead>
-      <tbody>${phases.map((p) => html`<tr><td>${p.weekNumber} · ${formatDate(p.startDate)}</td><td>${p.phaseTitle}</td><td class="num">${p.targetLoadPercent} %</td><td style="white-space:normal">${p.focus}</td></tr>`)}</tbody></table></div></div>` : ''}
+    ${phases.length ? html`<div class="card"><h2>Periodisierung</h2><div class="table-wrap"><table><thead><tr><th>Woche</th><th>Phase</th><th class="num">Last</th>${hasZones ? html`<th class="num">Locker Ziel / Ist</th><th class="num">Mittel</th><th class="num">Hart</th>` : ''}</tr></thead>
+      <tbody>${phases.map((p) => { const ist = zoneWeeks.get(dayKey(startOfWeek(p.startDate))); const cell = (k) => (p.zoneTargets ? `${fmtM(p.zoneTargets[k])} / ${ist && toDate(p.startDate) <= new Date() ? fmtM(ist.bands[k]) : '–'}` : '—');
+        return html`<tr><td>${p.weekNumber} · ${formatDate(p.startDate)}<div class="muted tiny" style="white-space:normal">${p.focus}</div></td><td>${p.phaseTitle}</td><td class="num">${p.targetLoadPercent} %</td>${hasZones ? html`<td class="num">${cell('low')}</td><td class="num">${cell('moderate')}</td><td class="num">${cell('high')}</td>` : ''}</tr>`; })}</tbody></table></div>
+      ${hasZones ? html`<p class="note">Minuten pro Woche: Ziel / Ist aus WHOOP (locker Z1–2, mittel Z3, hart Z4–5).</p>` : html`<p class="note">Noch keine Zonenziele – über „Mit KI“ ergänzen.</p>`}</div>` : ''}
     <div class="card"><div class="card-head"><h2>Einheiten</h2><a class="btn small primary" href="#/training/plan/${plan.id}/session/new">${icon('plus')}Einheit</a></div>
       ${weeks.size ? [...weeks.entries()].map(([wk, list]) => html`<div class="eyebrow" style="margin-top:12px">Woche ab ${formatDate(wk)}</div>
         <ul class="list">${list.map((s) => {
           const r = rows.get(s.id);
-          const amount = s.kind === 'swimming' ? `${fmt(plannedSessionMeters(s))} m` : s.kind === 'strength' ? `${s.strengthSets?.length || 0} Sätze` : s.plannedDurationMinutes ? `${s.plannedDurationMinutes} min` : '';
+          const amount = s.kind === 'swimming' ? (plannedSessionMeters(s) ? `${fmt(plannedSessionMeters(s))} m` : '') : s.kind === 'strength' ? (s.strengthSets?.length ? `${s.strengthSets.length} Sätze` : s.routineName ? `Routine ${s.routineName}` : '') : '';
           const matched = r?.matchedActualID ? html`<span class="badge good">${icon('check', { size: 12 })} Ist-Einheit</span>` : '';
           return html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${s.id}"><div class="li-main"><div class="li-title">${s.title} <span class="badge ${s.status === 'completed' ? 'good' : s.status === 'skipped' ? 'crit' : ''}">${PLANNED_STATUS[s.status]}</span> ${matched}</div>
-            <div class="li-sub">${formatWeekdayDate(s.date)} · ${PLANNED_KIND[s.kind]}${s.focus ? ` · ${s.focus}` : ''}${amount ? ` · ${amount}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
+            <div class="li-sub">${formatWeekdayDate(s.date)} · ${PLANNED_KIND[s.kind]}${s.focus ? ` · ${s.focus}` : ''}${amount ? ` · ${amount}` : ''}${s.plannedDurationMinutes && s.kind !== 'recovery' ? ` · ${s.plannedDurationMinutes} min` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
         })}</ul>`) : emptyState('Noch keine Einheiten im Plan.')}
     </div>
   `);

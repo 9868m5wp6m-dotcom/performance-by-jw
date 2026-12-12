@@ -43,6 +43,20 @@ export function mapWhoopRecords({ cycles = [], recoveries = [], sleeps = [] }) {
     if (Number.isFinite(s.score.respiratory_rate)) add('respiratoryRate', round(s.score.respiratory_rate, 1), 'rpm', at);
     if (Number.isFinite(s.score.sleep_efficiency_percentage)) add('sleepEfficiency', round(s.score.sleep_efficiency_percentage), '%', at);
     if (Number.isFinite(s.score.sleep_consistency_percentage)) add('sleepConsistency', round(s.score.sleep_consistency_percentage), '%', at);
+    const h = (ms) => (Number.isFinite(ms) ? round(ms / 3_600_000, 2) : null);
+    if (asleepMs > 0) {
+      add('deepSleep', h(st.total_slow_wave_sleep_time_milli), 'h', at);
+      add('remSleep', h(st.total_rem_sleep_time_milli), 'h', at);
+      add('lightSleep', h(st.total_light_sleep_time_milli), 'h', at);
+      add('awakeTime', h(st.total_awake_time_milli), 'h', at);
+      if (Number.isFinite(st.disturbance_count)) add('sleepDisturbances', Math.round(st.disturbance_count), 'x', at);
+    }
+    const need = s.score.sleep_needed;
+    if (need && Number.isFinite(need.baseline_milli)) {
+      const total = need.baseline_milli + (need.need_from_sleep_debt_milli || 0) + (need.need_from_recent_strain_milli || 0) - (need.need_from_recent_nap_milli || 0);
+      add('sleepNeed', h(Math.max(0, total)), 'h', at);
+      if (Number.isFinite(need.need_from_sleep_debt_milli)) add('sleepDebt', h(need.need_from_sleep_debt_milli), 'h', at);
+    }
   }
   return { samples, errors };
 }

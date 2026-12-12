@@ -23,7 +23,7 @@ export function renderWhoop(view, { repo, rerender }) {
       : html`<p class="muted small">Einmal einrichten, dann kommen deine WHOOP-Werte automatisch in die App. Deine Daten werden nur auf diesem Gerät gespeichert. Der Zwischendienst leitet nur weiter und speichert nichts.</p>`}
       ${!connected && s.lastError ? html`<details style="margin-top:10px"><summary class="small">Letzte Fehlermeldung von WHOOP (${formatDateTime(s.lastError.at)})</summary><pre class="small" style="white-space:pre-wrap;word-break:break-word">${s.lastError.status} ${s.lastError.body}</pre></details>` : ''}
       <div class="divider"></div>
-      <label class="check"><input type="checkbox" id="w-auto" ${s.autoApprove ? 'checked' : ''}> <span>Neue WHOOP-Werte ohne Prüfung übernehmen</span></label>
+      <label class="check"><input type="checkbox" id="w-auto" ${s.autoApprove !== false ? 'checked' : ''}> <span>Neue WHOOP-Werte ohne Prüfung übernehmen</span></label>
       <p class="note">Aus: neue Werte landen zuerst unter Profil → Import zur Freigabe.</p>
     </div>
     <div class="card"><h2>Einrichtung</h2>
