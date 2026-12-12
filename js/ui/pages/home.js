@@ -9,6 +9,7 @@ import { MEASUREMENT_KINDS } from '../../core/model.js';
 import { storageBanner, demoBanner } from './shared.js';
 import { loadSession } from './live.js';
 import { sessionStats } from '../../core/live.js';
+import { reportDue } from '../../core/aiReport.js';
 
 function greeting(now) {
   const h = now.getHours();
@@ -45,6 +46,7 @@ export function renderHome(view, { repo }) {
   const next = prep.upcoming[0] || null;
   const recs = coachRecommendations(data, lastDays(14, now)).slice(0, 2);
   const reminders = dueReminders(data, repo.reminders(), now);
+  if (reportDue(repo.setting('aiCoach'), now)) reminders.push({ id: 'aireport', icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
   const latest = (kind) => data.measurements.filter((m) => m.kind === kind).sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0] || null;
   const recoveryKinds = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration'].map((k) => [k, latest(k)]).filter(([, m]) => m && (now - toDate(m.measuredAt)) < 3 * 86400000);
   const todayCheck = data.wellness.find((c) => dayKey(c.date) === dayKey(now));

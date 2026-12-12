@@ -10,6 +10,7 @@ import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrit
 import { renderBody, renderBodyEntry } from './pages/body.js';
 import { renderAnalysis } from './pages/analysis.js';
 import { renderCoach } from './pages/coach.js';
+import { renderAIReport } from './pages/aiReport.js';
 import { renderWhoop } from './pages/whoop.js';
 import { renderLive } from './pages/live.js';
 import { renderRoutineEditor } from './pages/routines.js';
@@ -59,6 +60,7 @@ export const routes = [
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
   r('/analysis/(?<tab>explorer|correlations|races|nutrition)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
+  r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),
   r('/profile', 'profile', 'Profil', renderProfile),
   r('/profile/edit', 'profile', 'Profil bearbeiten', renderProfileEdit),

@@ -6,7 +6,7 @@ import { isValidDate, iso } from './dates.js';
 
 export const BACKUP_FORMAT = 'performance-by-jw-backup';
 export const COLLECTIONS = ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'importQueue', 'externalRecords', 'routines', 'activities'];
-export const SETTINGS_KEYS = ['profile', 'targets', 'reminders', 'aiConsent', 'recStates', 'chat'];
+export const SETTINGS_KEYS = ['profile', 'targets', 'reminders', 'aiConsent', 'recStates', 'chat', 'aiCoach'];
 
 const VALIDATORS = {
   measurements: validateMeasurement, swims: validateSwimSession, strength: validateStrengthWorkout, meals: validateMeal,

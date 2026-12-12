@@ -5,7 +5,8 @@ import { formatDate, formatTime, lastDays } from '../../core/dates.js';
 import { coachRecommendations, CATEGORY_LABELS, PRIORITY_LABELS, weeklyReport, monthlyReport, longitudinalReport, athleteReview, adaptiveTrainingReview, coachAnswer } from '../../core/analytics/coach.js';
 import { demoBanner } from './shared.js';
 
-const TABS = [['#/coach', 'Empfehlungen'], ['#/coach/chat', 'Chat'], ['#/coach/reports', 'Berichte'], ['#/coach/plan', 'Plan-Check']];
+export const COACH_TABS = [['#/coach', 'Empfehlungen'], ['#/coach/ai', 'KI-Bericht'], ['#/coach/chat', 'Chat'], ['#/coach/reports', 'Berichte'], ['#/coach/plan', 'Plan-Check']];
+const TABS = COACH_TABS;
 const SUGGESTIONS = ['Wie war meine Woche?', 'Wie viele Sprintmeter in den letzten 14 Tagen?', 'Bestzeiten', 'Wie lange bis zum Wettkampf?', 'Wie ist meine HRV diese Woche?', 'Ernährung der letzten 30 Tage', 'Gibt es Zusammenhänge?', 'Datenqualität'];
 
 const disclaimer = html`<div class="banner-strip">${icon('shield')}<div class="grow small"><strong>Lokaler, regelbasierter Coach.</strong> Alle Auswertungen laufen auf diesem Gerät nach festen, nachvollziehbaren Regeln. Es ist keine generative KI angebunden und es werden keine Daten übertragen. Hinweise sind keine medizinische Beratung und ersetzen keinen Trainer.</div></div>`;
