@@ -72,6 +72,7 @@ export function parseSets(line, unitHint = 'kg') {
 
 const NOISE = /^(@?hevy|https?:\/\/|#|duration|dauer|volume|volumen|sets?:?\s*\d+$|records?|prs?\b|notes?:|notiz|logged with|strong app|created with)/i;
 const NAME_LINE = /^[^\d+@].{1,60}$/;
+const SET_LINE = /^(set|satz)\s*\d+\s*[:.]\s*/i;
 
 /**
  * Parses pasted text into one strength workout.
@@ -81,7 +82,7 @@ export function parseWorkoutText(text, { date = null, name = '' } = {}) {
   const raw = String(text || '').replace(/\r/g, '');
   const lines = raw.split('\n').map((l) => l.trim());
   const unitHint = /\blbs?\b/i.test(raw) && !/\bkg\b/i.test(raw) ? 'lb' : 'kg';
-  const exercises = []; const warnings = [];
+  const exercises = []; const warnings = []; const extras = [];
   let current = null; let title = name.trim();
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -107,17 +108,23 @@ export function parseWorkoutText(text, { date = null, name = '' } = {}) {
       // First name-like line before any exercise with a following set line → exercise; otherwise title.
       const next = lines.slice(i + 1).find((l) => l && !NOISE.test(l));
       if (next && parseSets(next, unitHint).length) { current = { name: line.replace(/[:\-–]$/, '').trim(), sets: [] }; exercises.push(current); }
-      else if (!exercises.length && !title) title = line;
+      else if (next && SET_LINE.test(next)) {
+        // Exercise whose sets are distance/time (e.g. rowing "0.4 km - 1min 30s"): keep it as a note.
+        const parts = [];
+        while (i + 1 < lines.length && SET_LINE.test(lines[i + 1])) { i++; parts.push(lines[i].replace(SET_LINE, '').trim()); }
+        extras.push(`${line}: ${parts.join(', ')}`); current = null;
+      } else if (!exercises.length && !title) title = line;
     }
   }
   const used = exercises.filter((e) => e.sets.length);
   const when = date || findDate(raw) || new Date();
   const sets = [];
   for (const ex of used) {
-    ex.sets.forEach((s, i) => sets.push(makeStrengthSet({ exercise: ex.name, setNumber: i + 1, reps: Math.max(1, Math.min(200, s.reps)), weightKg: Math.max(0, Math.min(1000, s.weightKg)), rir: s.type === 'failure' ? 0 : s.rir, completed: s.type !== 'warmup', setType: s.type })));
+    ex.sets.forEach((s, i) => sets.push(makeStrengthSet({ exercise: ex.name, setNumber: i + 1, reps: Math.max(1, Math.min(200, s.reps)), weightKg: Math.max(0, Math.min(1000, s.weightKg)), rir: s.type === 'failure' ? 0 : (s.rir == null ? null : Math.round(s.rir)), completed: s.type !== 'warmup', setType: s.type })));
   }
-  const workout = { id: uuid(), date: iso(when), trainingDay: title || 'Importiertes Training', sets, notes: 'Per Text importiert', origin: 'text-import' };
+  const workout = { id: uuid(), date: iso(when), trainingDay: title || 'Importiertes Training', sets, notes: ['Per Text importiert', ...extras].join('\n'), origin: 'text-import' };
   if (sets.length) validateStrengthWorkout(workout);
+  if (extras.length) warnings.push(`Ohne Kraftsätze, als Notiz übernommen: ${extras.map((e) => e.split(':')[0]).join(', ')}`);
   return { workout, exercises: used, warnings, recognised: sets.length > 0, dateFound: Boolean(date || findDate(raw)) };
 }
 

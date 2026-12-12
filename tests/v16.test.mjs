@@ -106,3 +106,16 @@ test('readiness rules', () => {
   assert.equal(bad.level, 'low'); assert.equal(bad.reasons.length, 3);
   assert.equal(readiness({ measurements: [] }, now).level, null);
 });
+
+test('Hevy share text (German, RPE, warm-up, failure, cardio)', () => {
+  const txt = `Training 3\nSamstag, 12. Dez. 2026 um 18:41\n\nRudermaschine\nSet 1: 0.4 km - 1min 30s\n\nKlimmzug (Gewichtet)\nSet 1: 0 kg x 8 [Aufwärmen]\nSet 2: 20 kg x 5 @ 7 rpe\nSet 3: 20 kg x 5 @ 7.5 rpe\n\nKlimmzug im weiten Griff\nSet 1: 10 wiederholungen\n\nWadenheben stehend (Maschine)\nSet 1: 162 kg x 25 [Muskelversagen]\n\n@hevyapp\nhttps://hevy.com/workout/abc`;
+  const r = parseWorkoutText(txt);
+  assert.equal(r.workout.trainingDay, 'Training 3');
+  assert.equal(r.workout.date.slice(0, 10), '2026-12-12');
+  const pull = r.workout.sets.filter((s) => s.exercise === 'Klimmzug (Gewichtet)');
+  assert.deepEqual(pull.map((s) => [s.weightKg, s.reps, s.setType, s.rir]), [[0, 8, 'warmup', null], [20, 5, 'working', 3], [20, 5, 'working', 3]]);
+  assert.equal(r.workout.sets.find((s) => s.exercise === 'Klimmzug im weiten Griff').reps, 10);
+  assert.equal(r.workout.sets.find((s) => s.exercise.startsWith('Wadenheben')).setType, 'failure');
+  assert.match(r.workout.notes, /Rudermaschine: 0\.4 km - 1min 30s/);
+  assert.equal(r.workout.sets.length, 5);
+});
