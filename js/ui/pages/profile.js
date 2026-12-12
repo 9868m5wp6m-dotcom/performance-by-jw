@@ -13,7 +13,7 @@ import { IDB_VERSION } from '../../data/db.js';
 import { demoBanner } from './shared.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.1.1';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll' };
 
 export function renderProfile(view, { repo }) {

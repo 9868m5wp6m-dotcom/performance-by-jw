@@ -11,7 +11,8 @@ const KEY = 'pbjw-whoop';
 const STATE_KEY = 'pbjw-whoop-state';
 const AUTO_INTERVAL_MS = 6 * 3600_000;
 
-export const redirectURI = () => `${location.origin}${location.pathname}`;
+// Always the app's folder URL (…/performance-by-jw/), also when started as …/index.html from the home screen.
+export const redirectURI = () => new URL('./', location.href).href.replace(/[?#].*$/, '');
 
 export function whoopState() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
