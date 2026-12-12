@@ -1,5 +1,5 @@
 // Analysis: period comparison & progressions, metric explorer, correlations (n shown, ≠ causation), race/sprint, nutrition & body.
-import { html, icon, topbar, metric, segmented, emptyState, noteList, changeText, severityBadge } from '../dom.js';
+import { html, icon, topbar, metric, segmented, subTabs, emptyState, noteList, changeText, severityBadge } from '../dom.js';
 import { chart } from '../charts.js';
 import { fmt, fmtSwimTime, isNum, groupBy, localeCompare, normalizeEvent } from '../../core/util.js';
 import { formatDate, lastDays, toDate } from '../../core/dates.js';
@@ -11,7 +11,14 @@ import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
 import { dashboard, strengthTab, zonesTab, recoveryTab } from './analysisTabs.js';
 
-const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Zonen'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/races', 'Schwimmen'], ['#/analysis/nutrition', 'Körper & Ernährung'], ['#/analysis/explorer', 'Explorer']];
+const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung']];
+// Second level inside a tab; the tab stays highlighted.
+const SUB = {
+  zones: [['#/analysis/zones', 'Herzfrequenzzonen'], ['#/analysis/races', 'Schwimmzeiten']],
+  recovery: [['#/analysis/recovery', 'Erholung & Schlaf'], ['#/analysis/nutrition', 'Körper & Ernährung']],
+  more: [['#/analysis/explorer', 'Explorer'], ['#/analysis/correlations', 'Zusammenhänge']]
+};
+const PARENT = { races: 'zones', nutrition: 'recovery', explorer: '', correlations: '' };
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 
 function rangeChips(base, days, extra = '') {
@@ -22,8 +29,10 @@ export function renderAnalysis(view, ctx) {
   const tab = ctx.params.tab || '';
   const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations, races: swimTab, nutrition }[tab] || overviewTab;
   const body = fn(ctx);
-  const current = tab === 'correlations' ? '#/analysis/explorer' : `#/analysis${tab ? `/${tab}` : ''}`;
-  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${body.html}`);
+  const parent = tab in PARENT ? PARENT[tab] : tab;
+  const current = `#/analysis${parent ? `/${parent}` : ''}`;
+  const sub = SUB[parent] || (tab === 'explorer' || tab === 'correlations' ? SUB.more : null);
+  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${sub ? subTabs(sub, `#/analysis/${tab}`) : ''}${body.html}`);
   body.bind?.(view);
 }
 
@@ -37,7 +46,7 @@ function overviewTab(ctx) {
       <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
       ${noteList(cmp.notes)}
     </div>
-    <div class="card"><h2>Längere Berichte</h2><div class="btn-row"><a class="btn small" href="#/coach/reports">Wochen-, Monats- & 8-Wochen-Bericht</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a></div></div>` };
+    <div class="card"><h2>Mehr Auswertungen</h2><div class="btn-row"><a class="btn small" href="#/analysis/explorer">Explorer (eigene Kennzahlen)</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a><a class="btn small" href="#/coach/reports">Wochen- & Monatsberichte</a></div></div>` };
 }
 
 function swimTab(ctx) {

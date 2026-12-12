@@ -1,11 +1,11 @@
 // Race results (official / training test / relay split, 25 m and 50 m kept separate) and competition goals.
-import { html, icon, topbar, toast, segmented, emptyState, metric } from '../dom.js';
+import { html, icon, topbar, toast, segmented, subTabs, emptyState, metric } from '../dom.js';
 import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail } from '../forms.js';
 import { fmt, fmtSwimTime, isNum, groupBy, localeCompare, normalizeEvent } from '../../core/util.js';
 import { toDateInput, iso, formatDate, toDate } from '../../core/dates.js';
 import { COURSES, RESULT_TYPES } from '../../core/model.js';
 import { competitionPreparation, analyseSplits } from '../../core/analytics/race.js';
-import { TRAINING_TABS } from './training.js';
+import { TRAINING_TABS, PLAN_SUBTABS } from './training.js';
 import { bindDelete, courseLabel, backTo } from './shared.js';
 
 const TYPE_BADGE = { official: 'accent', trainingTest: '', relaySplit: 'est' };
@@ -19,7 +19,8 @@ export function renderRaces(view, { repo }) {
 
   view.innerHTML = String(html`
     ${topbar('Wettkampf', { actions: html`<a class="btn primary small" href="#/training/races/new">${icon('plus')}Zeit</a>` })}
-    ${segmented(TRAINING_TABS, '#/training/races')}
+    ${segmented(TRAINING_TABS, '#/training/plan')}
+    ${subTabs(PLAN_SUBTABS, '#/training/races')}
     <div class="card"><div class="card-head"><h2>${icon('target')} Wettkampfziele</h2><a class="btn small" href="#/training/goals/new">${icon('plus')}Ziel</a></div>
       ${[...prep.upcoming, ...prep.past].length ? html`<ul class="list">${[...prep.upcoming, ...prep.past].map((p) => html`<li><a class="list-item" href="#/training/goals/${p.goal.id}"><div class="li-main">
         <div class="li-title">${p.goal.competitionName}${p.goal.priority ? html` <span class="badge accent">Hauptziel</span>` : ''}</div>

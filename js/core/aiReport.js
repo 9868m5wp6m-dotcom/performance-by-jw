@@ -5,6 +5,8 @@ import { MEASUREMENT_KINDS, WELLNESS_FIELDS, STROKES, INTENSITIES, INTENSITY_ORD
 import { fmt, fmtSwimTime, mean, sum, isNum, groupBy } from './util.js';
 import { addDays, startOfDay, endOfDay, dayKey, toDate, inRange, eachDay, formatDate, formatShortDate, formatTime, daysBetween } from './dates.js';
 import { activityFor, sportKind, sportLabel } from './import/whoop.js';
+import { bandMinutes, planWeekFor } from './analytics/zones.js';
+import { strengthDashboard } from './analytics/strength.js';
 
 export const AI_COACH_DEFAULTS = {
   goal: '', reminder: true, weekday: 0, time: '19:00', weeks: 1, lastReportAt: null,
@@ -148,6 +150,8 @@ export function buildProjectInstructions({ goal = '', profile = {}, goals = [], 
     '3. Zusammenhänge: z. B. Schlaf/HRV/Recovery ↔ Trainingsleistung, Belastung (Strain, Volumen) ↔ Erholung, Ernährung ↔ Gewicht/Leistung. Kennzeichne sie als Beobachtung, nicht als Beweis.',
     '4. Kraft: Fortschritt pro Übung (bestes geschätztes 1RM, Volumen), Stagnation, Ermüdungszeichen. Aufwärmsätze (W) zählen nicht als Arbeitssätze, F = bis Muskelversagen.',
     '5. Konkreter Plan für die nächste Woche: Training (Umfang/Intensität, ggf. Gewichte/Wiederholungen), Erholung, Ernährung – priorisiert, maximal 5 Punkte.',
+    '   - Ausdauer: Empfiehl Minuten pro Woche in den Intensitätsbereichen locker (Z1–2), mittel (Z3) und hart (Z4–5) für aktives Ausdauertraining (Schwimmen + Rad/Ergometer/Laufen, ohne Kraft und Alltagsbewegung) – gesamt und je Sportart, plus pro Einheit (z. B. „Ergo 45 min: 40 min Z2, 5×1 min Z4“).',
+    '   - Kraft: konkrete Empfehlungen (Übungen, Sätze × Wdh., % 1RM bzw. kg, RIR) auf Basis meiner Maximalkraftwerte.',
     '6. Datenlücken: Was fehlt, damit du mich besser beraten kannst?',
     '',
     '## Regeln',
@@ -274,6 +278,24 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
         other.map((a) => [`${dayLabel(a.start)}, ${formatTime(a.start)}`, sportLabel(a.sport) + (sportKind(a.sport) === 'strength' ? ' (keine Sätze erfasst)' : ''), `${Math.round((toDate(a.end) - toDate(a.start)) / 60000)} min`, n(a.strain, 1), n(a.averageHeartRate), n(a.maxHeartRate), n(a.kilocalories)])));
     }
     if (!strength.length && !swims.length && !periodActs.length) out.push('', 'Keine Trainingseinheiten erfasst.');
+    // Endurance heart-rate zones (swim + bike/ergo/run), compared with the plan's weekly targets.
+    const zr = (kind, range) => { const acts = activities.filter((a) => inRange(a.start, range) && (kind === 'endurance' ? ['swim', 'cardio'].includes(sportKind(a.sport)) : sportKind(a.sport) === kind)); const b = bandMinutes(acts.reduce((acc, a) => acc.map((v, i) => v + ((a.zoneMinutes || [])[i] || 0)), [0, 0, 0, 0, 0, 0])); return { ...b, sessions: acts.length }; };
+    const wk = (x) => perWeek(x, 28);
+    const zCur = { endurance: zr('endurance', r), swim: zr('swim', r), cardio: zr('cardio', r) }; const zBase = { endurance: zr('endurance', r.baseline), swim: zr('swim', r.baseline), cardio: zr('cardio', r.baseline) };
+    if (zCur.endurance.sessions || zBase.endurance.sessions) {
+      const pw = planWeekFor(data.plans || [], r.start); const t = pw?.week?.zoneTargets;
+      const span = Math.max(1, Math.round((startOfDay(now) - r.start) / 86_400_000 / 7)) || 1;
+      out.push('', '### Ausdauer-Zonen (WHOOP, Minuten; Schwimmen + Rad/Ergo/Lauf, ohne Kraft)', table(['', 'Locker Z1–2', 'Mittel Z3', 'Hart Z4–5', 'Einheiten'], [
+        ['Ausdauer gesamt', n(zCur.endurance.low), n(zCur.endurance.moderate), n(zCur.endurance.high), n(zCur.endurance.sessions)],
+        ['davon Schwimmen', n(zCur.swim.low), n(zCur.swim.moderate), n(zCur.swim.high), n(zCur.swim.sessions)],
+        ['davon Rad/Ergo/Lauf', n(zCur.cardio.low), n(zCur.cardio.moderate), n(zCur.cardio.high), n(zCur.cardio.sessions)],
+        ['Ø pro Woche in den 4 Wochen davor', n(wk(zBase.endurance.low)), n(wk(zBase.endurance.moderate)), n(wk(zBase.endurance.high)), n(wk(zBase.endurance.sessions), 1)],
+        ...(t ? [[`Wochenziel aus Plan „${pw.plan.name}“${span > 1 ? ' (1. Woche)' : ''}`, n(t.low), n(t.moderate), n(t.high), '–']] : [])
+      ]));
+    }
+    const sd = strengthDashboard(data, now, { days: 90 });
+    const maxRows = sd.lifts.filter((l) => l.period || l.own || l.all).slice(0, 12).map((l) => [l.label, l.period ? n(l.period.e1rm, 1) : '–', l.all ? n(l.all.e1rm, 1) : '–', l.own ? `${n(l.own.e1rm, 1)} (${dayLabel(l.own.date)})` : '–', isNum(l.rel) ? n(l.rel, 2) : '–']);
+    if (maxRows.length) out.push('', '### Maximalkraft (1RM in kg; Training = geschätzt aus Arbeitssätzen, eigener Wert = selbst eingetragen)', table(['Übung', 'Beste 90 Tage', 'Allzeit', 'Eigener Wert', '÷ Körpergewicht'], maxRows));
   }
 
   // Wellbeing

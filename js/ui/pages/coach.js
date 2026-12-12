@@ -1,11 +1,12 @@
 // Local, rule-based coach. It never calls an external AI service and never claims to be generative AI.
-import { html, icon, topbar, metric, segmented, emptyState, noteList, severityBadge, changeText, toast } from '../dom.js';
+import { html, icon, topbar, metric, segmented, subTabs, emptyState, noteList, severityBadge, changeText, toast } from '../dom.js';
 import { fmt, isNum } from '../../core/util.js';
 import { formatDate, formatTime, lastDays } from '../../core/dates.js';
 import { coachRecommendations, CATEGORY_LABELS, PRIORITY_LABELS, weeklyReport, monthlyReport, longitudinalReport, athleteReview, adaptiveTrainingReview, coachAnswer } from '../../core/analytics/coach.js';
 import { demoBanner } from './shared.js';
 
-export const COACH_TABS = [['#/coach/ai', 'KI-Coach'], ['#/coach', 'Hinweise'], ['#/coach/chat', 'Schnellfragen']];
+export const COACH_TABS = [['#/coach/ai', 'KI-Bericht'], ['#/coach', 'Hinweise der App']];
+const HINT_SUB = [['#/coach', 'Hinweise'], ['#/coach/chat', 'Schnellfragen'], ['#/coach/reports', 'Berichte']];
 const TABS = COACH_TABS;
 const SUGGESTIONS = ['Wie war meine Woche?', 'Wie viele Sprintmeter in den letzten 14 Tagen?', 'Bestzeiten', 'Wie lange bis zum Wettkampf?', 'Wie ist meine HRV diese Woche?', 'Ernährung der letzten 30 Tage', 'Gibt es Zusammenhänge?', 'Datenqualität'];
 
@@ -15,7 +16,8 @@ export function renderCoach(view, ctx) {
   const tab = ctx.params.tab || '';
   const fn = { '': recommendations, chat, reports, plan }[tab] || recommendations;
   const body = fn(ctx);
-  view.innerHTML = String(html`${topbar('KI-Coach')}${demoBanner(ctx.repo)}${segmented(TABS, `#/coach${tab ? `/${tab}` : ''}`)}${disclaimer}${body.html}`);
+  const here = `#/coach${tab ? `/${tab}` : ''}`;
+  view.innerHTML = String(html`${topbar('KI-Coach')}${demoBanner(ctx.repo)}${segmented(TABS, '#/coach')}${HINT_SUB.some(([h]) => h === here) ? subTabs(HINT_SUB, here) : ''}${disclaimer}${body.html}`);
   body.bind?.(view);
   return { keep: tab === 'chat' };
 }

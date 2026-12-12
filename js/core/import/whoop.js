@@ -89,6 +89,7 @@ export function mapWhoopWorkouts(records = []) {
 
 const STRENGTH_SPORT = /weight|power|lift|strength|functional|crossfit|bodybuild|kraft|gym/i;
 const SWIM_SPORT = /swim|schwimm/i;
+const CARDIO_SPORT = /cycl|bik|spin|^rad|rowing|ruder|run|lauf|jog|ergo|ellipt|stair|stepper|ski|hiit|triathlon|duathlon|track|assault|treadmill|cross.?trainer|kayak|kajak|paddl|canoe/i;
 const SPORT_LABELS = {
   weightlifting: 'Krafttraining', 'powerlifting': 'Powerlifting', 'functional-fitness': 'Functional Fitness', crossfit: 'CrossFit',
   'strength-trainer': 'Krafttraining', swimming: 'Schwimmen', running: 'Laufen', cycling: 'Radfahren', walking: 'Gehen',
@@ -104,7 +105,8 @@ export function sportLabel(sport) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-export const sportKind = (sport) => (SWIM_SPORT.test(sport) ? 'swim' : STRENGTH_SPORT.test(sport) ? 'strength' : 'other');
+/** swim | strength | cardio (bike, ergometer, running …) | other (walking, yoga, sport games …). */
+export const sportKind = (sport) => (SWIM_SPORT.test(sport) ? 'swim' : STRENGTH_SPORT.test(sport) ? 'strength' : CARDIO_SPORT.test(sport) ? 'cardio' : 'other');
 
 /**
  * Finds the WHOOP activity belonging to a logged workout: same kind of sport (or unknown),

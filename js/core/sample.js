@@ -165,13 +165,15 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
     const status = past ? (rand() > 0.1 ? 'completed' : 'skipped') : 'scheduled';
     if (dow === 4 || dow === 0) sessions.push({ id: uuid(), date: iso(at(d, 18)), kind: 'swimming', title: dow === 4 ? 'Sprint Donnerstag' : 'Sonntag Langbahn', focus: dow === 4 ? 'Start, 15 m, Sprint' : 'GA2 + Laktat', plannedMeters: dow === 4 ? 1900 : 2600, plannedDurationMinutes: 90, swimReps: [], strengthSets: [], notes: '', status });
     if (dow === 1 || dow === 5) sessions.push({ id: uuid(), date: iso(at(d, 7)), kind: 'strength', title: dow === 1 ? 'Unterkörper A' : 'Unterkörper B', focus: 'Maximalkraft', plannedMeters: 0, plannedDurationMinutes: 60, swimReps: [], strengthSets: Array.from({ length: 11 }, (_, i) => makeStrengthSet({ exercise: 'geplant', setNumber: i + 1, reps: 5, weightKg: 0 })), notes: '', status });
+    if (dow === 2) sessions.push({ id: uuid(), date: iso(at(d, 17)), kind: 'cardio', title: 'Rad-Ergometer GA1', focus: 'Z2 locker', plannedMeters: 0, plannedDurationMinutes: 45, swimReps: [], strengthSets: [], notes: '40 min Z2, 5 min locker', status, targetZone: 'Z2', zoneTargets: { low: 40, moderate: 0, high: 0 } });
     if (dow === 6) sessions.push({ id: uuid(), date: iso(at(d, 10)), kind: 'recovery', title: 'Mobility & Spaziergang', focus: '', plannedMeters: 0, plannedDurationMinutes: 40, swimReps: [], strengthSets: [], notes: '', status });
   }
   const periodization = Array.from({ length: 5 }, (_, i) => {
     const ws = addDays(planStart, 7 * i); const taper = i === 4;
     return { weekNumber: i + 1, startDate: iso(ws), endDate: iso(addDays(ws, 6)), phase: taper ? 'taper' : i === 3 ? 'recovery' : 'specific', phaseTitle: taper ? 'Taper' : i === 3 ? 'Entlastung' : 'Wettkampfspezifisch',
       focus: taper ? 'Frische, Starts' : i === 3 ? 'Umfang runter' : 'Sprintqualität', targetLoadPercent: taper ? 60 : i === 3 ? 70 : 100, isRecoveryWeek: i === 3,
-      zoneTargets: taper ? { low: 220, moderate: 20, high: 30 } : i === 3 ? { low: 260, moderate: 20, high: 20 } : { low: 360, moderate: 40, high: 45 } };
+      zoneTargets: taper ? { low: 220, moderate: 20, high: 30 } : i === 3 ? { low: 260, moderate: 20, high: 20 } : { low: 380, moderate: 40, high: 45 },
+      strengthFocus: taper ? 'Erhalt: 2 × 3 @ 85 %, wenig Volumen' : i === 3 ? 'Entlastung: halbe Sätze, RIR 3–4' : 'Maximalkraft: 3–5 Wdh. @ 85–90 %, RIR 2, ca. 8 Sätze Beine / 6 Zug / 6 Druck' };
   });
   data.plans.push({ id: uuid(), name: 'Block 3 – Wettkampfvorbereitung DKM', primaryGoal: '50 m Freistil unter 23,2 s', startDate: iso(planStart), endDate: iso(planEnd), status: 'active', weeklyFocus: ['Sprintqualität', 'Starts & Wenden', 'Maximalkraft halten'], sessions, notes: 'Beispielplan', periodization });
 
@@ -181,6 +183,7 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
   for (const sw of data.swims.filter((x) => !x.planned)) { const m = jitter(85, 10); const hard = /Sprint/.test(sw.title); act(new Date(new Date(sw.date).getTime() - 5 * 60000), m, 'swimming', [m * 0.08, m * 0.3, m * (hard ? 0.32 : 0.42), m * 0.12, m * (hard ? 0.12 : 0.06), m * (hard ? 0.06 : 0.02)], jitter(hard ? 13 : 11, 1.5), jitter(hard ? 138 : 132, 5), jitter(hard ? 186 : 176, 4)); }
   for (const w of data.strength) { const m = jitter(62, 8); act(new Date(new Date(w.date).getTime() - 3 * 60000), m, 'weightlifting', [m * 0.25, m * 0.45, m * 0.22, m * 0.06, m * 0.02, 0], jitter(8, 1.2), jitter(112, 6), jitter(158, 6)); }
   for (let d = start; d <= today; d = addDays(d, 1)) if ([1, 3, 5].includes(d.getDay())) { const m = jitter(75, 8); act(at(d, 6, 30), m, 'swimming', [m * 0.1, m * 0.35, m * 0.4, m * 0.1, m * 0.04, m * 0.01], jitter(10, 1.2), jitter(128, 5), jitter(170, 5)); }
+  for (let d = start; d <= today; d = addDays(d, 1)) if (d.getDay() === 2) { const m = jitter(45, 5); act(at(d, 17), m, 'cycling', [m * 0.05, m * 0.35, m * 0.5, m * 0.07, m * 0.03, 0], jitter(7, 1), jitter(125, 5), jitter(160, 5)); }
   for (const x of data.measurements.filter((y) => y.kind === 'sleepDuration')) {
     const h = x.value;
     for (const [kind, f] of [['deepSleep', 0.2], ['remSleep', 0.24], ['lightSleep', 0.56]]) data.measurements.push({ ...x, id: uuid(), kind, value: round(h * jitter(f, 0.03), 2), externalID: `${x.externalID}-${kind}` });
@@ -189,6 +192,7 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
 
   data.settings = {
     profile: { displayName: 'JW', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25, measurementSystem: 'Metrisch', trainingFocus: 'Sprint 50/100 m Freistil & Schmetterling', onboardingCompleted: true, updatedAt: iso(now) },
+    manualMaxes: [{ id: uuid(), lift: 'squat', weightKg: 150, reps: 1, date: iso(addDays(now, -40)), createdAt: iso(now) }, { id: uuid(), lift: 'pullup', weightKg: 32.5, reps: 1, date: iso(addDays(now, -25)), createdAt: iso(now) }],
     targets: { calories: 3100, proteinGrams: 175, carbohydrateGrams: 380, fatGrams: 85, updatedAt: iso(addDays(now, -20)), approvedByUser: true }
   };
   return data;

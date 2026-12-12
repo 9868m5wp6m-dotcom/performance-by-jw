@@ -15,7 +15,9 @@ export const ZONES = [
   { n: 5, label: 'Zone 5', range: '90–100 %', name: 'Maximal' }
 ];
 export const BANDS = { low: { label: 'Locker (Z1–2)', zones: [1, 2] }, moderate: { label: 'Mittel (Z3)', zones: [3] }, high: { label: 'Hart (Z4–5)', zones: [4, 5] } };
-export const KIND_LABELS = { all: 'Alle Sportarten', swim: 'Schwimmen', strength: 'Kraft', other: 'Sonstige' };
+// "endurance" = active endurance training (swimming + bike/ergometer/running …), the basis of plan zone targets.
+export const KIND_LABELS = { endurance: 'Ausdauer', swim: 'Schwimmen', cardio: 'Rad, Ergo & Lauf', strength: 'Kraft', all: 'Alles' };
+export const ENDURANCE_KINDS = ['swim', 'cardio'];
 
 const zeros = () => [0, 0, 0, 0, 0, 0];
 const addZones = (acc, z) => { (z || []).forEach((v, i) => { if (isNum(v) && i < 6) acc[i] += v; }); return acc; };
@@ -38,7 +40,7 @@ export function intensityDistribution(zoneMinutes) {
   return { minutes: b, total, pct, model };
 }
 
-const filterKind = (activities, kind) => (activities || []).filter((a) => kind === 'all' || sportKind(a.sport) === kind);
+const filterKind = (activities, kind) => (activities || []).filter((a) => kind === 'all' || (kind === 'endurance' ? ENDURANCE_KINDS.includes(sportKind(a.sport)) : sportKind(a.sport) === kind));
 
 /** Minutes per zone and per week (Monday start), oldest first; the current week is marked partial. */
 export function weeklyZones(activities, { weeks = 12, endingAt = new Date(), kind = 'all' } = {}) {

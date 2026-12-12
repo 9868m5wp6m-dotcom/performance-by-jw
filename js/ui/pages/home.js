@@ -57,7 +57,7 @@ export function renderHome(view, { repo }) {
   const pw = planWeekFor(data.plans, now);
   const activePlan = pw?.plan || data.plans.find((p) => p.status === 'active') || null;
   const todaySessions = activePlan ? activePlan.sessions.filter((x) => dayKey(x.date) === dayKey(now)).sort((a, b) => toDate(a.date) - toDate(b.date)) : [];
-  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now })[0];
+  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
 
 
   view.innerHTML = String(html`
@@ -141,7 +141,7 @@ function todayCard(data, rd, sessions, plan, zw) {
     </div>
     <p class="small" style="margin:10px 0 0">${rd.advice}${rd.reasons.length ? html` <span class="muted">(${rd.reasons.join(' · ')})</span>` : ''}</p>
     ${sessions.length ? html`<h3>Geplant heute</h3><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title}</div><div class="li-sub">${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}${x.routineName ? ` · Routine ${x.routineName}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
-    <h3>Woche: Intensität${check ? ' vs. Ziel' : ''}</h3>
+    <h3>Woche: Ausdauer-Intensität${check ? ' vs. Ziel' : ''}</h3>
     ${check ? targetRows(check) : html`<p class="small" style="margin:0">Locker ${fmtMin(zw.bands.low)} · Mittel ${fmtMin(zw.bands.moderate)} · Hart ${fmtMin(zw.bands.high)} <a href="#/training">Woche ansehen</a></p>`}
     <p class="note">Tagesform = Orientierung aus Recovery, HRV und Ruhepuls im Vergleich zu deinem 28-Tage-Normalwert, Schlaf und Check-in – keine medizinische Bewertung.</p>
   </div>`;

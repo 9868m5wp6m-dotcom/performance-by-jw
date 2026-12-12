@@ -56,7 +56,7 @@ export const COURSES = { '25m': '25-m-Becken', '50m': '50-m-Becken' };
 export const RESULT_TYPES = { official: 'Offizieller Wettkampf', trainingTest: 'Trainingszeittest', relaySplit: 'Staffel-Split' };
 export const MEAL_TYPES = ['Frühstück', 'Mittagessen', 'Abendessen', 'Snack'];
 export const PLAN_STATUS = { draft: 'Entwurf', active: 'Aktiv', completed: 'Abgeschlossen', archived: 'Archiviert' };
-export const PLANNED_KIND = { swimming: 'Schwimmen', strength: 'Kraft', recovery: 'Regeneration' };
+export const PLANNED_KIND = { swimming: 'Schwimmen', strength: 'Kraft', cardio: 'Rad, Ergo & Lauf', recovery: 'Regeneration' };
 export const PLANNED_STATUS = { scheduled: 'Geplant', completed: 'Erledigt', skipped: 'Ausgefallen' };
 
 export const WELLNESS_FIELDS = [

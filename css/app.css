@@ -344,3 +344,8 @@ body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
 .kpi { min-width: 0; }
 .kpi .kpi-sub { font-size: 0.72rem; color: var(--text-muted); }
 .tier { font-size: 0.7rem; padding: 1px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-strong); width: fit-content; }
+
+.max-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.max-grid > div { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; display: grid; gap: 1px; min-width: 0; }
+.max-grid strong { font-variant-numeric: tabular-nums; font-size: 0.95rem; }
+.max-grid .kpi-label { font-size: 0.7rem; color: var(--text-secondary); }

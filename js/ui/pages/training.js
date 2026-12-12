@@ -15,15 +15,16 @@ import { formatTime } from '../../core/dates.js';
 
 export const TRAINING_TABS = [
   ['#/training', 'Woche'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
-  ['#/training/plan', 'Plan'], ['#/training/races', 'Wettkampf']
+  ['#/training/plan', 'Plan']
 ];
+export const PLAN_SUBTABS = [['#/training/plan', 'Trainingspläne'], ['#/training/races', 'Wettkämpfe & Ziele']];
 
 export function renderTrainingOverview(view, { repo }) {
   const data = repo.snapshot();
   const now = new Date();
   const weekStart = startOfWeek(now);
   const weekRange = { start: weekStart, end: addDays(weekStart, 7) };
-  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now })[0];
+  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
   const pw = planWeekFor(data.plans, now);
   const check = zoneTargetCheck(zw, pw?.week?.zoneTargets);
   const swims = data.swims.filter((s) => !s.planned && inRange(s.date, weekRange));
@@ -35,14 +36,14 @@ export function renderTrainingOverview(view, { repo }) {
   const usedK = new Set(strength.map((w) => activityFor(w, 'strength', data.activities)?.id).filter(Boolean));
   const swimCount = swims.length + swimActs.filter((a) => !usedS.has(a.id)).length;
   const strengthCount = strength.length + strActs.filter((a) => !usedK.has(a.id)).length;
-  const otherCount = acts.filter((a) => sportKind(a.sport) === 'other').length;
+  const cardioCount = acts.filter((a) => sportKind(a.sport) === 'cardio').length;
   const planned = pw ? pw.plan.sessions.filter((x) => inRange(x.date, weekRange)).sort((a, b) => toDate(a.date) - toDate(b.date)) : [];
   const items = [
     ...swims.map((s) => ({ at: toDate(s.date), title: s.title, sub: `${fmt(completedMeters(s))} m`, href: `#/training/swim/${s.id}`, a: activityFor(s, 'swim', data.activities), kind: 'swim' })),
     ...strength.map((w) => ({ at: toDate(w.date), title: w.trainingDay, sub: `${completedSetCount(w)} Arbeitssätze`, href: `#/training/strength/${w.id}`, a: activityFor(w, 'strength', data.activities), kind: 'strength' })),
     ...acts.filter((a) => !usedS.has(a.id) && !usedK.has(a.id)).map((a) => ({ at: toDate(a.start), title: sportLabel(a.sport), sub: 'WHOOP', href: sportKind(a.sport) === 'swim' ? `#/training/swim/new?whoop=${a.id}` : sportKind(a.sport) === 'strength' ? `#/training/strength/new?whoop=${a.id}` : null, a, kind: sportKind(a.sport) }))
   ].sort((x, y) => y.at - x.at);
-  const ico = { swim: 'swim', strength: 'strength', other: 'heart' };
+  const ico = { swim: 'swim', strength: 'strength', cardio: 'heart', other: 'heart' };
   view.innerHTML = String(html`
     ${topbar('Training', { actions: html`<a class="btn primary small" href="#/live">${icon('strength')}Training starten</a>` })}
     ${demoBanner(repo)}
@@ -51,10 +52,11 @@ export function renderTrainingOverview(view, { repo }) {
       <div class="kpi-grid">
         <div class="kpi"><span class="kpi-label">Schwimmen</span><span class="kpi-value">${fmt(swimCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'swimming' && inRange(x.date, weekRange)).length}` : 'Einheiten'}</span></div>
         <div class="kpi"><span class="kpi-label">Kraft</span><span class="kpi-value">${fmt(strengthCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'strength' && inRange(x.date, weekRange)).length}` : 'Einheiten'}</span></div>
-        <div class="kpi"><span class="kpi-label">Trainingszeit (WHOOP)</span><span class="kpi-value">${fmtMin(zw.minutes)}</span><span class="kpi-sub">${otherCount ? `inkl. ${otherCount} sonstige` : `Strain ${fmt(zw.strain, 1)}`}</span></div>
-        <div class="kpi"><span class="kpi-label">Phase</span><span class="kpi-value" style="font-size:1rem">${pw ? pw.week.phaseTitle || '—' : '—'}</span><span class="kpi-sub">${pw ? (pw.week.focus || pw.plan.name) : html`<a href="#/training/plan">Plan anlegen</a>`}</span></div>
+        <div class="kpi"><span class="kpi-label">Rad, Ergo & Lauf</span><span class="kpi-value">${fmt(cardioCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'cardio' && inRange(x.date, weekRange)).length}` : 'Einheiten (WHOOP)'}</span></div>
+        <div class="kpi"><span class="kpi-label">Ausdauerzeit (WHOOP)</span><span class="kpi-value">${fmtMin(zw.minutes)}</span><span class="kpi-sub">Schwimmen + Rad, Ergo & Lauf</span></div>
       </div>
-      <h3>Intensität${check ? ' – Ist vs. Ziel' : ''}</h3>
+      ${pw ? html`<p class="small" style="margin-top:8px">Phase: <strong>${pw.week.phaseTitle || '—'}</strong>${pw.week.focus ? ` · ${pw.week.focus}` : ''}${pw.week.strengthFocus ? html`<br>Kraft: ${pw.week.strengthFocus}` : ''}</p>` : ''}
+      <h3>Ausdauer-Intensität${check ? ' – Ist vs. Ziel' : ''}</h3>
       ${check ? targetRows(check) : html`<div class="kpi-grid">${[['low', 'Locker (Z1–2)'], ['moderate', 'Mittel (Z3)'], ['high', 'Hart (Z4–5)']].map(([k, l]) => html`<div class="kpi"><span class="kpi-label"><i class="band-dot band-${k}"></i>${l}</span><span class="kpi-value">${fmtMin(zw.bands[k])}</span></div>`)}</div>`}
       <p class="note"><a href="#/analysis/zones">Zonen-Verlauf</a> · <a href="#/analysis">Alle Kennzahlen</a></p>
     </div>

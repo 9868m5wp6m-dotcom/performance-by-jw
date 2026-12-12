@@ -27,7 +27,7 @@ export const LIFTS = {
   bench: { label: 'Bankdrücken', groups: ['Brust', 'Trizeps', 'Schultern'], re: /^bench\s*press(?!.*(incline|decline|close|dumbbell))|^bankdrücken(?!.*(schräg|negativ|eng|kurzhantel))|^bench press \(barbell\)/i },
   inclineBench: { label: 'Schrägbankdrücken', groups: ['Brust', 'Schultern'], re: /incline|schrägbank/i },
   ohp: { label: 'Schulterdrücken', groups: ['Schultern', 'Trizeps'], re: /overhead\s*press|military|shoulder\s*press|schulterdrücken|^ohp|push\s*press/i },
-  pullup: { label: 'Klimmzug', groups: ['Rücken', 'Bizeps'], bodyweight: true, re: /pull.?up|chin.?up|klimmzug/i },
+  pullup: { label: 'Klimmzug', groups: ['Rücken', 'Bizeps'], bodyweight: true, re: /pull.?up|chin.?up|klimmz[uü]g/i },
   latPull: { label: 'Latzug', groups: ['Rücken', 'Bizeps'], re: /lat\s*pull|pulldown|latzug/i },
   row: { label: 'Rudern', groups: ['Rücken', 'Bizeps'], re: /row|rudern/i },
   dip: { label: 'Dips', groups: ['Trizeps', 'Brust'], bodyweight: true, re: /\bdips?\b|barrenstütz/i },
@@ -184,17 +184,45 @@ export function liftTrend(data, key, { weeks = 26, now = new Date() } = {}) {
   return points;
 }
 
-/** Everything the "Kraft" analysis needs. */
-export function strengthDashboard(data, now = new Date()) {
-  const r12 = { start: addDays(now, -84), end: now };
-  const prev = { start: addDays(now, -168), end: addDays(now, -85) };
-  const best = bestLifts(data, r12); const bestPrev = bestLifts(data, prev);
+/** Lifts that can be entered as own max values (tested or from elsewhere). */
+export const MANUAL_LIFTS = ['squat', 'frontSquat', 'deadlift', 'trapBar', 'bench', 'inclineBench', 'ohp', 'pullup', 'dip', 'row', 'hipThrust', 'legPress', 'clean'];
+export const STRENGTH_PERIODS = [[30, '30 Tage'], [90, '90 Tage'], [365, '12 Monate']];
+
+/** Valid manual max entries ({ id, lift, weightKg, reps, date, note }) from settings. */
+export function manualMaxEntries(data) {
+  const list = Array.isArray(data?.settings?.manualMaxes) ? data.settings.manualMaxes : [];
+  return list.filter((e) => e && LIFTS[e.lift] && isNum(e.weightKg) && e.weightKg >= 0 && e.weightKg <= 1000 && Number.isInteger(e.reps) && e.reps >= 1 && e.reps <= 12 && !Number.isNaN(toDate(e.date).getTime()));
+}
+
+/** Best own (manually entered) value per lift, same shape as bestLifts(). */
+export function manualBest(data) {
+  const out = {};
+  for (const e of manualMaxEntries(data)) {
+    const bw = bodyWeightAt(data.measurements, e.date);
+    const v = setE1RM({ reps: e.reps, weightKg: e.weightKg }, e.lift, bw); if (!isNum(v)) continue;
+    if (!out[e.lift] || v > out[e.lift].e1rm) out[e.lift] = { key: e.lift, e1rm: v, set: { weightKg: e.weightKg, reps: e.reps }, date: e.date, bodyWeight: bw, exercise: `eigener Wert (${formatDateShort(e.date)})`, manual: true, entry: e };
+  }
+  return out;
+}
+const formatDateShort = (d) => { const x = toDate(d); return `${String(x.getDate()).padStart(2, '0')}.${String(x.getMonth() + 1).padStart(2, '0')}.${x.getFullYear()}`; };
+
+/** Everything the "Kraft" analysis needs. `days` = period for "best in period" (default 90). */
+export function strengthDashboard(data, now = new Date(), { days = 90 } = {}) {
+  const r = { start: addDays(now, -days), end: now };
+  const prev = { start: addDays(now, -2 * days), end: addDays(now, -days - 1) };
+  const best = bestLifts(data, r); const bestPrev = bestLifts(data, prev); const bestAll = bestLifts(data, null); const own = manualBest(data);
   const bwNow = bodyWeightAt(data.measurements, now);
-  const figures = ratioFigures(best, bwNow); const figuresPrev = ratioFigures(bestPrev, bwNow);
-  const lifts = ORDER.filter((k) => best[k]).map((k) => ({ key: k, label: LIFTS[k].label, ...best[k], previous: bestPrev[k]?.e1rm ?? null, rel: isNum(best[k].bodyWeight ?? bwNow) ? best[k].e1rm / (best[k].bodyWeight ?? bwNow) : null }));
-  const unknown = [...new Set((data.strength || []).filter((w) => inRange(w.date, r12)).flatMap((w) => w.sets.filter(working).map((s) => s.exercise)).filter((e) => !classifyExercise(e)))];
+  const relOf = (b) => (b && isNum(b.bodyWeight ?? bwNow) ? b.e1rm / (b.bodyWeight ?? bwNow) : null);
+  const keys = ORDER.filter((k) => best[k] || bestAll[k] || own[k]);
+  const lifts = keys.map((k) => ({ key: k, label: LIFTS[k].label, period: best[k] || null, previous: bestPrev[k]?.e1rm ?? null, all: bestAll[k] || null, own: own[k] || null,
+    rel: relOf(best[k]), relAll: relOf(bestAll[k]), relOwn: relOf(own[k]),
+    // legacy fields (best in period)
+    ...(best[k] ? { e1rm: best[k].e1rm, set: best[k].set, date: best[k].date, exercise: best[k].exercise } : {}) }));
+  const unknown = [...new Set((data.strength || []).filter((w) => inRange(w.date, r)).flatMap((w) => w.sets.filter(working).map((s) => s.exercise)).filter((e) => !classifyExercise(e)))];
   return {
-    bodyWeight: bwNow, figures, figuresPrev, lifts, unknownExercises: unknown,
+    days, bodyWeight: bwNow, lifts, unknownExercises: unknown,
+    figures: ratioFigures(best, bwNow), figuresPrev: ratioFigures(bestPrev, bwNow), figuresAll: ratioFigures(bestAll, bwNow), figuresOwn: ratioFigures(own, bwNow),
+    manualEntries: manualMaxEntries(data),
     muscleGroups: setsPerMuscleGroup(data, { start: addDays(now, -27), end: now }),
     workload: workloadRatio(data, now),
     intensity: intensityZones(data, { start: addDays(now, -27), end: now }, now)

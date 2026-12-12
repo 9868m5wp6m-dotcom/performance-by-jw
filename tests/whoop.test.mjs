@@ -112,7 +112,7 @@ test('maps WHOOP workouts with heart rate and zones, matches them to logged trai
   const lift = activities[0];
   assert.equal(lift.id, 'whoop-w1'); assert.equal(lift.averageHeartRate, 118); assert.equal(lift.kilocalories, 400); assert.equal(lift.strain, 9.8);
   assert.deepEqual(lift.zoneMinutes, [10, 20, 25, 7.5, 2.5, 0]);
-  assert.equal(sportKind('weightlifting'), 'strength'); assert.equal(sportKind('swimming'), 'swim'); assert.equal(sportKind('running'), 'other');
+  assert.equal(sportKind('weightlifting'), 'strength'); assert.equal(sportKind('swimming'), 'swim'); assert.equal(sportKind('running'), 'cardio'); assert.equal(sportKind('cycling'), 'cardio'); assert.equal(sportKind('rowing'), 'cardio'); assert.equal(sportKind('walking'), 'other'); assert.equal(sportKind('yoga'), 'other');
   assert.equal(activityFor({ date: '2026-12-10T16:00:00.000Z' }, 'strength', activities)?.id, 'whoop-w1', 'logged 5 min before WHOOP start');
   assert.equal(activityFor({ date: '2026-12-11T06:20:00.000Z' }, 'swim', activities)?.id, 'whoop-w2');
   assert.equal(activityFor({ date: '2026-12-11T06:20:00.000Z' }, 'strength', activities), null, 'a swim is never matched to a gym session');

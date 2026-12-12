@@ -1,12 +1,12 @@
 // Training plans: list, detail with plan/actual audit and next-week preview, plan & session editors, periodization scaffold.
-import { html, icon, topbar, toast, metric, segmented, emptyState, noteList, changeText } from '../dom.js';
+import { html, icon, topbar, toast, metric, segmented, subTabs, emptyState, noteList, changeText } from '../dom.js';
 import { input, select, textarea, formValues, showError, readNumber, readDate, fail } from '../forms.js';
 import { progress } from '../charts.js';
 import { fmt, isNum, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, startOfWeek, toDate, addDays, dayKey } from '../../core/dates.js';
 import { PLAN_STATUS, PLANNED_KIND, PLANNED_STATUS, plannedSessionMeters } from '../../core/model.js';
 import { trainingAdherence, auditTrainingPlan, plannedTrainingPreview, weeklyTrainingTrend, buildPeriodization, periodizationIsValid, PHASE_TITLES } from '../../core/analytics/training.js';
-import { TRAINING_TABS } from './training.js';
+import { TRAINING_TABS, PLAN_SUBTABS } from './training.js';
 import { weeklyZones } from '../../core/analytics/zones.js';
 import { bindDelete } from './shared.js';
 
@@ -15,6 +15,7 @@ export function renderPlanList(view, { repo }) {
   view.innerHTML = String(html`
     ${topbar('Trainingspläne', { actions: html`<a class="btn primary small" href="#/training/plan/new">${icon('plus')}Neu</a>` })}
     ${segmented(TRAINING_TABS, '#/training/plan')}
+    ${subTabs(PLAN_SUBTABS, '#/training/plan')}
     <div class="card">${plans.length ? html`<ul class="list">${plans.map((p) => {
       const a = trainingAdherence(p, repo.data);
       return html`<li><a class="list-item" href="#/training/plan/${p.id}"><div class="li-main"><div class="li-title">${p.name} <span class="badge ${p.status === 'active' ? 'accent' : ''}">${PLAN_STATUS[p.status]}</span></div>
@@ -41,7 +42,7 @@ export function renderPlanDetail(view, { repo, params }) {
   }
   const phases = plan.periodization || [];
   const hasZones = phases.some((p) => p.zoneTargets);
-  const zoneWeeks = new Map(weeklyZones(data.activities, { weeks: 60, endingAt: new Date() }).map((w) => [dayKey(w.weekStart), w]));
+  const zoneWeeks = new Map(weeklyZones(data.activities, { weeks: 60, endingAt: new Date(), kind: 'endurance' }).map((w) => [dayKey(w.weekStart), w]));
   const fmtM = (m) => (Number.isFinite(m) ? `${Math.round(m)}` : '–');
 
   view.innerHTML = String(html`
@@ -69,8 +70,8 @@ export function renderPlanDetail(view, { repo, params }) {
     </div>
     ${phases.length ? html`<div class="card"><h2>Periodisierung</h2><div class="table-wrap"><table><thead><tr><th>Woche</th><th>Phase</th><th class="num">Last</th>${hasZones ? html`<th class="num">Locker Ziel / Ist</th><th class="num">Mittel</th><th class="num">Hart</th>` : ''}</tr></thead>
       <tbody>${phases.map((p) => { const ist = zoneWeeks.get(dayKey(startOfWeek(p.startDate))); const cell = (k) => (p.zoneTargets ? `${fmtM(p.zoneTargets[k])} / ${ist && toDate(p.startDate) <= new Date() ? fmtM(ist.bands[k]) : '–'}` : '—');
-        return html`<tr><td>${p.weekNumber} · ${formatDate(p.startDate)}<div class="muted tiny" style="white-space:normal">${p.focus}</div></td><td>${p.phaseTitle}</td><td class="num">${p.targetLoadPercent} %</td>${hasZones ? html`<td class="num">${cell('low')}</td><td class="num">${cell('moderate')}</td><td class="num">${cell('high')}</td>` : ''}</tr>`; })}</tbody></table></div>
-      ${hasZones ? html`<p class="note">Minuten pro Woche: Ziel / Ist aus WHOOP (locker Z1–2, mittel Z3, hart Z4–5).</p>` : html`<p class="note">Noch keine Zonenziele – über „Mit KI“ ergänzen.</p>`}</div>` : ''}
+        return html`<tr><td>${p.weekNumber} · ${formatDate(p.startDate)}<div class="muted tiny" style="white-space:normal">${p.focus}${p.strengthFocus ? html`<br>Kraft: ${p.strengthFocus}` : ''}</div></td><td>${p.phaseTitle}</td><td class="num">${p.targetLoadPercent} %</td>${hasZones ? html`<td class="num">${cell('low')}</td><td class="num">${cell('moderate')}</td><td class="num">${cell('high')}</td>` : ''}</tr>`; })}</tbody></table></div>
+      ${hasZones ? html`<p class="note">Ausdauer-Minuten pro Woche (Schwimmen + Rad, Ergo & Lauf): Ziel / Ist aus WHOOP (locker Z1–2, mittel Z3, hart Z4–5).</p>` : html`<p class="note">Noch keine Zonenziele – über „Mit KI“ ergänzen.</p>`}</div>` : ''}
     <div class="card"><div class="card-head"><h2>Einheiten</h2><a class="btn small primary" href="#/training/plan/${plan.id}/session/new">${icon('plus')}Einheit</a></div>
       ${weeks.size ? [...weeks.entries()].map(([wk, list]) => html`<div class="eyebrow" style="margin-top:12px">Woche ab ${formatDate(wk)}</div>
         <ul class="list">${list.map((s) => {

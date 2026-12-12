@@ -119,3 +119,38 @@ test('Hevy share text (German, RPE, warm-up, failure, cardio)', () => {
   assert.match(r.workout.notes, /Rudermaschine: 0\.4 km - 1min 30s/);
   assert.equal(r.workout.sets.length, 5);
 });
+
+test('v1.7: own max values stay separate, periods, cardio & endurance zones, plan AI cardio', () => {
+  const now = new Date('2026-12-12T12:00:00');
+  const data = {
+    measurements: [{ kind: 'bodyWeight', value: 80, measuredAt: '2026-12-01T07:00:00' }],
+    strength: [
+      { id: 'a', date: '2026-12-05T17:00:00', sets: [{ exercise: 'Kniebeuge', reps: 5, weightKg: 120, completed: true }, { exercise: 'Klimmzüge', reps: 5, weightKg: 10, completed: true }] },
+      { id: 'b', date: '2026-07-01T17:00:00', sets: [{ exercise: 'Kniebeuge', reps: 1, weightKg: 150, completed: true }] }],
+    settings: { manualMaxes: [{ id: 'm', lift: 'squat', weightKg: 155, reps: 1, date: '2026-11-01T12:00:00' }, { id: 'bad', lift: 'nope', weightKg: 1, reps: 1, date: '2026-11-01' }] }
+  };
+  const d = strengthDashboard(data, now, { days: 30 });
+  const sq = d.lifts.find((l) => l.key === 'squat');
+  assert.equal(Math.round(sq.period.e1rm), 140, 'period = training only');
+  assert.equal(sq.all.e1rm, 150, 'all-time from older training');
+  assert.equal(sq.own.e1rm, 155, 'own value separate');
+  assert.equal(d.manualEntries.length, 1, 'invalid entry ignored');
+  assert.ok(d.figures.relPull, 'Klimmzüge (plural) recognised');
+  assert.equal(Math.round(d.figuresOwn.relSquat.value * 100) / 100, 1.94);
+  const acts = [
+    { sport: 'swimming', start: '2026-12-08T07:00:00', end: '2026-12-08T08:00:00', zoneMinutes: [0, 20, 30, 5, 5, 0] },
+    { sport: 'cycling', start: '2026-12-09T17:00:00', end: '2026-12-09T17:45:00', zoneMinutes: [0, 10, 30, 0, 5, 0] },
+    { sport: 'weightlifting', start: '2026-12-10T17:00:00', end: '2026-12-10T18:00:00', zoneMinutes: [10, 30, 15, 5, 0, 0] },
+    { sport: 'walking', start: '2026-12-10T12:00:00', end: '2026-12-10T13:00:00', zoneMinutes: [30, 30, 0, 0, 0, 0] }];
+  const e = weeklyZones(acts, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
+  assert.equal(e.sessions, 2); assert.equal(e.bands.low, 90); assert.equal(e.bands.high, 10);
+  assert.equal(weeklyZones(acts, { weeks: 1, endingAt: now, kind: 'cardio' })[0].sessions, 1);
+  const ans = JSON.stringify({ name: 'P', startDate: '2026-12-14', weeks: [{ week: 1, phase: 'development', zoneMinutes: { low: 300, moderate: 30, high: 30 }, zoneMinutesBySport: { swimming: { low: 200, moderate: 20, high: 25 }, cardio: { low: 100, moderate: 10, high: 5 } }, strengthFocus: 'Maximalkraft 3×5 @ 85 %',
+    sessions: [{ day: 'Di', kind: 'Rad', title: 'Ergo GA1', durationMinutes: 45, zoneMinutes: { low: 40, moderate: 0, high: 5 } }] }] });
+  const r = parsePlanAnswer(ans, { now });
+  assert.equal(r.plan.sessions[0].kind, 'cardio');
+  assert.equal(r.plan.periodization[0].strengthFocus, 'Maximalkraft 3×5 @ 85 %');
+  assert.equal(r.plan.periodization[0].zoneTargetsBySport.cardio.low, 100);
+  const prompt = buildPlanPrompt({ cardioDays: '2' }, { ...data, activities: acts, plans: [], goals: [], routines: [], swims: [] }, now);
+  assert.match(prompt, /Rad\/Ergo\/Lauf/); assert.match(prompt, /eigener Maximalwert 155/); assert.match(prompt, /AKTIVES AUSDAUERTRAINING/);
+});

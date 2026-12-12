@@ -143,6 +143,11 @@ export function topbar(title, { back = null, actions = '' } = {}) {
   return html`<header class="topbar">${back ? html`<a class="back" href="${back}" aria-label="Zurück">${icon('back')}</a>` : ''}<h1>${title}</h1>${actions}</header>`;
 }
 
+/** Second-level choice inside a tab (small chips). */
+export function subTabs(items, current) {
+  return html`<div class="chips" style="margin-bottom:12px" role="group">${items.map(([href, label]) => html`<a class="chip" href="${href}" aria-pressed="${href === current}">${label}</a>`)}</div>`;
+}
+
 export function segmented(items, current) {
   return html`<nav class="segmented" aria-label="Bereiche">${items.map(([href, label]) => html`<a href="${href}" ${href === current ? raw('aria-current="page"') : ''}>${label}</a>`)}</nav>`;
 }

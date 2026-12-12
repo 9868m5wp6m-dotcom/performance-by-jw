@@ -3,6 +3,7 @@
 // SwimTrainingQualityAnalytics, TrainingPeriodComparison, Repository summaries).
 // All functions are pure and operate on a data snapshot { swims, strength, vbt, wellness, ... }.
 import { sum, mean, groupBy, pctChange, isNum, localeCompare, maxBy } from '../util.js';
+import { sportKind } from '../import/whoop.js';
 import { startOfDay, startOfWeek, addDays, addSeconds, toDate, inRange, dayKey, rangeIsValid, daysBetween } from '../dates.js';
 import {
   completedMeters, plannedMeters, completedSetCount, completedTonnageKg, epley,
@@ -200,6 +201,7 @@ export function auditTrainingPlan(plan, data) {
   const strength = strengthIn(data, r);
   const usedSwims = new Set();
   const usedStrength = new Set();
+  const usedCardio = new Set();
   const rows = plan.sessions.slice().sort(byDate).map((session) => {
     const day = dayKey(session.date);
     const base = { plannedSessionID: session.id, date: session.date, title: session.title, kind: session.kind, status: session.status };
@@ -212,6 +214,11 @@ export function auditTrainingPlan(plan, data) {
       const match = strength.find((w) => dayKey(w.date) === day && !usedStrength.has(w.id)) || null;
       if (match) usedStrength.add(match.id);
       return { ...base, matchedActualID: match?.id ?? null, actualAmount: match ? completedSetCount(match) : 0, plannedAmount: (session.strengthSets || []).length };
+    }
+    if (session.kind === 'cardio') {
+      const match = (data.activities || []).find((a) => sportKind(a.sport) === 'cardio' && dayKey(a.start) === day && !usedCardio.has(a.id)) || null;
+      if (match) usedCardio.add(match.id);
+      return { ...base, matchedActualID: match?.id ?? null, actualAmount: match ? Math.round((toDate(match.end) - toDate(match.start)) / 60000) : 0, plannedAmount: session.plannedDurationMinutes || 0 };
     }
     return { ...base, matchedActualID: null, actualAmount: 0, plannedAmount: 0 };
   });

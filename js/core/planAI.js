@@ -9,34 +9,36 @@ import { strengthDashboard, KEY_FIGURES } from './analytics/strength.js';
 import { fmtSwimTime } from './util.js';
 
 const DAYS = { mo: 0, montag: 0, mon: 0, monday: 0, di: 1, dienstag: 1, tue: 1, tuesday: 1, mi: 2, mittwoch: 2, wed: 2, wednesday: 2, do: 3, donnerstag: 3, thu: 3, thursday: 3, fr: 4, freitag: 4, fri: 4, friday: 4, sa: 5, samstag: 5, sat: 5, saturday: 5, so: 6, sonntag: 6, sun: 6, sunday: 6 };
-const KIND_ALIASES = { swimming: 'swimming', swim: 'swimming', schwimmen: 'swimming', strength: 'strength', kraft: 'strength', gym: 'strength', recovery: 'recovery', regeneration: 'recovery', erholung: 'recovery', rest: 'recovery', mobility: 'recovery' };
+const KIND_ALIASES = { swimming: 'swimming', swim: 'swimming', schwimmen: 'swimming', strength: 'strength', kraft: 'strength', gym: 'strength', recovery: 'recovery', regeneration: 'recovery', erholung: 'recovery', rest: 'recovery', mobility: 'recovery', cardio: 'cardio', ausdauer: 'cardio', bike: 'cardio', cycling: 'cardio', rad: 'cardio', radfahren: 'cardio', ergometer: 'cardio', ergo: 'cardio', rowing: 'cardio', rudern: 'cardio', run: 'cardio', running: 'cardio', laufen: 'cardio', lauf: 'cardio', endurance: 'cardio' };
 const PHASES = Object.keys(PHASE_TITLES);
 const fmtMin = (m) => `${Math.round(m)} min`;
 
 /** Compact summary of the last 8 weeks for the prompt. */
 export function loadSummary(data, now = new Date()) {
-  const zw = weeklyZones(data.activities, { weeks: 9, endingAt: now }).slice(0, 8);
+  const zw = weeklyZones(data.activities, { weeks: 9, endingAt: now, kind: 'endurance' }).slice(0, 8);
   const sw = weeklyZones(data.activities, { weeks: 9, endingAt: now, kind: 'swim' }).slice(0, 8);
+  const cw = weeklyZones(data.activities, { weeks: 9, endingAt: now, kind: 'cardio' }).slice(0, 8);
+  const kw = weeklyZones(data.activities, { weeks: 9, endingAt: now, kind: 'strength' }).slice(0, 8);
   const lines = zw.map((w, i) => {
     const end = addDays(w.weekStart, 7);
     const str = (data.strength || []).filter((x) => toDate(x.date) >= w.weekStart && toDate(x.date) < end);
     const swims = (data.swims || []).filter((x) => !x.planned && toDate(x.date) >= w.weekStart && toDate(x.date) < end);
     const sets = sum(str.map((x) => x.sets.filter((s) => s.completed && s.setType !== 'warmup').length));
     const rec = (data.measurements || []).filter((m) => m.kind === 'recoveryScore' && toDate(m.measuredAt) >= w.weekStart && toDate(m.measuredAt) < end).map((m) => m.value);
-    return `- Woche ab ${formatDate(w.weekStart)}: ${w.sessions} WHOOP-Workouts (${fmtMin(w.minutes)}; locker ${fmtMin(w.bands.low)}, mittel ${fmtMin(w.bands.moderate)}, hart ${fmtMin(w.bands.high)}), davon Schwimmen ${sw[i].sessions}× ${fmtMin(sw[i].minutes)}${swims.length ? ` (${swims.length} dokumentiert)` : ''}; Kraft ${str.length}× mit ${sets} Arbeitssätzen; Ø Recovery ${rec.length ? `${fmt(mean(rec))} %` : '–'}`;
+    return `- Woche ab ${formatDate(w.weekStart)}: Ausdauer ${w.sessions}× ${fmtMin(w.minutes)} (locker ${fmtMin(w.bands.low)}, mittel ${fmtMin(w.bands.moderate)}, hart ${fmtMin(w.bands.high)}) – davon Schwimmen ${sw[i].sessions}× ${fmtMin(sw[i].minutes)}${swims.length ? ` (${swims.length} dokumentiert)` : ''}, Rad/Ergo/Lauf ${cw[i].sessions}× ${fmtMin(cw[i].minutes)} (hart ${fmtMin(cw[i].bands.high)}); Krafttraining laut WHOOP ${fmtMin(kw[i].minutes)}; Kraft ${str.length}× mit ${sets} Arbeitssätzen; Ø Recovery ${rec.length ? `${fmt(mean(rec))} %` : '–'}`;
   });
   return lines.join('\n');
 }
 
 export function buildPlanPrompt(opts, data, now = new Date()) {
-  const { mode = 'create', goal = '', startDate = null, weeks = 8, swimDays = '', strengthDays = '', sessionMinutes = '', notes = '', plan = null, includeHistory = true } = opts;
+  const { mode = 'create', goal = '', startDate = null, weeks = 8, swimDays = '', strengthDays = '', cardioDays = '', sessionMinutes = '', notes = '', plan = null, includeHistory = true } = opts;
   const profile = data.profile || {};
   const goals = (data.goals || []).filter((g) => toDate(g.competitionDate) >= startOfDay(now)).sort((a, b) => toDate(a.competitionDate) - toDate(b.competitionDate));
   const start = startDate ? startOfWeek(startDate) : startOfWeek(addDays(now, 7));
   const out = [];
   out.push(mode === 'adapt' && plan
-    ? 'Du bist mein Schwimm- und Krafttrainer. Passe meinen bestehenden Trainingsplan an meine Periodisierung, meinen aktuellen Zustand und meine Ziele an.'
-    : 'Du bist mein Schwimm- und Krafttrainer. Erstelle mir einen periodisierten Trainingsplan für Schwimmen und Krafttraining.');
+    ? 'Du bist mein Trainer für Schwimmen, Ausdauer und Kraft. Passe meinen bestehenden Trainingsplan an meine Periodisierung, meinen aktuellen Zustand und meine Ziele an.'
+    : 'Du bist mein Trainer für Schwimmen, Ausdauer und Kraft. Erstelle mir einen periodisierten Trainingsplan für Schwimmen, Ausdauertraining an Land (z. B. Rad, Ergometer, Laufen) und Krafttraining.');
   out.push('', '## Ziel & Rahmen');
   out.push(`- Ziel: ${goal.trim() || plan?.primaryGoal || profile.primaryEvent || '(bitte sinnvoll annehmen)'}`);
   if (profile.primarySport) out.push(`- Sportart: ${profile.primarySport}${profile.primaryEvent ? `, Hauptdisziplin ${profile.primaryEvent}` : ''}${profile.trainingFocus ? `, Fokus ${profile.trainingFocus}` : ''}`);
@@ -44,6 +46,7 @@ export function buildPlanPrompt(opts, data, now = new Date()) {
   out.push(`- Planbeginn: Montag ${formatDate(start)}, Dauer ${weeks} Wochen`);
   if (swimDays) out.push(`- Schwimmeinheiten pro Woche: ${swimDays}`);
   if (strengthDays) out.push(`- Krafteinheiten pro Woche: ${strengthDays}`);
+  if (cardioDays) out.push(`- Ausdauer an Land (Rad, Ergometer, Laufen …) pro Woche: ${cardioDays}`);
   if (sessionMinutes) out.push(`- Typische Dauer pro Einheit: ${sessionMinutes} min`);
   if (notes.trim()) out.push(`- Hinweise: ${notes.trim()}`);
   if (mode === 'adapt' && plan) {
@@ -56,21 +59,26 @@ export function buildPlanPrompt(opts, data, now = new Date()) {
     out.push('', '## Meine letzten 8 Wochen (WHOOP + App)', loadSummary(data, now));
     const sd = strengthDashboard(data, now);
     const figs = KEY_FIGURES.filter((f) => sd.figures[f.id]).map((f) => `${f.label} ${fmt(sd.figures[f.id].value, 2)}`);
-    if (figs.length) out.push(`Kraftwerte (geschätztes 1RM ÷ Körpergewicht): ${figs.join(', ')}`);
+    if (figs.length) out.push(`Kraftwerte der letzten 90 Tage (geschätztes 1RM ÷ Körpergewicht): ${figs.join(', ')}`);
+    const lifts = sd.lifts.filter((l) => l.period || l.own).slice(0, 10).map((l) => `${l.label}: ${l.period ? `${fmt(l.period.e1rm, 1)} kg (90 T)` : ''}${l.all && (!l.period || l.all.e1rm > l.period.e1rm) ? `, Allzeit ${fmt(l.all.e1rm, 1)} kg` : ''}${l.own ? `, eigener Maximalwert ${fmt(l.own.e1rm, 1)} kg` : ''}`.replace(': , ', ': '));
+    if (lifts.length) out.push(`Maximalkraft (1RM): ${lifts.join('; ')}${isNum(sd.bodyWeight) ? ` · Körpergewicht ${fmt(sd.bodyWeight, 1)} kg` : ''}`);
     const routines = (data.routines || []).map((r) => r.name);
     if (routines.length) out.push(`Meine Gym-Routinen in der App: ${routines.join(', ')}`);
   }
   out.push('', '## Herzfrequenz-Zonen (WHOOP, % der max. HF)', 'Z1 50–60 % · Z2 60–70 % · Z3 70–80 % · Z4 80–90 % · Z5 90–100 %. „locker“ = Z1–2, „mittel“ = Z3, „hart“ = Z4–5.');
   out.push('', '## Was du lieferst',
     '- Phasen (Grundlagen, Aufbau, wettkampfspezifisch, Taper, Entlastung) passend zu Wettkampfterminen, Entlastungswochen einplanen.',
-    '- Pro Woche die Zielminuten in den Intensitätsbereichen (locker/mittel/hart) über alle Einheiten – begründet nach meinem Ziel und der Phase.',
-    '- Pro Woche die konkreten Einheiten mit Tag, Art, Dauer, ggf. Metern, Zielbereich und Inhalt; Krafteinheiten gern mit dem Namen meiner Routine.',
+    '- Pro Woche die Zielminuten in den Intensitätsbereichen (locker/mittel/hart) für AKTIVES AUSDAUERTRAINING (Schwimmen + Rad/Ergometer/Laufen usw.; ohne Krafttraining und ohne Alltagsbewegung) – begründet nach meinem Ziel und der Phase. Zusätzlich die Aufteilung nach Sportart (zoneMinutesBySport).',
+    '- Pro Woche einen Kraftschwerpunkt (strengthFocus): z. B. Maximalkraft/Schnellkraft, Intensität in % 1RM, Wiederholungen, RIR, harte Sätze pro Woche je Muskelgruppe – passend zu meinen Maximalkraftwerten.',
+    '- Pro Woche die konkreten Einheiten mit Tag, Art, Dauer, ggf. Metern, Zielbereich und Inhalt. Bei jeder Ausdauereinheit (Schwimmen, Rad, Ergometer, Laufen) die Minuten pro Intensitätsbereich (zoneMinutes). Krafteinheiten gern mit dem Namen meiner Routine und Sätzen × Wdh. @ % 1RM in „notes“.',
     '- Steigere die Belastung nicht sprunghaft gegenüber meinen letzten Wochen (Faustregel: höchstens ca. 10–20 % mehr pro Woche).',
     '', 'Antworte AUSSCHLIESSLICH mit einem JSON-Objekt in diesem Format (keine Erklärungen außerhalb, Begründungen in „notes“):',
     '```json',
     JSON.stringify({ name: 'Planname', primaryGoal: 'Ziel', startDate: dayKey(start), notes: 'kurze Begründung der Periodisierung',
-      weeks: [{ week: 1, phase: 'foundation|development|specific|taper|recovery', focus: 'Schwerpunkt', loadPercent: 90, zoneMinutes: { low: 300, moderate: 30, high: 25 },
-        sessions: [{ day: 'Mo', time: '07:00', kind: 'swimming|strength|recovery', title: 'Titel', durationMinutes: 90, meters: 4000, zone: 'z. B. Z2 + 8×25 Z5', zoneMinutes: { low: 60, moderate: 10, high: 8 }, notes: 'Inhalt', routine: 'Name der Routine (optional)' }] }] }, null, 2),
+      weeks: [{ week: 1, phase: 'foundation|development|specific|taper|recovery', focus: 'Schwerpunkt', loadPercent: 90, zoneMinutes: { low: 360, moderate: 30, high: 30 },
+        zoneMinutesBySport: { swimming: { low: 270, moderate: 25, high: 25 }, cardio: { low: 90, moderate: 5, high: 5 } },
+        strengthFocus: 'z. B. Maximalkraft: 3–5 Wdh. @ 85–90 % 1RM, RIR 2, ca. 8 harte Sätze Beine / 8 Zug / 6 Druck',
+        sessions: [{ day: 'Mo', time: '07:00', kind: 'swimming|cardio|strength|recovery', title: 'Titel, z. B. Rad-Ergometer GA1', durationMinutes: 90, meters: 4000, zone: 'z. B. Z2 + 8×25 Z5', zoneMinutes: { low: 60, moderate: 10, high: 8 }, notes: 'Inhalt', routine: 'Name der Routine (optional)' }] }] }, null, 2),
     '```');
   return out.join('\n');
 }
@@ -99,7 +107,9 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
     const phase = PHASES.includes(w.phase) ? w.phase : 'development';
     if (!PHASES.includes(w.phase)) warnings.push(`Woche ${i + 1}: unbekannte Phase „${w.phase}“ → Aufbau.`);
     periodization.push({ weekNumber: i + 1, startDate: iso(ws), endDate: iso(addDays(ws, 6)), phase, phaseTitle: PHASE_TITLES[phase], focus: String(w.focus || '').slice(0, 200),
-      targetLoadPercent: int(w.loadPercent, 20, 200) ?? 100, isRecoveryWeek: phase === 'recovery', zoneTargets: zones(w.zoneMinutes) });
+      targetLoadPercent: int(w.loadPercent, 20, 200) ?? 100, isRecoveryWeek: phase === 'recovery', zoneTargets: zones(w.zoneMinutes),
+      zoneTargetsBySport: w.zoneMinutesBySport && typeof w.zoneMinutesBySport === 'object' ? { swimming: zones(w.zoneMinutesBySport.swimming || w.zoneMinutesBySport.swim), cardio: zones(w.zoneMinutesBySport.cardio) } : null,
+      strengthFocus: w.strengthFocus ? String(w.strengthFocus).slice(0, 300) : '' });
     for (const s of Array.isArray(w.sessions) ? w.sessions : []) {
       const kind = KIND_ALIASES[String(s.kind || '').toLowerCase()];
       if (!kind) { warnings.push(`Woche ${i + 1}: Einheit „${s.title || '?'}“ ohne gültige Art übersprungen.`); continue; }
