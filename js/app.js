@@ -4,6 +4,7 @@ import { html, icon, toast } from './ui/dom.js';
 import { hydrateCharts } from './ui/charts.js';
 import { routes } from './ui/routes.js';
 import { handleRedirect, autoSync } from './data/whoop.js';
+import { autoSyncHevy } from './data/hevy.js';
 
 const NAV = [
   ['home', 'Home', '#/home'],
@@ -79,11 +80,19 @@ async function boot() {
   if (whoopLogin) {
     toast(whoopLogin.ok ? 'Mit WHOOP verbunden. Die letzten 30 Tage werden abgerufen …' : whoopLogin.message, { error: !whoopLogin.ok, ms: 6000 });
   }
+  hevySync();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hevySync(); });
   autoSync(repo).then((r) => {
     if (r && location.hash.startsWith('#/profile')) render({ scroll: false });
     if (r?.approved) toast(`WHOOP: ${r.approved} neue Werte übernommen.`);
     else if (r?.queuedForReview) toast(`WHOOP: ${r.queuedForReview} neue Werte warten unter Profil → Import auf Freigabe.`, { ms: 5000 });
   }).catch((e) => { console.warn('WHOOP-Abruf', e); if (e.auth || whoopLogin?.ok) toast(e.auth ? 'WHOOP-Anmeldung abgelaufen. Bitte unter Profil → WHOOP neu verbinden.' : `WHOOP: ${e.message}`, { error: true, ms: 6000 }); });
+}
+
+function hevySync() {
+  autoSyncHevy(repo).then((r) => {
+    if (r && (r.added || r.updated || r.replaced || r.deleted)) toast(`Hevy: ${r.added} neue${r.updated + r.replaced ? `, ${r.updated + r.replaced} aktualisierte` : ''} Trainings übernommen.`);
+  }).catch((e) => { console.warn('Hevy-Abruf', e); toast(`Hevy: ${e.message}`, { error: true, ms: 6000 }); });
 }
 
 function registerServiceWorker() {

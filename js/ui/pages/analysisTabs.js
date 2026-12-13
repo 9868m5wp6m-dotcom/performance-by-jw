@@ -1,13 +1,16 @@
 // Analysis tabs: at-a-glance dashboard, strength key figures, heart-rate zones, recovery & sleep.
 import { html, icon, metric, emptyState, noteList, toast, confirmDialog } from '../dom.js';
 import { chart } from '../charts.js';
-import { fmt, isNum, mean, uuid } from '../../core/util.js';
+import { fmt, isNum, mean, uuid, fmtSwimTime, parseSwimTime } from '../../core/util.js';
 import { lastDays, toDate, addDays, dayKey, formatShortDate, inRange, iso, fromDateInput } from '../../core/dates.js';
 import { MEASUREMENT_KINDS, epley } from '../../core/model.js';
 import { strengthDashboard, liftTrend, KEY_FIGURES, LIFTS, MANUAL_LIFTS, STRENGTH_PERIODS } from '../../core/analytics/strength.js';
 import { weeklyZones, intensityDistribution, zonesBySport, planWeekFor, zoneTargetCheck, KIND_LABELS, ZONES } from '../../core/analytics/zones.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
-import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin } from '../zonesView.js';
+import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin, recommendationBlock, zoneGuideBlock } from '../zonesView.js';
+import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
+import { loadSummary, hrvStatus } from '../../core/analytics/load.js';
+import { cssFrom, paceZones, cssFromRaces } from '../../core/analytics/swimPace.js';
 
 const ratio = (v) => (isNum(v) ? fmt(v, 2) : '—');
 const kpi = (label, value, sub = '', href = null) => {
@@ -34,8 +37,7 @@ export function dashboard({ repo }) {
   const weeks = weeklyZones(data.activities, { weeks: 5, endingAt: now, kind: 'endurance' });
   const cur = weeks[weeks.length - 1];
   const dist = intensityDistribution(weeks.slice(0, 4).reduce((acc, w) => acc.map((v, i) => v + w.zones[i]), [0, 0, 0, 0, 0, 0]));
-  const pw = planWeekFor(data.plans, now);
-  const check = zoneTargetCheck(cur, pw?.week?.zoneTargets);
+  const rec = zoneRecommendation(data, now); const ld = loadSummary(data.activities, now); const hv = hrvStatus(data.measurements, now);
   const swimW = weeklyZones(data.activities, { weeks: 5, endingAt: now, kind: 'swim' });
   const v7 = (k) => avgOf(m, k, 7, 0, now); const v28 = (k) => avgOf(m, k, 28, 7, now);
   const latestBW = sd.bodyWeight;
@@ -48,13 +50,15 @@ export function dashboard({ repo }) {
           ${kpi('Ruhepuls', isNum(v7('restingHeartRate')) ? `${fmt(v7('restingHeartRate'))} bpm` : '—', arrow(v7('restingHeartRate'), v28('restingHeartRate'), 0, ' bpm'))}
           ${kpi('Schlaf', isNum(v7('sleepDuration')) ? `${fmt(v7('sleepDuration'), 1)} h` : '—', isNum(v7('sleepNeed')) ? `Bedarf ${fmt(v7('sleepNeed'), 1)} h` : arrow(v7('sleepDuration'), v28('sleepDuration'), 1, ' h'))}
         </div><p class="note">„ggü. davor“ = Durchschnitt der 28 Tage vor dieser Woche.</p></div>
-      <div class="card"><div class="card-head"><h2>${icon('training')} Ausdauer-Intensität · diese Woche</h2><a class="small" href="#/analysis/zones">Details ${icon('chevron', { size: 12 })}</a></div>
+      <div class="card"><div class="card-head"><h2>${icon('training')} Herzfrequenzzonen · diese Woche</h2><a class="small" href="#/analysis/zones">Details ${icon('chevron', { size: 12 })}</a></div>
+        ${recommendationBlock(rec, { compact: true })}
+        <p class="small" style="margin:10px 0 0">Muster der letzten 4 Wochen: <strong>${dist ? dist.model : '—'}</strong>${dist ? ` (${fmt(dist.pct.low)} / ${fmt(dist.pct.moderate)} / ${fmt(dist.pct.high)} % locker / mittel / hart)` : ''}</p></div>
+      <div class="card"><div class="card-head"><h2>${icon('heart')} Belastung</h2><a class="small" href="#/analysis/recovery">Details ${icon('chevron', { size: 12 })}</a></div>
         <div class="kpi-grid">
-          ${kpi('Locker (Z1–2)', fmtMin(cur.bands.low), check ? `Ziel ${fmtMin(check[0].target)}` : '')}
-          ${kpi('Mittel (Z3)', fmtMin(cur.bands.moderate), check ? `Ziel ${fmtMin(check[1].target)}` : '')}
-          ${kpi('Hart (Z4–5)', fmtMin(cur.bands.high), check ? `Ziel ${fmtMin(check[2].target)}` : '')}
-          ${kpi('Muster 4 Wochen', dist ? dist.model : '—', dist ? `${fmt(dist.pct.low)} / ${fmt(dist.pct.moderate)} / ${fmt(dist.pct.high)} %` : 'keine Zonendaten')}
-        </div>${pw && !check ? html`<p class="note">Im aktiven Plan „${pw.plan.name}“ sind für diese Woche keine Zonenziele hinterlegt – lass sie dir unter Training → Plan → „Mit KI anpassen“ erstellen.</p>` : ''}</div>
+          ${kpi('Belastung 7 Tage', ld.enough ? fmt(ld.acute) : '—', 'TRIMP (Puls × Zeit)')}
+          ${kpi('Verhältnis 7 : 28 Tage', ld.enough ? ratio(ld.ratio) : '—', ld.verdict)}
+          ${kpi('HRV 7 Tage', hv.enough ? `${fmt(hv.rolling)} ms` : '—', hv.enough ? hv.label : 'ab 14 Messtagen')}
+        </div></div>
       <div class="card"><div class="card-head"><h2>${icon('strength')} Kraft · beste Werte 12 Wochen</h2><a class="small" href="#/analysis/strength">Details ${icon('chevron', { size: 12 })}</a></div>
         <div class="kpi-grid">
           ${['relSquat', 'relTrap', 'relPull', 'relBench', 'pullPush', 'lowerUpper'].map((id) => { const f = KEY_FIGURES.find((x) => x.id === id); const v = sd.figures[id]; return kpi(f.label, ratio(v?.value), v?.tier ? v.tier : arrow(v?.value, sd.figuresPrev[id]?.value)); })}
@@ -174,8 +178,7 @@ export function zonesTab({ repo, params }) {
   const last4 = weeks.slice(-5, -1);
   const zones4 = last4.reduce((acc, w) => acc.map((v, i) => v + w.zones[i]), [0, 0, 0, 0, 0, 0]);
   const dist = intensityDistribution(zones4);
-  const pw = kind === 'endurance' ? planWeekFor(data.plans, now) : null;
-  const check = zoneTargetCheck(cur, pw?.week?.zoneTargets);
+  const rec = zoneRecommendation(data, now);
   const bySport = zonesBySport(data.activities, { start: addDays(now, -27), end: now });
   const maxHR = repo.setting('whoopBody')?.maxHeartRate;
   const q = (k, v) => `#/analysis/zones?${new URLSearchParams({ kind, weeks: n, [k]: v })}`;
@@ -185,9 +188,10 @@ export function zonesTab({ repo, params }) {
         <div class="field"><label for="z-kind">Sportart</label><select class="input" id="z-kind">${Object.entries(KIND_LABELS).map(([k, l]) => html`<option value="${k}" ${k === kind ? html`selected` : ''}>${l}</option>`)}</select></div>
         <div class="field"><label for="z-weeks">Zeitraum</label><select class="input" id="z-weeks">${[8, 12, 26].map((w) => html`<option value="${w}" ${w === n ? html`selected` : ''}>${w} Wochen</option>`)}</select></div>
       </div>
-      <div class="card"><h2>Diese Woche${check ? html` · Ziel aus „${pw.plan.name}“` : ''}</h2>
-        ${check ? targetRows(check) : html`<div class="kpi-grid">${kpi('Locker (Z1–2)', fmtMin(cur.bands.low))}${kpi('Mittel (Z3)', fmtMin(cur.bands.moderate))}${kpi('Hart (Z4–5)', fmtMin(cur.bands.high))}${kpi('Einheiten', fmt(cur.sessions), fmtMin(cur.minutes))}</div>
-          <p class="note">${kind === 'endurance' ? '' : 'Wochenziele gelten für „Ausdauer“ (Schwimmen + Rad, Ergo & Lauf, ohne Kraft und Alltagsbewegung). '}Wochenziele pro Intensität kommen aus deinem Trainingsplan. Unter Training → Plan → „Mit KI anpassen“ lässt du sie dir passend zu Ziel und Periodisierung erstellen.</p>`}</div>
+      ${kind === 'endurance' ? html`<div class="card"><h2>Empfehlung diese Woche</h2>${recommendationBlock(rec)}</div>`
+        : html`<div class="card"><h2>Diese Woche · ${KIND_LABELS[kind]}</h2><div class="kpi-grid">${kpi('Locker (Z1–2)', fmtMin(cur.bands.low))}${kpi('Mittel (Z3)', fmtMin(cur.bands.moderate))}${kpi('Hart (Z4–5)', fmtMin(cur.bands.high))}${kpi('Einheiten', fmt(cur.sessions), fmtMin(cur.minutes))}</div>
+          <p class="note">Empfehlung und Wochenziele gelten für „Ausdauer“ (Schwimmen + Rad, Ergo & Lauf).</p></div>`}
+      <div class="card" id="zonen-erklaert"><details ${params.query.guide ? html`open` : ''} class="guide-wrap"><summary><h2 style="display:inline">Zonen erklärt</h2></summary><div style="margin-top:12px">${zoneGuideBlock()}</div></details></div>
       <div class="card"><h2>Minuten pro Intensität und Woche</h2>
         ${weeks.some((w) => w.sessions) ? weeklyBandBars(weeks, { targetFor: kind === 'endurance' ? (w) => planWeekFor(data.plans, w.weekStart)?.week?.zoneTargets : null }) : emptyState('Noch keine WHOOP-Workouts mit Zonendaten. Profil → WHOOP → „Letzte 90 Tage abrufen“.')}
         <p class="note">Gestrichelte Linie = Wochenziel aus dem Plan (Summe). Grundlage: WHOOP-Zonen nach % deiner max. Herzfrequenz${isNum(maxHR) ? ` (WHOOP: ${maxHR} bpm)` : ''}.</p></div>
@@ -215,9 +219,28 @@ export function recoveryTab({ repo, params }) {
   const v = (k, d, off = 0) => avgOf(m, k, d, off, now);
   const unitOf = (k) => MEASUREMENT_KINDS[k].unit;
   const digits = (k) => (unitOf(k) === 'h' ? 1 : 0);
+  const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now);
   return {
     html: html`
       <div class="chips" style="margin-bottom:12px">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>
+      <div class="card"><h2>HRV im Verhältnis zu deinem Normalbereich</h2>
+        ${hv.enough ? html`<p class="state"><i class="band-dot ${hv.status === 'below' ? 'band-high' : 'band-low'}"></i>Ø 7 Tage ${fmt(hv.rolling)} ms – ${hv.label}</p>
+          <p class="small muted" style="margin:4px 0 0">Normalbereich ${fmt(hv.low)}–${fmt(hv.high)} ms (deine letzten ${hv.days} Messtage) · Schwankung (CV) ${fmt(hv.cv, 1)} %</p>
+          <p class="note">${hv.status === 'below' ? 'Mehrere Tage unter dem Normalbereich deuten auf hohe Belastung, wenig Schlaf, Stress oder beginnende Krankheit hin – Intensität reduzieren, Erholung priorisieren.' : hv.status === 'above' ? 'Über dem Normalbereich: meist gute Erholung. Nach sehr harten Phasen kann ein ungewöhnlich hoher Wert aber auch Erschöpfung anzeigen – mit Ruhepuls und Gefühl abgleichen.' : 'Im Normalbereich: dein Körper verarbeitet die Belastung gut.'} Ein einzelner Tag sagt wenig – entscheidend ist der 7-Tage-Schnitt (Empfehlung des Australian Institute of Sport, Plews et al.).</p>`
+          : html`<p class="muted small">Ab 14 Tagen HRV-Daten (WHOOP) siehst du hier deinen persönlichen Normalbereich.</p>`}</div>
+      <div class="card"><h2>Trainingsbelastung</h2>
+        <div class="kpi-grid">
+          ${kpi('Letzte 7 Tage', ld.enough ? fmt(ld.acute) : '—', 'TRIMP')}
+          ${kpi('Ø pro Woche (28 T)', ld.enough ? fmt(ld.chronic) : '—', 'TRIMP')}
+          ${kpi('Verhältnis 7 : 28', ld.enough ? ratio(ld.ratio) : '—', 'üblich 0,8–1,3')}
+          ${kpi('Monotonie', ld.enough && isNum(ld.monotony) ? fmt(ld.monotony, 1) : '—', 'über 2 = zu gleichförmig')}
+        </div>
+        <p class="small" style="margin:10px 0 0">${ld.verdict}</p>
+        ${chart({ type: 'bar', series: [{ name: 'TRIMP', points: ld.daily.map((d) => ({ x: d.day, y: Math.round(d.load) })) }], ariaLabel: 'Tägliche Trainingsbelastung (TRIMP), letzte 28 Tage', height: 150 })}
+        <details class="why"><summary>Was ist das?</summary><ul class="plain small">
+          <li><strong>TRIMP</strong> (Edwards): Minuten in jeder Herzfrequenzzone × Zonengewicht 1–5. Eine Stunde locker in Z2 ≈ 120, eine harte Stunde deutlich mehr. Gilt für alle WHOOP-Workouts inkl. Kraft.</li>
+          <li><strong>Verhältnis 7 : 28 Tage</strong>: Belastung der letzten Woche im Vergleich zum Wochenschnitt der letzten 4 Wochen. Deutlich über 1,3–1,5 = sprunghafte Steigerung. Wissenschaftlich umstritten, als Warnsignal aber nützlich.</li>
+          <li><strong>Monotonie</strong> (Foster): Durchschnitt ÷ Streuung der Tagesbelastung. Hohe Monotonie bei hoher Last (alle Tage gleich hart) gilt als Risiko – besser harte und leichte Tage abwechseln.</li></ul></details></div>
       <div class="card"><h2>Ø 7 Tage vs. 28 Tage davor</h2>
         <div class="table-wrap"><table><thead><tr><th>Wert</th><th class="num">7 Tage</th><th class="num">28 Tage davor</th></tr></thead>
           <tbody>${['recoveryScore', 'hrv', 'restingHeartRate', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepDuration', 'sleepNeed', 'sleepDebt', 'sleepQuality', 'sleepEfficiency', 'sleepConsistency', 'sleepDisturbances', 'strain', 'caloriesExpended'].filter((k) => isNum(v(k, 7)) || isNum(v(k, 28, 7))).map((k) => html`<tr><td>${MEASUREMENT_KINDS[k].label}</td><td class="num">${fmt(v(k, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td><td class="num">${fmt(v(k, 28, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td></tr>`)}</tbody></table></div>
@@ -230,3 +253,35 @@ export function recoveryTab({ repo, params }) {
 }
 
 export { formatShortDate, toDate };
+
+// ---------- Critical Swim Speed ----------
+export function cssCard({ repo }) {
+  const data = repo.snapshot();
+  const saved = repo.setting('cssTest');
+  const fromRaces = cssFromRaces(data.races);
+  const src = saved && isNum(saved.t200) && isNum(saved.t400) ? saved : fromRaces;
+  const c = src ? cssFrom(src.t200, src.t400) : null;
+  const zones = c ? paceZones(c.pace100) : [];
+  const t = (sec) => (isNum(sec) ? fmtSwimTime(sec) : '—');
+  return {
+    html: html`<div class="card"><h2>Schwimmtempo-Zonen (CSS)</h2>
+      ${c ? html`<p class="state">CSS ${t(c.pace100)} / 100 m</p>
+        <p class="small muted" style="margin:2px 0 8px">Aus 200 m ${t(src.t200)} und 400 m ${t(src.t400)}${saved ? ` · Test vom ${formatShortDate(saved.date)}` : ' · aus deinen Wettkampf-/Testzeiten'}</p>
+        <ul class="list">${zones.map((z) => html`<li class="list-item"><div class="li-main"><div class="li-title"><i class="band-dot band-${z.band}"></i> ${z.name}</div><div class="li-sub">${z.use}</div></div><div class="li-value">${z.min ? `${t(z.min)}–${t(z.max)}` : `< ${t(z.max)}`}</div></li>`)}</ul>`
+        : html`<p class="muted small">Schwimm einmal 400 m und (nach voller Erholung) 200 m Freistil so schnell wie gleichmäßig möglich und trag beide Zeiten ein. Daraus berechnet die App dein Schwellentempo und Tempo-Zonen pro 100 m.</p>`}
+      <form id="css-form" class="field-row" style="margin-top:10px" novalidate>
+        <div class="field"><label for="css-400">400 m</label><input class="input" id="css-400" name="t400" placeholder="z. B. 4:52" inputmode="decimal" value="${saved ? fmtSwimTime(saved.t400) : ''}" autocomplete="off"></div>
+        <div class="field"><label for="css-200">200 m</label><input class="input" id="css-200" name="t200" placeholder="z. B. 2:18" inputmode="decimal" value="${saved ? fmtSwimTime(saved.t200) : ''}" autocomplete="off"></div>
+        <button class="btn primary" type="submit" style="align-self:end">Speichern</button>
+      </form>
+      <p class="note">CSS (Critical Swim Speed) ≈ Tempo an der Laktatschwelle; gut zum Steuern im Wasser, wo die Herzfrequenz weniger aussagt. Alle 6–8 Wochen neu testen. Tempo-Zonen sind Richtwerte aus der Trainingspraxis.</p></div>`,
+    bind(view) {
+      view.querySelector('#css-form')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault(); const f = ev.target;
+        const t400 = parseSwimTime(f.t400.value); const t200 = parseSwimTime(f.t200.value);
+        if (!cssFrom(t200, t400)) return toast('Bitte beide Zeiten eintragen (Format 4:52 bzw. 2:18). Die 400-m-Zeit muss ca. 1,6–2,6× die 200-m-Zeit sein.', { error: true });
+        await repo.saveSetting('cssTest', { t200, t400, date: iso(new Date()) }); toast('CSS gespeichert.');
+      });
+    }
+  };
+}

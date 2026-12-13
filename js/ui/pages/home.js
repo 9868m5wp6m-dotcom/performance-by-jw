@@ -13,7 +13,8 @@ import { reportDue } from '../../core/aiReport.js';
 import { readiness } from '../../core/analytics/readiness.js';
 import { weeklyZones, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
 import { PLANNED_KIND } from '../../core/model.js';
-import { fmtMin, targetRows } from '../zonesView.js';
+import { recommendationBlock } from '../zonesView.js';
+import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 
 function greeting(now) {
   const h = now.getHours();
@@ -57,57 +58,60 @@ export function renderHome(view, { repo }) {
   const pw = planWeekFor(data.plans, now);
   const activePlan = pw?.plan || data.plans.find((p) => p.status === 'active') || null;
   const todaySessions = activePlan ? activePlan.sessions.filter((x) => dayKey(x.date) === dayKey(now)).sort((a, b) => toDate(a.date) - toDate(b.date)) : [];
-  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
 
+
+  const rec = zoneRecommendation(data, now);
 
   view.innerHTML = String(html`
-    <h1 class="sr-only">Home</h1>
+    <header class="home-head"><div><h1>${greeting(now)}${profile.displayName ? `, ${profile.displayName}` : ''}</h1><p class="muted small">${formatLongDate(now)}</p></div><div class="brand-logo small" aria-label="Performance by JW">JW</div></header>
     ${demoBanner(repo)}
-    <section class="banner" aria-label="Performance by JW">
-      <div class="brand-mark"><div class="brand-logo">JW</div><div><div class="brand-name">Performance <span>by JW</span></div><div class="brand-sub">Your Personal Athlete OS</div></div></div>
-      <div class="banner-meta"><span>${greeting(now)}${profile.displayName ? `, ${profile.displayName}` : ''}</span><span aria-hidden="true">·</span><span>${formatLongDate(now)}</span></div>
-    </section>
     ${storageBanner(repo)}
     ${!totalRecords && repo.mode === 'real' ? html`
-      <div class="card"><h2>${icon('sparkle')} Willkommen</h2>
+      <section class="section"><h2>${icon('sparkle')} Willkommen</h2>
         <p class="muted small">Alle Daten bleiben ausschließlich in diesem Browser auf deinem Gerät. Es gibt kein Konto und keinen Server.</p>
-        <div class="btn-row"><a class="btn primary" href="#/profile/edit">Profil einrichten</a><a class="btn" href="#/training/swim/new">Erste Einheit erfassen</a><a class="btn" href="#/profile/import">Daten importieren</a><a class="btn ghost" href="#/profile/demo">Beispieldaten ansehen</a></div>
-      </div>` : ''}
+        <div class="btn-row"><a class="btn primary" href="#/profile/edit">Profil einrichten</a><a class="btn" href="#/profile/whoop">WHOOP verbinden</a><a class="btn" href="#/profile/import">Daten importieren</a></div>
+      </section>` : ''}
     ${liveBanner(repo)}
     ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p><a class="btn small primary" href="${r.href}">${r.action}</a></div></div>`)}
 
-    ${todayCard(data, rd, todaySessions, activePlan, zw)}
-    <div class="card">
-      <div class="card-head"><h2>Schnell erfassen</h2></div>
-      <div class="fab-row">
-        <a class="btn" href="#/training/swim/new?from=home">${icon('swim')}Schwimmen</a>
-        <a class="btn" href="#/live?from=home">${icon('strength')}Kraft</a>
-        <a class="btn" href="#/recovery/checkin?from=home">${icon('heart')}${todayCheck ? 'Check-in ändern' : 'Check-in'}</a>
-        <a class="btn" href="#/nutrition/meal/new?from=home">${icon('food')}Mahlzeit</a>
-        <a class="btn" href="#/body/new?from=home">${icon('scale')}Gewicht</a>
-        <a class="btn" href="#/training/races/new?from=home">${icon('trophy')}Zeit</a>
-      </div>
+    ${todaySection(rd, todaySessions, activePlan)}
+    <section class="section"><div class="card-head"><h2>Herzfrequenzzonen diese Woche</h2><a class="small" href="#/analysis/zones">Details ${icon('chevron', { size: 12 })}</a></div>
+      ${recommendationBlock(rec, { compact: true })}
+      <p class="small" style="margin:8px 0 0"><a href="#/analysis/zones?guide=1">Was bedeuten die Zonen?</a></p>
+    </section>
+
+    <div class="quick-row" role="group" aria-label="Schnell erfassen">
+      <a class="pill" href="#/live?from=home">${icon('strength')}Kraft starten</a>
+      <a class="pill" href="#/training/strength/import">${icon('upload')}Hevy-Text</a>
+      <a class="pill" href="#/recovery/checkin?from=home">${icon('heart')}${todayCheck ? 'Check-in ändern' : 'Check-in'}</a>
+      <a class="pill" href="#/training/swim/new?from=home">${icon('swim')}Extra-Schwimmen</a>
+      <a class="pill" href="#/nutrition/meal/new?from=home">${icon('food')}Mahlzeit</a>
+      <a class="pill" href="#/body/new?from=home">${icon('scale')}Gewicht</a>
+      <a class="pill" href="#/training/races/new?from=home">${icon('trophy')}Zeit</a>
     </div>
 
-    <nav class="tiles" aria-label="Bereiche">
-      ${tile('#/training', 'training', 'Training', `${week.currentWeek.sessionCount} Schwimm- · ${week.currentWeek.strengthWorkoutCount} Krafteinheiten diese Woche`)}
-      ${tile('#/recovery', 'heart', 'Recovery', todayCheck ? 'Check-in heute erledigt' : 'Check-in heute offen')}
-      ${tile('#/nutrition', 'food', 'Ernährung', `${week.currentWeekLoggedNutritionDays} Tage protokolliert`)}
-      ${tile('#/body', 'body', 'Körper', bodyLine(latest('bodyWeight')))}
-      ${tile('#/training/races', 'trophy', 'Wettkampf', next ? `${next.daysUntilCompetition} Tage bis ${next.goal.competitionName}` : `${data.races.length} Ergebnisse`)}
-    </nav>
+    ${next ? html`<a class="section row-link" href="#/training/races"><div class="li-main"><div class="eyebrow">Nächster Wettkampf · noch ${next.daysUntilCompetition} Tage</div><div class="li-title">${next.goal.competitionName}</div>
+      <div class="li-sub">${next.goal.event} · Ziel ${fmtSwimTime(next.goal.targetSeconds)} s${next.officialPersonalBest ? ` · Bestzeit ${fmtSwimTime(next.officialPersonalBest.timeSeconds)} s` : ''}${isNum(next.secondsToTarget) ? ` · ${fmt(next.secondsToTarget, 2)} s fehlen` : ''}</div></div><span class="chev">${icon('chevron')}</span></a>` : ''}
 
-    ${next ? html`<div class="card"><div class="card-head"><h2>${icon('target')} Nächstes Wettkampfziel</h2><a class="small" href="#/analysis/races">Analyse</a></div>
-      <div class="row-between"><div><div class="li-title">${next.goal.competitionName}</div><div class="li-sub">${next.goal.event} · ${next.goal.course === '50m' ? '50-m-Becken' : '25-m-Becken'} · ${formatDate(next.goal.competitionDate)}</div></div><div class="hero-number" style="font-size:1.8rem">${next.daysUntilCompetition}<span class="muted small"> Tage</span></div></div>
-      <div class="metrics" style="margin-top:10px">${metric('Zielzeit', fmtSwimTime(next.goal.targetSeconds), { unit: 's' })}${metric('Offizielle Bestzeit', next.officialPersonalBest ? fmtSwimTime(next.officialPersonalBest.timeSeconds) : '—', { unit: 's', sub: next.officialPersonalBest ? formatDate(next.officialPersonalBest.date) : 'kein offizielles Ergebnis' })}${metric('Abstand zum Ziel', isNum(next.secondsToTarget) ? fmt(next.secondsToTarget, 2) : '—', { unit: 's' })}${metric('Phase', next.phaseTitle)}</div>
-    </div>` : ''}
-
-    <div class="card"><div class="card-head"><h2>${icon('coach')} Coach-Hinweise</h2><a class="small" href="#/coach">Alle</a></div>
-      ${recs.length ? recs.map((r) => html`<div class="list-item"><div class="li-main"><div class="li-title">${r.title}</div><div class="li-sub">${CATEGORY_LABELS[r.category]} · Priorität ${PRIORITY_LABELS[r.priority]} · ${r.observation}</div></div></div>`)
-        : html`<p class="muted small">Für die letzten 14 Tage gibt es keine regelbasierten Hinweise. Das bedeutet nur, dass keine definierte Schwelle überschritten wurde.</p>`}
-    </div>
-
+    ${recs.length ? html`<section class="section"><div class="card-head"><h2>Hinweise</h2><a class="small" href="#/coach">Alle</a></div>
+      ${recs.map((r) => html`<div class="list-item"><div class="li-main"><div class="li-title" style="white-space:normal">${r.title}</div><div class="li-sub" style="white-space:normal">${r.observation}</div></div></div>`)}</section>` : ''}
   `);
+}
+
+function todaySection(rd, sessions, plan) {
+  const pct = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))} %` : '');
+  const cls = { high: 'good', medium: 'accent', low: 'warn' }[rd.level] || '';
+  return html`<section class="section today">
+    <div class="card-head"><h2>Heute</h2>${rd.level ? html`<span class="badge ${cls}">${rd.label}</span>` : ''}</div>
+    <a class="stat-strip" href="#/analysis/recovery">
+      <span><b>${rd.rec ? `${fmt(rd.rec.value)} %` : '—'}</b><small>Recovery</small></span>
+      <span><b>${rd.hrv ? fmt(rd.hrv.value) : '—'}</b><small>HRV ms${isNum(rd.hrvDelta) ? ` · ${pct(rd.hrvDelta)}` : ''}</small></span>
+      <span><b>${rd.rhr ? fmt(rd.rhr.value) : '—'}</b><small>Ruhepuls${isNum(rd.rhrDelta) ? ` · ${rd.rhrDelta > 0 ? '+' : rd.rhrDelta < 0 ? '−' : '±'}${fmt(Math.abs(rd.rhrDelta))}` : ''}</small></span>
+      <span><b>${rd.sleep ? `${fmt(rd.sleep.value, 1)} h` : '—'}</b><small>Schlaf${rd.need ? ` / ${fmt(rd.need.value, 1)}` : ''}</small></span>
+    </a>
+    <p class="small" style="margin:10px 0 0">${rd.advice}${rd.reasons.length ? html` <span class="muted">(${rd.reasons.join(' · ')})</span>` : ''}</p>
+    ${sessions.length ? html`<ul class="list" style="margin-top:6px">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title}</div><div class="li-sub">Geplant · ${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
+  </section>`;
 }
 
 function tile(href, ic, title, value) {
@@ -128,21 +132,3 @@ function liveBanner(repo) {
   return html`<div class="banner-strip live-banner">${icon('strength')}<div class="grow"><strong>${live.name || 'Krafttraining'} läuft seit ${min} min</strong><p class="muted small">${st.done} Sätze abgehakt · ${fmt(st.volume)} kg Volumen</p><a class="btn small primary" href="#/live?from=home">Fortsetzen</a></div></div>`;
 }
 
-function todayCard(data, rd, sessions, plan, zw) {
-  const pct = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))} %` : '');
-  const cls = { high: 'good', medium: 'accent', low: 'warn' }[rd.level] || '';
-  const check = zoneTargetCheck(zw, planWeekFor(data.plans, new Date())?.week?.zoneTargets);
-  return html`<div class="card"><div class="card-head"><h2>${icon('heart')} Heute</h2>${rd.level ? html`<span class="badge ${cls}">${rd.label}</span>` : ''}</div>
-    <div class="kpi-grid">
-      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Recovery</span><span class="kpi-value">${rd.rec ? `${fmt(rd.rec.value)} %` : '—'}</span><span class="kpi-sub">WHOOP</span></a>
-      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">HRV</span><span class="kpi-value">${rd.hrv ? `${fmt(rd.hrv.value)} ms` : '—'}</span><span class="kpi-sub">${isNum(rd.hrvDelta) ? `${pct(rd.hrvDelta)} ggü. Normalwert` : 'Normalwert ab 5 Tagen'}</span></a>
-      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Ruhepuls</span><span class="kpi-value">${rd.rhr ? `${fmt(rd.rhr.value)}` : '—'}<small> bpm</small></span><span class="kpi-sub">${isNum(rd.rhrDelta) ? `${rd.rhrDelta > 0 ? '+' : rd.rhrDelta < 0 ? '−' : '±'}${fmt(Math.abs(rd.rhrDelta))} bpm ggü. Normal` : ''}</span></a>
-      <a class="kpi" href="#/analysis/recovery" style="color:inherit"><span class="kpi-label">Schlaf</span><span class="kpi-value">${rd.sleep ? `${fmt(rd.sleep.value, 1)} h` : '—'}</span><span class="kpi-sub">${rd.need ? `Bedarf ${fmt(rd.need.value, 1)} h` : ''}</span></a>
-    </div>
-    <p class="small" style="margin:10px 0 0">${rd.advice}${rd.reasons.length ? html` <span class="muted">(${rd.reasons.join(' · ')})</span>` : ''}</p>
-    ${sessions.length ? html`<h3>Geplant heute</h3><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title}</div><div class="li-sub">${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}${x.routineName ? ` · Routine ${x.routineName}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
-    <h3>Woche: Ausdauer-Intensität${check ? ' vs. Ziel' : ''}</h3>
-    ${check ? targetRows(check) : html`<p class="small" style="margin:0">Locker ${fmtMin(zw.bands.low)} · Mittel ${fmtMin(zw.bands.moderate)} · Hart ${fmtMin(zw.bands.high)} <a href="#/training">Woche ansehen</a></p>`}
-    <p class="note">Tagesform = Orientierung aus Recovery, HRV und Ruhepuls im Vergleich zu deinem 28-Tage-Normalwert, Schlaf und Check-in – keine medizinische Bewertung.</p>
-  </div>`;
-}

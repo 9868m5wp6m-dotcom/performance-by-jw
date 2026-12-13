@@ -349,3 +349,40 @@ body.live-mode .main { padding-bottom: calc(110px + var(--safe-b)); }
 .max-grid > div { background: var(--surface-2); border-radius: 10px; padding: 6px 8px; display: grid; gap: 1px; min-width: 0; }
 .max-grid strong { font-variant-numeric: tabular-nums; font-size: 0.95rem; }
 .max-grid .kpi-label { font-size: 0.7rem; color: var(--text-secondary); }
+
+/* ---------- v1.8: calmer, flatter look ---------- */
+.card { border-color: transparent; border-radius: 20px; }
+.kpi, .metric { background: none; padding: 2px 0; border-radius: 0; }
+.kpi-grid { gap: 14px 18px; }
+.max-grid > div { background: none; border-left: 2px solid var(--border); border-radius: 0; padding: 0 0 0 8px; }
+.section { padding: 4px 2px 18px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+.section h2 { font-size: 1.02rem; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.section .card-head h2 { margin: 0; }
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 16px; }
+.home-head h1 { font-size: 1.5rem; margin: 0; letter-spacing: -0.02em; }
+.home-head p { margin: 2px 0 0; }
+.brand-logo.small { width: 34px; height: 34px; font-size: 0.85rem; box-shadow: none; }
+.stat-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; color: inherit; }
+.stat-strip span { display: grid; gap: 2px; min-width: 0; }
+.stat-strip b { font-size: 1.3rem; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.stat-strip small { font-size: 0.7rem; color: var(--text-secondary); overflow-wrap: anywhere; }
+.quick-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px 18px; padding: 2px 16px; }
+.quick-row::-webkit-scrollbar { display: none; }
+.pill { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border-radius: 999px; background: var(--surface-1); color: var(--text-primary); font-weight: 600; font-size: 0.88rem; white-space: nowrap; }
+.pill .ic { width: 16px; height: 16px; color: var(--accent-strong); }
+.row-link { display: flex; align-items: center; gap: 10px; color: inherit; }
+.rec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.today-advice { display: grid; gap: 2px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 0.88rem; }
+.today-advice.easy, .today-advice.done { background: rgba(10, 172, 35, 0.12); }
+.why { margin-top: 10px; }
+.why summary, .guide summary { cursor: pointer; color: var(--accent-strong); font-size: 0.88rem; font-weight: 600; }
+ul.plain { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.guide { display: grid; gap: 12px; }
+.guide-row { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.guide-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
+@keyframes pbjw-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+#view > * { animation: pbjw-in 0.18s ease both; }
+@media (prefers-reduced-motion: reduce) { #view > * { animation: none; } }
+ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
+.linkish { background: none; border: 0; padding: 0; color: var(--accent-strong); font: inherit; cursor: pointer; text-decoration: underline; }

@@ -4,7 +4,8 @@
 import { html, raw } from './dom.js';
 import { fmt, isNum } from '../core/util.js';
 import { formatShortDate } from '../core/dates.js';
-import { BANDS, ZONES } from '../core/analytics/zones.js';
+import { BANDS, ZONES, zoneTargetCheck } from '../core/analytics/zones.js';
+import { ZONE_GUIDE, ZONE_NOTES } from '../core/analytics/zonePlan.js';
 
 const BAND_KEYS = Object.keys(BANDS);
 export const fmtMin = (m) => { if (!isNum(m)) return '—'; const t = Math.round(m); return t >= 90 ? `${fmt(Math.floor(t / 60))} h ${String(t % 60).padStart(2, '0')}` : `${fmt(t)} min`; };
@@ -50,6 +51,28 @@ export function targetRows(check) {
 export function zoneMinutesTable(zones) {
   const max = Math.max(1, ...zones);
   return html`<div class="zone-bars" role="table" aria-label="Minuten pro Herzfrequenz-Zone">${ZONES.map((z, i) => html`<div class="zone-row" role="row"><span role="cell" class="small">${z.label} · ${z.range}</span><span class="zone-track" role="cell"><span class="zone-fill" style="width:${Math.round((zones[i] / max) * 100)}%"></span></span><span role="cell" class="small num">${fmtMin(zones[i])}</span></div>`)}</div>`;
+}
+
+/** Weekly zone recommendation: target vs. done per band, source, today's advice, reasons. */
+export function recommendationBlock(rec, { compact = false } = {}) {
+  const check = zoneTargetCheck({ bands: rec.done }, rec.targets);
+  const tot = (b) => (b.low || 0) + (b.moderate || 0) + (b.high || 0);
+  return html`<div class="zrec">
+    <div class="rec-head"><span class="eyebrow">${rec.source === 'plan' ? 'Ziel aus deinem Plan' : 'Empfehlung der App'} · ${rec.phaseTitle}</span><span class="small muted">${fmtMin(tot(rec.done))} von ${fmtMin(tot(rec.targets))}</span></div>
+    ${targetRows(check)}
+    <div class="today-advice ${rec.today.kind}"><strong>${rec.today.title}</strong><span>${rec.today.text}</span></div>
+    ${compact ? '' : html`
+      ${rec.perSport ? html`<p class="small" style="margin:10px 0 0">Aufteilung: Schwimmen ${fmtMin(tot(rec.perSport.swim || {}))} · Rad, Ergo & Lauf ${fmtMin(tot(rec.perSport.cardio || {}))}${rec.perSport.fromPlan ? ' (aus dem Plan)' : ' (nach deinem bisherigen Verhältnis)'}</p>` : ''}
+      <details class="why"><summary>Warum diese Zahlen?</summary><ul class="plain">${rec.reasons.map((r) => html`<li>${r}</li>`)}<li>${rec.distribution.why} Verteilung ca. ${Math.round(rec.distribution.low * 100)} / ${Math.round(rec.distribution.moderate * 100)} / ${Math.round(rec.distribution.high * 100)} % (locker / mittel / hart).</li><li>Gezählt wird aktives Ausdauertraining (Schwimmen + Rad, Ergo & Lauf), nicht Krafttraining und Alltagsbewegung.</li></ul></details>`}
+  </div>`;
+}
+
+/** What the zones mean, with talk test / RPE and examples. */
+export function zoneGuideBlock() {
+  return html`<div class="guide">${ZONE_GUIDE.map((z) => html`<div class="guide-row"><div class="guide-title"><i class="band-dot band-${z.band}"></i><strong>${z.name} · ${z.zones}</strong><span class="muted small">${z.pct}</span></div>
+      <p class="small" style="margin:4px 0">${z.what}</p>
+      <p class="tiny muted" style="margin:0">Gefühl: ${z.talk} · ${z.rpe}<br>${z.examples}</p></div>`)}
+    <ul class="plain small muted" style="margin-top:10px">${ZONE_NOTES.map((n) => html`<li>${n}</li>`)}</ul></div>`;
 }
 
 export { raw };

@@ -9,7 +9,7 @@ import { performanceInsights, strengthLabel, EXPLORER_METRICS, performanceExplor
 import { racePerformance, sprintPerformance, competitionPreparation } from '../../core/analytics/race.js';
 import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
-import { dashboard, strengthTab, zonesTab, recoveryTab } from './analysisTabs.js';
+import { dashboard, strengthTab, zonesTab, recoveryTab, cssCard } from './analysisTabs.js';
 
 const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung']];
 // Second level inside a tab; the tab stays highlighted.
@@ -50,8 +50,8 @@ function overviewTab(ctx) {
 }
 
 function swimTab(ctx) {
-  const a = swimProgress(ctx); const b = races(ctx);
-  return { html: html`${b.html}${a.html}`, bind(view) { a.bind(view); b.bind(view); } };
+  const a = swimProgress(ctx); const b = races(ctx); const c = cssCard(ctx);
+  return { html: html`${c.html}${b.html}${a.html}`, bind(view) { a.bind(view); b.bind(view); c.bind(view); } };
 }
 
 function swimProgress({ repo, params }) {

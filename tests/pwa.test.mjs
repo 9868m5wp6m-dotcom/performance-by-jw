@@ -28,13 +28,16 @@ test('manifest is valid and its icons exist', () => {
 
 test('no external URLs, CDNs, trackers or API keys in app code', () => {
   // Only the WHOOP connection may name external hosts: WHOOP's sign-in page and API, and the app's own Pages origin.
+  // The Worker may also name the Hevy API; the app's Hevy files only talk to the user's Worker.
   const WHOOP_FILES = ['js/data/whoop.js', 'whoop/worker.js'];
+  const HEVY_FILES = ['js/data/hevy.js', 'js/core/import/hevy.js', 'js/ui/pages/hevy.js'];
   for (const f of appFiles.filter((x) => /\.(js|html|css)$/.test(x))) {
     let s = readFileSync(join(root, f), 'utf8');
     if (WHOOP_FILES.includes(f)) s = s.replace(/https:\/\/api\.prod\.whoop\.com|https:\/\/9868m5wp6m-dotcom\.github\.io/g, '');
+    if (f === 'whoop/worker.js') s = s.replace(/https:\/\/api\.hevyapp\.com/g, '');
     assert.ok(!/https?:\/\/(?!localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i.test(s.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')), `external URL in ${f}`);
     if (!WHOOP_FILES.includes(f)) assert.ok(!/fetch\(\s*['"`]http/i.test(s), `remote fetch in ${f}`);
-    assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js') || WHOOP_FILES.includes(f) || f.endsWith('pages/whoop.js'), `possible secret in ${f}`);
+    assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js') || WHOOP_FILES.includes(f) || HEVY_FILES.includes(f) || f.endsWith('pages/whoop.js'), `possible secret in ${f}`);
   }
 });
 

@@ -3,7 +3,8 @@ import { html, icon, metric, emptyState, segmented, topbar, noteList, changeText
 import { chart, progress } from '../charts.js';
 import { fmt, fmtSwimTime, isNum, mean, sum } from '../../core/util.js';
 import { weeklyZones, intensityDistribution, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
-import { weeklyBandBars, distributionBlock, fmtMin, targetRows } from '../zonesView.js';
+import { weeklyBandBars, distributionBlock, fmtMin, targetRows, recommendationBlock } from '../zonesView.js';
+import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 import { formatDate, formatWeekdayDate, lastDays, toDate, startOfWeek, addDays, inRange } from '../../core/dates.js';
 import { completedMeters, plannedMeters, completedSetCount, completedTonnageKg, INTENSITIES, INTENSITY_ORDER, STROKES, PLANNED_KIND } from '../../core/model.js';
 import { trainingSummary, weeklyTrainingTrend, trainingLoadReview, swimPerformanceSummary, strengthExerciseSummaries, swimTrainingQuality } from '../../core/analytics/training.js';
@@ -26,7 +27,6 @@ export function renderTrainingOverview(view, { repo }) {
   const weekRange = { start: weekStart, end: addDays(weekStart, 7) };
   const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
   const pw = planWeekFor(data.plans, now);
-  const check = zoneTargetCheck(zw, pw?.week?.zoneTargets);
   const swims = data.swims.filter((s) => !s.planned && inRange(s.date, weekRange));
   const strength = data.strength.filter((w) => inRange(w.date, weekRange));
   const acts = data.activities.filter((a) => inRange(a.start, weekRange));
@@ -56,9 +56,9 @@ export function renderTrainingOverview(view, { repo }) {
         <div class="kpi"><span class="kpi-label">Ausdauerzeit (WHOOP)</span><span class="kpi-value">${fmtMin(zw.minutes)}</span><span class="kpi-sub">Schwimmen + Rad, Ergo & Lauf</span></div>
       </div>
       ${pw ? html`<p class="small" style="margin-top:8px">Phase: <strong>${pw.week.phaseTitle || '—'}</strong>${pw.week.focus ? ` · ${pw.week.focus}` : ''}${pw.week.strengthFocus ? html`<br>Kraft: ${pw.week.strengthFocus}` : ''}</p>` : ''}
-      <h3>Ausdauer-Intensität${check ? ' – Ist vs. Ziel' : ''}</h3>
-      ${check ? targetRows(check) : html`<div class="kpi-grid">${[['low', 'Locker (Z1–2)'], ['moderate', 'Mittel (Z3)'], ['high', 'Hart (Z4–5)']].map(([k, l]) => html`<div class="kpi"><span class="kpi-label"><i class="band-dot band-${k}"></i>${l}</span><span class="kpi-value">${fmtMin(zw.bands[k])}</span></div>`)}</div>`}
-      <p class="note"><a href="#/analysis/zones">Zonen-Verlauf</a> · <a href="#/analysis">Alle Kennzahlen</a></p>
+      <h3>Herzfrequenzzonen</h3>
+      ${recommendationBlock(zoneRecommendation(data, now), { compact: true })}
+      <p class="note"><a href="#/analysis/zones">Empfehlung & Verlauf</a> · <a href="#/analysis/zones?guide=1">Zonen erklärt</a></p>
     </div>
     ${planned.length ? html`<div class="card"><div class="card-head"><h2>${icon('calendar')} Plan dieser Woche</h2><a class="small" href="#/training/plan/${pw.plan.id}">${pw.plan.name}</a></div>
       <ul class="list">${planned.map((x) => html`<li><a class="list-item" href="#/training/plan/${pw.plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title} ${x.status === 'completed' ? html`<span class="badge good">erledigt</span>` : x.status === 'skipped' ? html`<span class="badge">ausgefallen</span>` : ''}</div>
@@ -131,7 +131,7 @@ export function renderStrengthList(view, { repo }) {
       : html`<li><a class="list-item" href="#/training/strength/new?whoop=${a.id}"><div class="li-main"><div class="li-title">WHOOP: ${sportLabel(a.sport)} <span class="badge accent">ohne Sätze</span>${hrBadge(a)}</div>
         <div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((toDate(a.end) - toDate(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)} · Sätze nachtragen</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
       : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}</div>
-    <div class="card"><div class="btn-row"><a class="btn small" href="#/analysis/strength">${icon('analysis')}Kraft-Kennzahlen</a><a class="btn small" href="#/training/vbt">VBT-Auswertung</a><a class="btn small" href="#/training/strength/import">${icon('upload')}Training importieren</a></div></div>
+    <div class="card"><div class="btn-row"><a class="btn small" href="#/analysis/strength">${icon('analysis')}Kraft-Kennzahlen</a><a class="btn small" href="#/training/vbt">VBT-Auswertung</a><a class="btn small" href="#/training/strength/import">${icon('upload')}Text importieren</a><a class="btn small" href="#/profile/hevy">${icon('download')}Hevy automatisch</a></div></div>
   `);
   bindRoutineStarts(view, repo);
 }

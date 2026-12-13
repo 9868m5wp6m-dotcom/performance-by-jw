@@ -2,6 +2,7 @@
 // Transparent rules, an orientation – not a medical or physiological diagnosis.
 import { mean, isNum } from '../util.js';
 import { addDays, toDate, dayKey, startOfDay } from '../dates.js';
+import { hrvStatus } from './load.js';
 
 function latestToday(measurements, kind, now) {
   const from = addDays(startOfDay(now), -1);
@@ -28,6 +29,8 @@ export function readiness(data, now = new Date()) {
   const reasons = []; let score = 0; let signals = 0;
   if (rec) { signals++; if (rec.value >= 67) score += 1; else if (rec.value < 34) { score -= 2; reasons.push(`Recovery nur ${Math.round(rec.value)} %`); } }
   if (isNum(hrvDelta)) { signals++; if (hrvDelta <= -15) { score -= 2; reasons.push(`HRV ${Math.round(hrvDelta)} % unter deinem Normalwert`); } else if (hrvDelta <= -7) { score -= 1; reasons.push(`HRV leicht unter Normalwert (${Math.round(hrvDelta)} %)`); } else if (hrvDelta >= 5) score += 1; }
+  const hv = hrvStatus(m, now);
+  if (hv.enough && hv.status === 'below') { score -= 1; reasons.push(`HRV-Wochenschnitt unter deinem Normalbereich (${Math.round(hv.rolling)} ms)`); }
   if (isNum(rhrDelta)) { signals++; if (rhrDelta >= 5) { score -= 1; reasons.push(`Ruhepuls ${Math.round(rhrDelta)} bpm über Normalwert`); } }
   if (sleep && need) { signals++; if (sleep.value < need.value - 1.5) { score -= 1; reasons.push(`${(need.value - sleep.value).toFixed(1).replace('.', ',')} h weniger Schlaf als benötigt`); } }
   if (check) { signals++; const tired = Math.max(check.fatigue || 0, check.soreness || 0); if (tired >= 8) { score -= 1; reasons.push('Check-in: hohe Müdigkeit/Muskelkater'); } }
