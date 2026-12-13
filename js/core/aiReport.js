@@ -1,13 +1,16 @@
 // "Wochenbericht für deine KI": turns the local data of a period into one readable Markdown text
 // that the user copies or shares into an AI chat/project of their choice (Claude, ChatGPT, …).
 // Pure functions only – nothing is sent anywhere by this module.
-import { MEASUREMENT_KINDS, WELLNESS_FIELDS, START_TYPES, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
+import { ILLNESS, SUPPLEMENTS, SUPPLEMENT_DOSES, MEASUREMENT_KINDS, WELLNESS_FIELDS, START_TYPES, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
 import { fmt, fmtSwimTime, mean, sum, isNum, groupBy } from './util.js';
 import { addDays, startOfDay, endOfDay, dayKey, toDate, inRange, eachDay, formatDate, formatShortDate, formatTime, daysBetween } from './dates.js';
 import { GOALS_UPDATE_INSTRUCTIONS } from './goalsUpdate.js';
 import { activityFor, sportKind, sportLabel } from './import/whoop.js';
 import { bandMinutes, planWeekFor } from './analytics/zones.js';
 import { strengthDashboard } from './analytics/strength.js';
+import { allDataPoints } from './dataPoints.js';
+import { periodizationStatus } from './analytics/periodTargets.js';
+import { PARAMETERS, CATEGORIES } from './catalog.js';
 
 export const AI_COACH_DEFAULTS = {
   goal: '', reminder: true, weekday: 0, time: '19:00', weeks: 1, lastReportAt: null,
@@ -88,7 +91,7 @@ function setText(s) {
 
 function strengthBlock(w, activities) {
   const act = activityFor(w, 'strength', activities);
-  const head = [`${dayLabel(w.date)}, ${formatTime(w.date)}`, w.trainingDay, w.programName ? `Programm ${w.programName}` : '', isNum(w.durationMinutes) ? `${w.durationMinutes} min` : '',
+  const head = [`${dayLabel(w.date)}, ${formatTime(w.date)}`, w.trainingDay, w.programName ? `Programm ${w.programName}` : '', isNum(w.durationMinutes) ? `${w.durationMinutes} min` : '', isNum(w.rpe) ? `Anstrengung ${w.rpe}/10` : '',
     act ? `WHOOP: Ø ${n(act.averageHeartRate)} / max ${n(act.maxHeartRate)} bpm, Strain ${n(act.strain, 1)}${isNum(act.kilocalories) ? `, ${n(act.kilocalories)} kcal` : ''}` : ''].filter(Boolean).join(' · ');
   const byEx = groupBy(w.sets.filter((s) => s.completed || s.setType === 'warmup'), (s) => s.exercise);
   const lines = [...byEx].map(([ex, sets]) => `- ${ex}: ${sets.map(setText).join(' · ')}`);
@@ -102,7 +105,8 @@ function swimBlock(s, activities) {
   const act = activityFor(s, 'swim', activities);
   const done = s.reps.filter((r) => r.completed);
   const head = [`${dayLabel(s.date)}, ${formatTime(s.date)}`, s.title, COURSES[s.courseMeters === 50 ? '50m' : '25m'], `${n(completedMeters(s))} m geschwommen (geplant ${n(plannedMeters(s))} m)`,
-    isNum(s.rpe) ? `RPE ${s.rpe}/10` : '', isNum(s.perceivedFatigue) ? `Ermüdung ${s.perceivedFatigue}/10` : '',
+    isNum(s.sprintMeters) ? `${n(s.sprintMeters)} m Sprint` : '', isNum(s.durationMinutes) ? `${s.durationMinutes} min` : '',
+    isNum(s.rpe) ? `Anstrengung ${s.rpe}/10` : '', isNum(s.perceivedFatigue) ? `Ermüdung ${s.perceivedFatigue}/10` : '',
     act ? `WHOOP: Ø ${n(act.averageHeartRate)} / max ${n(act.maxHeartRate)} bpm, Strain ${n(act.strain, 1)}` : ''].filter(Boolean).join(' · ');
   const byInt = groupBy(done, (r) => r.intensity);
   const lines = [];
@@ -142,7 +146,7 @@ function bestE1RM(strength, r) {
 export function buildProjectInstructions({ goal = '', profile = {}, goals = [], now = new Date() } = {}) {
   const upcoming = goals.filter((g) => toDate(g.competitionDate) >= startOfDay(now)).sort((a, b) => toDate(a.competitionDate) - toDate(b.competitionDate));
   return [
-    'Du bist mein persönlicher Performance-Coach (Training, Regeneration, Ernährung). Ich schicke dir jede Woche einen Bericht aus meiner Trainings-App „Performance by JW“. Darin stehen meine Messwerte (u. a. WHOOP), Krafttrainings mit Sätzen, Schwimmeinheiten, Ernährung, Körperwerte und mein subjektives Befinden.',
+    'Du bist mein persönlicher Performance-Coach (Training, Regeneration, Ernährung). Ich schicke dir jede Woche einen Bericht aus meiner Trainings-App „Performance by JW“. Darin stehen meine Messwerte (u. a. WHOOP), Krafttrainings mit Sätzen, Schwimmeinheiten (inkl. Sprintmeter und Anstrengung 1–10), Ernährung, Körperwerte, mein subjektives Befinden, Gesundheitsstatus, Alltagsfaktoren und Nahrungsergänzung mit Menge. Zusätzlich kann ich dir die vollständigen Rohdaten als JSON schicken – darin steht jede erfasste Zahl.',
     '',
     '## Mein Ziel',
     goal.trim() || '(noch nicht eingetragen – bitte frag mich danach)',
@@ -157,7 +161,8 @@ export function buildProjectInstructions({ goal = '', profile = {}, goals = [], 
     '5. Konkreter Plan für die nächste Woche: Training (Umfang/Intensität, ggf. Gewichte/Wiederholungen), Erholung, Ernährung – priorisiert, maximal 5 Punkte.',
     '   - Ausdauer: Empfiehl Minuten pro Woche in den Intensitätsbereichen locker (Z1–2), mittel (Z3) und hart (Z4–5) für aktives Ausdauertraining (Schwimmen + Rad/Ergometer/Laufen, ohne Kraft und Alltagsbewegung) – gesamt und je Sportart, plus pro Einheit (z. B. „Ergo 45 min: 40 min Z2, 5×1 min Z4“).',
     '   - Kraft: konkrete Empfehlungen (Übungen, Sätze × Wdh., % 1RM bzw. kg, RIR) auf Basis meiner Maximalkraftwerte.',
-    '6. Datenlücken: Was fehlt, damit du mich besser beraten kannst?',
+    '6. Nahrungsergänzung & Schlafmittel: Bewerte Einnahme und Menge (Kreatin, Magnesium, Vitamin D3/K2, Ashwagandha, Melatonin) im Zusammenhang mit Schlaf, HRV und Recovery der folgenden Nacht – als Beobachtung, nicht als Beweis. Weise auf Mengen über üblichen Obergrenzen hin.',
+    '7. Datenlücken: Was fehlt, damit du mich besser beraten kannst?',
     '',
     '## Regeln',
     '- Nutze nur die Daten aus den Berichten. Erfinde keine Werte; „–“ heißt „nicht erfasst“, nicht null.',
@@ -300,6 +305,11 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
         ...(t ? [[`Wochenziel aus Plan „${pw.plan.name}“${span > 1 ? ' (1. Woche)' : ''}`, n(t.low), n(t.moderate), n(t.high), '–']] : [])
       ]));
     }
+    const pst = (data.plans || []).filter((p) => p.status === 'active').map((p) => periodizationStatus(p, data, now).rows.filter((x) => x.actual && toDate(x.week.endDate) >= r.start && toDate(x.week.startDate) <= r.end)).flat();
+    if (pst.some((x) => x.targets)) {
+      out.push('', '### Wochenziele der Periodisierung (Ziel / Ist; Wasser voll, Land aerob ab Z2 × 0,8, Land anaerob × 0,4)', table(['Woche', 'Phase', 'Aerob min', 'Anaerob min (Z4–5)', 'Sprintmeter'],
+        pst.map((x) => [`${x.week.weekNumber} ab ${dayLabel(x.week.startDate)}`, x.week.phaseTitle || '', `${n(x.targets?.aerobicMin)} / ${n(x.actual.aerobicMin)}`, `${n(x.targets?.anaerobicMin)} / ${n(x.actual.anaerobicMin)}`, `${n(x.targets?.sprintMeters)} / ${n(x.actual.sprintMeters)}`])));
+    }
     const sd = strengthDashboard(data, now, { days: 90 });
     const maxRows = sd.lifts.filter((l) => l.period || l.own || l.all).slice(0, 12).map((l) => [l.label, l.period ? n(l.period.e1rm, 1) : '–', l.all ? n(l.all.e1rm, 1) : '–', l.own ? `${n(l.own.e1rm, 1)} (${dayLabel(l.own.date)})` : '–', isNum(l.rel) ? n(l.rel, 2) : '–']);
     if (maxRows.length) out.push('', '### Maximalkraft (1RM in kg; Training = geschätzt aus Arbeitssätzen, eigener Wert = selbst eingetragen)', table(['Übung', 'Beste 90 Tage', 'Allzeit', 'Eigener Wert', '÷ Körpergewicht'], maxRows));
@@ -308,7 +318,12 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
   // Wellbeing
   if (sec.recovery && wellness.length) {
     out.push('', '## Befinden (tägliche Check-ins, 1–10)', `Skalen: ${WELLNESS_FIELDS.map((f) => `${f.label} (${f.hint})`).join('; ')}.`,
-      table(['Tag', ...WELLNESS_FIELDS.map((f) => f.label), 'Notiz'], wellness.map((c) => [dayLabel(c.date), ...WELLNESS_FIELDS.map((f) => n(c[f.key])), short(c.notes, 120) || '–'])));
+      table(['Tag', ...WELLNESS_FIELDS.map((f) => f.label), 'Gesundheit', 'Notiz'], wellness.map((c) => [dayLabel(c.date), ...WELLNESS_FIELDS.map((f) => n(c[f.key])), c.illness ? ILLNESS[c.illness]?.label || c.illness : 'gesund', short(c.notes, 120) || '–'])));
+    const yn = (v) => (v === true ? 'ja' : v === false ? 'nein' : '–');
+    const suppText = (c) => (!Array.isArray(c.supplements) ? '–' : c.supplements.length ? c.supplements.map((k) => { const d = c.supplementDoses?.[k]; const parts = (SUPPLEMENT_DOSES[k] || []).filter((x) => isNum(d?.[x.c]?.value)).map((x) => `${fmt(d[x.c].value, d[x.c].value % 1 ? 1 : 0)} ${d[x.c].unit}${(SUPPLEMENT_DOSES[k] || []).length > 1 ? ` ${x.label.replace('Vitamin ', '')}` : ''}`); return `${SUPPLEMENTS[k].label}${parts.length ? ` ${parts.join(' + ')}` : ''}${k === 'magnesium' && d?.basis === 'compound' ? ' (ganze Verbindung)' : ''}`; }).join(', ') : 'nichts');
+    out.push('', '## Alltag & Nahrungsergänzung (Angaben im Check-in beziehen sich auf den Vortag bzw. Vorabend)',
+      table(['Tag', 'Koffein mg', 'Koffein nach 14 Uhr', 'Alkohol', 'Spätes Essen', 'Lernstress', 'Prüfungsphase', 'Schritte', 'Genommen (Menge)'],
+        wellness.map((c) => [dayLabel(c.date), n(c.caffeineMg), yn(c.lateCaffeine), n(c.alcoholDrinks), yn(c.lateMeal), n(c.studyStress), yn(c.examPhase), n(c.steps), suppText(c)])));
   }
 
   // Body (non-daily values: all single readings)
@@ -342,26 +357,42 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
   };
 }
 
-/** Raw records of the period as JSON (for AIs that can analyse files). */
-export function buildRawExport(data, { now = new Date(), weeks = 1, sections = AI_COACH_DEFAULTS.sections } = {}) {
-  const sec = { ...AI_COACH_DEFAULTS.sections, ...sections };
+/** Settings that hold athlete data (exported); technical ones (chat, reminders, sync buffers, UI state) are left out. */
+export const EXPORT_SETTINGS = ['profile', 'targets', 'supplementDoses', 'supplementAsk', 'manualMaxes', 'qualifications', 'strengthSlots', 'cssTest', 'diagnostics', 'whoopBody', 'exerciseRest', 'aiGoalUpdates'];
+
+/**
+ * Complete raw export of the period for an AI: every record of every data collection with all its fields,
+ * the athlete settings, all data points (incl. derived ones) with explanations, and plans/goals.
+ * Not limited by the report sections – every collected number is included.
+ */
+export function buildRawExport(data, { now = new Date(), weeks = 1 } = {}) {
   const r = reportRange(now, weeks);
   const within = (list, key) => (list || []).filter((x) => inRange(x[key], r));
   const strip = (x) => { const { id, ...rest } = x; return rest; };
-  const payload = { app: 'Performance by JW', exportedAt: now.toISOString(), from: r.start.toISOString(), to: r.end.toISOString(), note: 'Fehlende Werte = nicht erfasst.' };
-  payload.measurements = within(data.measurements, 'measuredAt').filter((m) => kindAllowed(m.kind, sec)).map(({ kind, value, unit, measuredAt, origin, isEstimate }) => ({ kind, label: MEASUREMENT_KINDS[kind]?.label || kind, value, unit, measuredAt, origin, isEstimate }));
-  if (sec.training) {
-    payload.strength = within(data.strength, 'date').map((w) => ({ date: w.date, name: w.trainingDay, program: w.programName || null, durationMinutes: w.durationMinutes ?? null, notes: w.notes || '', sets: w.sets.map(({ exercise, setNumber, reps, weightKg, rir, completed, setType }) => ({ exercise, setNumber, reps, weightKg, rir, completed, setType: setType || 'working', setTypeLabel: SET_TYPES[setType || 'working'].label })) }));
-    payload.swims = within(data.swims, 'date').filter((s) => !s.planned).map((s) => ({ ...strip(s), reps: s.reps.map(strip) }));
-    payload.wearableWorkouts = within(data.activities, 'start').map(({ sport, start, end, strain, averageHeartRate, maxHeartRate, kilocalories, distanceMeters, zoneMinutes }) => ({ sport: sportLabel(sport), start, end, strain, averageHeartRate, maxHeartRate, kilocalories, distanceMeters, heartRateZoneMinutes: zoneMinutes }));
-  }
-  if (sec.nutrition) payload.meals = within(data.meals, 'date').map(({ date, mealType, name, calories, proteinGrams, carbohydrateGrams, fatGrams, fiberGrams }) => ({ date, mealType, name, calories, proteinGrams, carbohydrateGrams, fatGrams, fiberGrams }));
-  if (sec.recovery) payload.checkIns = within(data.wellness, 'date').map(strip);
-  if (sec.races) payload.raceResults = within(data.races, 'date').map(strip);
+  const overlaps = (p) => toDate(p.startDate) <= r.end && toDate(p.endDate) >= r.start;
+  const rows = allDataPoints(data, { now }).filter((p) => inRange(p.timestamp, r));
+  const used = [...new Set(rows.map((p) => p.parameter))];
+  const payload = {
+    app: 'Performance by JW', exportedAt: now.toISOString(), from: r.start.toISOString(), to: r.end.toISOString(),
+    note: 'Vollständiger Export des Zeitraums: alle Einträge mit allen Feldern. Fehlende Werte = nicht erfasst (nicht 0). Check-in-Angaben zu Koffein, Alkohol, Essen und Nahrungsergänzung beziehen sich auf den Vortag/Vorabend. dataPoints enthält jede Zahl als eigene Zeile (auch berechnete wie TRIMP oder Anstrengung × Dauer) mit Erklärung in catalog.',
+    settings: Object.fromEntries(EXPORT_SETTINGS.filter((k) => data.settings?.[k] !== undefined && data.settings?.[k] !== null).map((k) => [k, data.settings[k]])),
+    measurements: within(data.measurements, 'measuredAt').map((m) => ({ ...strip(m), label: MEASUREMENT_KINDS[m.kind]?.label || m.kind })),
+    checkIns: within(data.wellness, 'date').map(strip),
+    swims: within(data.swims, 'date').map((x) => ({ ...strip(x), reps: (x.reps || []).map(strip), starts: (x.starts || []).map(strip) })),
+    strength: within(data.strength, 'date').map((w) => ({ ...strip(w), sets: (w.sets || []).map((st) => ({ ...strip(st), setTypeLabel: SET_TYPES[st.setType || 'working']?.label })) })),
+    wearableWorkouts: within(data.activities, 'start').map((a) => ({ ...strip(a), sportLabel: sportLabel(a.sport) })),
+    meals: within(data.meals, 'date').map(strip),
+    raceResults: within(data.races, 'date').map(strip),
+    vbt: within(data.vbt, 'measuredAt').map(strip),
+    plans: (data.plans || []).filter(overlaps).map(strip),
+    goals: (data.goals || []).map(strip),
+    routines: (data.routines || []).map(strip),
+    catalog: Object.fromEntries(used.map((k) => [k, PARAMETERS[k] ? { ...PARAMETERS[k], category: CATEGORIES[PARAMETERS[k].category] } : { label: k }])),
+    dataPoints: rows
+  };
   return { json: JSON.stringify(payload, null, 2), filename: `performance-rohdaten_${dayKey(r.start)}_${dayKey(now)}.json` };
 }
 
-/** iCalendar file with a weekly recurring reminder (works with Apple/Google calendar, no server). */
 export function buildReminderICS({ weekday = 0, time = '19:00', url = '', now = new Date() } = {}) {
   const [h, m] = String(time).split(':').map(Number);
   const first = new Date(now); first.setHours(h || 0, m || 0, 0, 0);

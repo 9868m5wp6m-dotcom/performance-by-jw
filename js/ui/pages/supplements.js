@@ -1,9 +1,9 @@
 // Supplement doses: standard doses (profile setting `supplementDoses`) and the shared dose inputs
 // used in the check-in, where a day's dose can differ from the standard.
 import { html, icon, topbar, toast } from '../dom.js';
-import { input, select, showError } from '../forms.js';
+import { input, select, checkbox, showError } from '../forms.js';
 import { fmt, isNum } from '../../core/util.js';
-import { SUPPLEMENTS, SUPPLEMENT_DOSES, MAGNESIUM_BASIS, validateDoses, ValidationError } from '../../core/model.js';
+import { SUPPLEMENTS, SUPPLEMENT_DOSES, MAGNESIUM_BASIS, validateDoses, ValidationError, askedSupplements } from '../../core/model.js';
 import { backTo } from './shared.js';
 
 const numText = (v) => (isNum(v) ? String(v).replace('.', ',') : '');
@@ -53,12 +53,13 @@ export function readDoses(form, keys, { prefix = 'dose_', basis = null } = {}) {
 
 export function renderSupplementSettings(view, { repo, params }) {
   const doses = repo.setting('supplementDoses') || {};
+  const asked = askedSupplements(repo.setting('supplementAsk'));
   const back = backTo(params, '#/profile');
   view.innerHTML = String(html`
     ${topbar('Meine Nahrungsergänzung', { back })}
     <form class="form" id="sd-form" novalidate>
       <div class="card"><p class="small" style="margin:0">Trag einmal ein, wie viel du üblicherweise nimmst. Im Check-in hakst du dann nur an – die Menge wird automatisch gespeichert. Nur wenn du an einem Tag mehr oder weniger nimmst, änderst du sie dort.</p></div>
-      ${Object.entries(SUPPLEMENTS).map(([k, x]) => html`<div class="card form"><h2>${x.label}${x.detail ? html` <span class="muted small">${x.detail}</span>` : ''}</h2>${doseFields([k], doses, { prefix: 'std_', hints: true })}</div>`)}
+      ${Object.entries(SUPPLEMENTS).map(([k, x]) => html`<div class="card form"><h2>${x.label}${x.detail ? html` <span class="muted small">${x.detail}</span>` : ''}</h2>${doseFields([k], doses, { prefix: 'std_', hints: true })}${checkbox({ label: 'Jeden Morgen im Check-in einzeln fragen (Ja/Nein + Menge)', name: `ask_${k}`, checked: asked.includes(k), hint: x.ask ? 'Standard für Schlafmittel, die du nicht täglich nimmst.' : '' })}</div>`)}
       <p class="note">Leer lassen, was du nicht nimmst. Eine geänderte Standarddosis gilt ab dem nächsten Check-in; frühere Tage behalten ihre Menge.</p>
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button></div>
     </form>`);
@@ -68,6 +69,7 @@ export function renderSupplementSettings(view, { repo, params }) {
     try {
       const out = readDoses(form, Object.keys(SUPPLEMENTS), { prefix: 'std_' });
       await repo.saveSetting('supplementDoses', out);
+      await repo.saveSetting('supplementAsk', Object.keys(SUPPLEMENTS).filter((k) => form.elements[`ask_${k}`]?.checked));
       toast('Standarddosen gespeichert.');
       location.hash = back;
     } catch (err) { showError(form, err); }

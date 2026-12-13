@@ -66,7 +66,7 @@ export function renderAIReport(view, { repo }) {
       </div>
       <div class="btn-row" style="margin-top:8px">
         <button class="btn small" type="button" id="ar-file">${icon('download')}Als Textdatei</button>
-        <button class="btn small" type="button" id="ar-raw">${icon('download')}Rohdaten (JSON)</button>
+        <button class="btn small" type="button" id="ar-raw">${icon('download')}Alle Rohdaten (JSON)</button>
       </div>
       <p class="note">Tipp: „Bericht teilen“ öffnet das Teilen-Menü – dort die Claude- oder ChatGPT-App wählen und im Coach-Projekt senden. Die Rohdaten-Datei enthält alle Einzelwerte für KIs, die Dateien auswerten können.${s.lastReportAt ? ` Zuletzt erstellt: ${formatDateTime(s.lastReportAt)}.` : ''}</p>
       <details><summary class="small">Bericht ansehen</summary><textarea class="input" id="ar-preview" rows="14" readonly style="font-size:.74rem;margin-top:8px;font-family:ui-monospace,monospace"></textarea></details>
@@ -128,7 +128,7 @@ export function renderAIReport(view, { repo }) {
   });
   view.querySelector('#ar-file').addEventListener('click', async () => { const r = report(); download(r.filename, r.text, 'text/plain'); await done('Bericht gespeichert.'); });
   view.querySelector('#ar-raw').addEventListener('click', async () => {
-    const c = current(); const raw = buildRawExport(repo.snapshot(), { weeks: c.weeks, sections: c.sections });
+    const c = current(); const raw = buildRawExport(repo.snapshot(), { weeks: c.weeks });
     const res = await shareText(raw.json, raw.filename, 'Performance-Rohdaten').catch(() => 'unsupported');
     if (res === 'unsupported') download(raw.filename, raw.json, 'application/json');
     if (res !== 'aborted') await done('Rohdaten exportiert.');

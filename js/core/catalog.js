@@ -161,7 +161,20 @@ export const PARAMETERS = {
   supp_ashwagandha: P('lifestyle', 'Ashwagandha genommen', 'ja/nein', 'Ashwagandha am Vortag eingenommen.', { method: 'Check-in', decimals: 0 }),
   supp_melatonin: P('lifestyle', 'Melatonin genommen', 'ja/nein', 'Melatonin am Vorabend eingenommen.', { method: 'Check-in', decimals: 0 }),
   lateCaffeine: P('lifestyle', 'Koffein nach 14 Uhr', 'ja/nein', 'Koffein am Nachmittag/Abend des Vortags. Verkürzt oft den Schlaf.', { method: 'Check-in', better: 'lower', decimals: 0 }),
-  lateMeal: P('lifestyle', 'Spätes großes Essen', 'ja/nein', 'Große Mahlzeit weniger als 2 h vor dem Schlafen.', { method: 'Check-in', better: 'lower', decimals: 0 })
+  lateMeal: P('lifestyle', 'Spätes großes Essen', 'ja/nein', 'Große Mahlzeit weniger als 2 h vor dem Schlafen.', { method: 'Check-in', better: 'lower', decimals: 0 }),
+  dose_creatine_amount: P('lifestyle', 'Kreatin Menge', 'g', 'Eingenommene Menge Kreatin am Vortag.', { method: 'Check-in (Standarddosis oder Tagesangabe)', decimals: 1 }),
+  dose_magnesium_amount: P('lifestyle', 'Magnesium Menge', 'mg', 'Eingenommenes Magnesium am Vortag (Bezug siehe Kontext: reines Magnesium oder ganze Verbindung).', { method: 'Check-in (Standarddosis oder Tagesangabe)', decimals: 0 }),
+  dose_vitaminD_d3: P('lifestyle', 'Vitamin D3 Menge', 'I.E.', 'Vitamin D3 am Vortag, umgerechnet in I.E. (1 µg = 40 I.E.).', { method: 'Check-in (Standarddosis oder Tagesangabe)', decimals: 0 }),
+  dose_vitaminD_k2: P('lifestyle', 'Vitamin K2 Menge', 'µg', 'Vitamin K2 am Vortag.', { method: 'Check-in (Standarddosis oder Tagesangabe)', decimals: 0 }),
+  dose_ashwagandha_amount: P('lifestyle', 'Ashwagandha Menge', 'mg', 'Ashwagandha am Vortag.', { method: 'Check-in (tägliche Abfrage)', decimals: 0 }),
+  dose_melatonin_amount: P('lifestyle', 'Melatonin Menge', 'mg', 'Melatonin am Vorabend.', { method: 'Check-in (tägliche Abfrage)', decimals: 1 }),
+  sprintMeters: P('swim', 'Sprintmeter', 'm', 'Sprintmeter einer Schwimmeinheit (eingetragen oder Summe der Sprint-Wiederholungen).', { method: 'Schwimmeinheit', decimals: 0 }),
+  swimFatigue: P('swim', 'Ermüdung nach dem Schwimmen', '1–10', 'Wie erschöpft du nach der Einheit warst (1 = frisch, 10 = völlig erschöpft).', { method: 'Schwimmeinheit', better: 'lower', decimals: 0 }),
+  sessionDuration: P('swim', 'Dauer der Einheit', 'min', 'Selbst eingetragene Dauer einer Einheit (Schwimmen oder Kraft, siehe Kontext). Ohne Eintrag nutzt die App die WHOOP-Dauer.', { method: 'Eingabe', decimals: 0 }),
+  startTime15: P('swim', 'Start: Zeit bis 15 m', 's', 'Zeit vom Startsignal bis 15 m.', { method: 'Stoppuhr / Video', better: 'lower', decimals: 2 }),
+  startReaction: P('swim', 'Start: Reaktionszeit', 's', 'Zeit vom Signal bis zum Verlassen des Blocks.', { method: 'Stoppuhr / Video / Anlage', better: 'lower', decimals: 2 }),
+  startBreakout: P('swim', 'Start: Auftauchweite', 'm', 'Distanz bis zum Auftauchen nach dem Start.', { method: 'Video / Bahnmarkierung', better: 'higher', decimals: 1 }),
+  startDolphinKicks: P('swim', 'Start: Delfinkicks', 'Anzahl', 'Delfinkicks unter Wasser nach dem Start.', { method: 'Zählen / Video', decimals: 0 })
 };
 
 /** Maps a stored measurement kind to its catalog key (identical names except the subjective sleep score). */

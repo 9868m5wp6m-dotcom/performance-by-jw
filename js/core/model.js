@@ -279,13 +279,14 @@ export function validateWellness(c) {
 /**
  * Supplements in the check-in ("taken yesterday"). `chronic`: effect builds over weeks (no day-to-day
  * comparison, adherence only). `carry`: pre-filled from the last check-in (taken regularly).
+ * `ask`: asked every morning as its own yes/no question with the amount (default; changeable in settings `supplementAsk`).
  */
 export const SUPPLEMENTS = {
   creatine: { label: 'Kreatin', chronic: true, carry: true, info: 'Gut belegt für wiederholte Sprints und Kraft (Monohydrat, 3–5 g täglich, Zeitpunkt egal). Wirkt über Wochen, weil sich die Speicher im Muskel langsam füllen – daher kein Vergleich von Tag zu Tag. Anfangs oft +1–2 kg Wasser im Muskel, das zeigt auch die Waage.' },
   magnesium: { label: 'Magnesium', detail: 'Bisglycinat', carry: true, info: 'Bisglycinat ist gut verträglich. Belege für besseren Schlaf oder weniger Krämpfe gibt es vor allem bei Mangel; bei gut versorgten Sportlern sind sie schwach. Der Vergleich deiner Nächte zeigt, ob es dir etwas bringt.' },
   vitaminD: { label: 'Vitamin D3 + K2', chronic: true, carry: true, info: 'Sinnvoll bei niedrigem Spiegel, gerade im Winter und bei Hallentraining. Wirkt langfristig; ob du genug hast, zeigt nur ein Bluttest (25-OH-Vitamin-D).' },
-  ashwagandha: { label: 'Ashwagandha', carry: true, info: 'Kleine Studien zeigen etwas weniger Stress und etwas besseren Schlaf; die Datenlage ist dünn. Selten sind Leberprobleme beschrieben – bei Beschwerden absetzen und ärztlich abklären.' },
-  melatonin: { label: 'Melatonin', carry: false, info: 'Verkürzt die Einschlafzeit etwas, hilft vor allem bei verschobenem Rhythmus (Reisen, spätes Training). Bei gelegentlicher Einnahme zeigt der Vergleich, wie deine Nächte danach aussehen.' }
+  ashwagandha: { label: 'Ashwagandha', carry: false, ask: true, info: 'Kleine Studien zeigen etwas weniger Stress und etwas besseren Schlaf; die Datenlage ist dünn. Selten sind Leberprobleme beschrieben – bei Beschwerden absetzen und ärztlich abklären.' },
+  melatonin: { label: 'Melatonin', carry: false, ask: true, info: 'Verkürzt die Einschlafzeit etwas, hilft vor allem bei verschobenem Rhythmus (Reisen, spätes Training). Bei gelegentlicher Einnahme zeigt der Vergleich, wie deine Nächte danach aussehen.' }
 };
 /**
  * Dose components per supplement. Several units: the first is the reference for averages
@@ -301,6 +302,8 @@ export const SUPPLEMENT_DOSES = {
   ashwagandha: [{ c: 'amount', label: 'Ashwagandha', units: ['mg'], max: 10000, hint: 'In Studien meist 300–600 mg Extrakt pro Tag.' }],
   melatonin: [{ c: 'amount', label: 'Melatonin', units: ['mg'], max: 20, hint: 'Schon 0,5–1 mg wirken; mehr hilft meist nicht mehr.' }]
 };
+/** Supplements asked as their own question in the check-in (setting `supplementAsk`, else the defaults). */
+export const askedSupplements = (setting) => (Array.isArray(setting) ? setting.filter((k) => SUPPLEMENTS[k]) : Object.keys(SUPPLEMENTS).filter((k) => SUPPLEMENTS[k].ask));
 export const MAGNESIUM_BASIS = { elemental: 'reines Magnesium (davon Magnesium)', compound: 'ganze Verbindung (Bisglycinat-Pulver)' };
 /** Dose value in the reference unit (first unit), e.g. D3 µg → I.E. */
 export function doseInRefUnit(supp, comp, d) {

@@ -52,12 +52,12 @@ test('sections can be excluded', () => {
   const t = buildAIReport(data, { now, sections: { training: false, recovery: true, nutrition: false, body: false, races: false } }).text;
   assert.doesNotMatch(t, /Bankdrücken|Körpergewicht|Gegessen|Wettkampfziel|Körperfett/);
   assert.match(t, /Recovery Score/);
+  // the raw export is always complete (every collected number), regardless of the report sections
   const raw = JSON.parse(buildRawExport(data, { now, sections: { training: false, recovery: true, nutrition: false, body: false, races: false } }).json);
-  assert.equal(raw.strength, undefined); assert.equal(raw.meals, undefined);
-  assert.ok(raw.measurements.every((x) => !['bodyWeight', 'bodyFatPercent'].includes(x.kind)));
+  assert.ok(raw.strength.length); assert.ok(Array.isArray(raw.meals));
   const full = JSON.parse(buildRawExport(data, { now }).json);
   assert.equal(full.strength[0].sets[0].setTypeLabel, 'Aufwärmsatz');
-  assert.ok(full.wearableWorkouts.some((w) => w.sport === 'Laufen'));
+  assert.ok(full.wearableWorkouts.some((w) => w.sportLabel === 'Laufen'));
 });
 
 test('demo data is labelled', () => {

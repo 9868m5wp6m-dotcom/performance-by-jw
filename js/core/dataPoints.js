@@ -3,7 +3,8 @@
 // individual reference (median of the previous 28 days of the same parameter and context).
 // Used by the full export for external AI tools, the glossary page and anomaly detection.
 import { PARAMETERS, CATEGORIES, ORIGIN_METHOD } from './catalog.js';
-import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley, SUPPLEMENTS, LIFESTYLE_FLAGS } from './model.js';
+import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley, START_TYPES, SUPPLEMENTS, LIFESTYLE_FLAGS, SUPPLEMENT_DOSES, MAGNESIUM_BASIS, doseInRefUnit } from './model.js';
+import { sessionSprintMeters } from './analytics/periodTargets.js';
 import { planWeekFor } from './analytics/zones.js';
 import { trimpOf } from './analytics/load.js';
 import { manualMaxEntries, LIFTS } from './analytics/strength.js';
@@ -70,6 +71,9 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     for (const k of ['caffeineMg', 'alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (typeof c.examPhase === 'boolean') add('examPhase', c.examPhase ? 1 : 0, c.date, { origin: 'manual', subjective: true });
     if (Array.isArray(c.supplements)) for (const k of Object.keys(SUPPLEMENTS)) add(`supp_${k}`, c.supplements.includes(k) ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
+    for (const [k, comps] of Object.entries(c.supplementDoses || {})) {
+      for (const d of SUPPLEMENT_DOSES[k] || []) add(`dose_${k}_${d.c}`, doseInRefUnit(k, d.c, comps[d.c]), c.date, { origin: 'manual', subjective: true, session: 'Check-in', context: k === 'magnesium' && comps.basis ? MAGNESIUM_BASIS[comps.basis] : '' });
+    }
     for (const k of Object.keys(LIFESTYLE_FLAGS)) if (typeof c[k] === 'boolean') add(k, c[k] ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (c.illness !== undefined) add('illness', c.illness === 'coming' || c.illness === 'sick' ? 1 : 0, c.date, { origin: 'manual', subjective: true, context: c.illness || '' });
   }
@@ -93,6 +97,16 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     const session = `Schwimmen: ${s.title || ''} (${dayKey(s.date)})`;
     add('swimMeters', completedMeters(s), s.date, { origin: s.origin || 'manual', session });
     add('swimRpe', s.rpe, s.date, { origin: 'manual', subjective: true, session });
+    add('swimFatigue', s.perceivedFatigue, s.date, { origin: 'manual', subjective: true, session });
+    add('sprintMeters', sessionSprintMeters(s) || (isNum(s.sprintMeters) ? s.sprintMeters : null), s.date, { origin: 'manual', session, method: isNum(s.sprintMeters) ? 'eingetragen' : 'Summe der Sprint-Wiederholungen' });
+    add('sessionDuration', s.durationMinutes, s.date, { origin: 'manual', session, context: 'Schwimmen' });
+    for (const st of s.starts || []) {
+      const context = `${START_TYPES[st.type] || st.type} · ${STROKES[st.stroke] || st.stroke}`;
+      add('startTime15', st.time15Seconds, s.date, { origin: 'manual', session, context });
+      add('startReaction', st.reactionSeconds, s.date, { origin: 'manual', session, context });
+      add('startBreakout', st.breakoutMeters, s.date, { origin: 'manual', session, context });
+      add('startDolphinKicks', st.dolphinKicks, s.date, { origin: 'manual', session, context });
+    }
     const swimMin = sessionMinutes(s, 'swim', data.activities);
     if (isNum(s.rpe) && isNum(swimMin)) add('sessionRpeLoad', s.rpe * swimMin, s.date, { origin: 'manual', computed: true, session, method: `Anstrengung ${s.rpe} × ${swimMin} min (Foster)` });
     for (const r of (s.reps || []).filter((x) => x.completed)) {
@@ -109,6 +123,7 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     add('tonnage', work.reduce((a, s) => a + s.reps * s.weightKg, 0), w.date, { origin: w.origin || 'manual', computed: true, session });
     add('workingSets', work.length, w.date, { origin: w.origin || 'manual', session });
     add('strengthRpe', w.rpe, w.date, { origin: 'manual', subjective: true, session });
+    add('sessionDuration', w.durationMinutes, w.date, { origin: 'manual', session, context: 'Kraft' });
     const strMin = sessionMinutes(w, 'strength', data.activities);
     if (isNum(w.rpe) && isNum(strMin)) add('sessionRpeLoad', w.rpe * strMin, w.date, { origin: 'manual', computed: true, session, method: `Anstrengung ${w.rpe} × ${strMin} min (Foster)` });
     const best = new Map();

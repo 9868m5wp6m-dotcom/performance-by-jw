@@ -139,3 +139,35 @@ test('supplement log: average, range and last dose', () => {
   const d3 = log.list.find((x) => x.key === 'vitaminD').doses;
   assert.equal(d3.length, 1); assert.equal(d3[0].avg, 2000); assert.equal(d3[0].unit, 'I.E.');
 });
+
+// ---- complete raw export: every field of every record of the period ----
+import { buildRawExport } from '../js/core/aiReport.js';
+import { generateSampleData } from '../js/core/sample.js';
+
+const keyPaths = (obj, prefix = '', out = new Set()) => {
+  if (Array.isArray(obj)) { obj.forEach((x) => keyPaths(x, `${prefix}[]`, out)); return out; }
+  if (obj && typeof obj === 'object') for (const [k, v] of Object.entries(obj)) { if (k === 'id') continue; out.add(`${prefix}.${k}`); keyPaths(v, `${prefix}.${k}`, out); }
+  return out;
+};
+
+test('raw export contains every field of every record in the period, plus settings and data points', () => {
+  const now = new Date('2026-12-13T12:00:00');
+  const d = generateSampleData(now, 4);
+  d.settings = { ...(d.settings || {}), supplementDoses: { creatine: { amount: { value: 5, unit: 'g' } } }, supplementAsk: ['melatonin'] };
+  d.wellness.push(ci('2026-12-12T08:00:00', { illness: 'coming', supplements: ['creatine', 'melatonin'], supplementDoses: { creatine: { amount: { value: 5, unit: 'g' } }, melatonin: { amount: { value: 0.5, unit: 'mg' } } }, lateCaffeine: true, lateMeal: false, caffeineMg: 200, alcoholDrinks: 0, studyStress: 4, examPhase: false, notes: 'x' }));
+  d.swims.push({ id: 's1', date: '2026-12-12T18:00:00', courseMeters: 25, title: 'Trainer', reps: [], sprintMeters: 400, rpe: 8, durationMinutes: 90, perceivedFatigue: 6, starts: [{ type: 'track', stroke: 'freestyle', time15Seconds: 6.9, reactionSeconds: 0.7, breakoutMeters: 12, dolphinKicks: 6 }] });
+  const raw = JSON.parse(buildRawExport(d, { now, weeks: 1 }).json);
+  const r = { start: new Date(raw.from), end: new Date(raw.to) };
+  const inR = (t) => new Date(t) >= r.start && new Date(t) <= r.end;
+  const map = [['measurements', 'measurements', 'measuredAt'], ['wellness', 'checkIns', 'date'], ['swims', 'swims', 'date'], ['strength', 'strength', 'date'], ['activities', 'wearableWorkouts', 'start'], ['meals', 'meals', 'date'], ['races', 'raceResults', 'date'], ['vbt', 'vbt', 'measuredAt']];
+  for (const [col, key, dk] of map) {
+    const recs = (d[col] || []).filter((x) => inR(x[dk]));
+    const want = keyPaths(recs); const have = keyPaths(raw[key] || []);
+    const missing = [...want].filter((k) => !have.has(k));
+    assert.deepEqual(missing, [], `${col}: ${missing.join(', ')}`);
+  }
+  assert.equal(raw.settings.supplementDoses.creatine.amount.value, 5);
+  const params = new Set(raw.dataPoints.map((p) => p.parameter));
+  for (const k of ['supp_melatonin', 'dose_melatonin_amount', 'dose_creatine_amount', 'lateCaffeine', 'sprintMeters', 'startTime15', 'startDolphinKicks', 'swimFatigue', 'sessionDuration', 'illness']) assert.ok(params.has(k), k);
+  for (const k of params) assert.ok(raw.catalog[k]?.label, `catalog ${k}`);
+});

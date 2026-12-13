@@ -606,3 +606,15 @@ section[id] { scroll-margin-top: 12px; }
 .dose-edit summary { font-size: 0.86rem; font-weight: 600; color: var(--accent-strong); cursor: pointer; }
 .dose-row + .dose-row { margin-top: 6px; }
 .dose-fields .field { min-width: 0; }
+/* daily yes/no supplement questions */
+.ask-field { margin-bottom: 14px; }
+.ask-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.ask-row:first-of-type { border-top: 0; }
+.ask-label { font-weight: 600; font-size: 0.95rem; }
+.ask-opts { display: inline-flex; gap: 6px; }
+.ask-opt { position: relative; cursor: pointer; }
+.ask-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.ask-opt span { display: inline-flex; align-items: center; justify-content: center; min-width: 58px; min-height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; font-size: 0.88rem; }
+.ask-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.ask-opt input:focus-visible + span { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.ask-dose { grid-column: 1 / -1; }

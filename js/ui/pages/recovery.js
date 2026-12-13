@@ -4,7 +4,7 @@ import { input, select, textarea, checkbox, scale, bindScales, formValues, showE
 import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
-import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS } from '../../core/model.js';
+import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS, askedSupplements } from '../../core/model.js';
 import { doseFields, readDoses, doseText } from './supplements.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
@@ -71,10 +71,13 @@ export function renderCheckIn(view, { repo, params }) {
   const prevSupp = !Array.isArray(c.supplements) && prevCheck && Array.isArray(prevCheck.supplements) && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000
     ? prevCheck.supplements.filter((k) => SUPPLEMENTS[k]?.carry) : null;
   const supp = Array.isArray(c.supplements) ? c.supplements : prevSupp || [];
+  const asked = askedSupplements(repo.setting('supplementAsk'));
+  const chipKeys = Object.keys(SUPPLEMENTS).filter((k) => !asked.includes(k));
+  const askVal = (k) => (Array.isArray(c.supplements) ? (c.supplements.includes(k) ? 'yes' : 'no') : '');
   const stdDoses = repo.setting('supplementDoses') || {};
   const dayDoses = { ...stdDoses, ...(c.supplementDoses || {}) };
   const differs = Object.entries(c.supplementDoses || {}).some(([k, d]) => doseText(k, d) !== doseText(k, stdDoses[k]));
-  const stdSummary = Object.keys(SUPPLEMENTS).filter((k) => doseText(k, stdDoses[k])).map((k) => `${SUPPLEMENTS[k].label} ${doseText(k, stdDoses[k])}`).join(' · ');
+  const stdSummary = chipKeys.filter((k) => doseText(k, stdDoses[k])).map((k) => `${SUPPLEMENTS[k].label} ${doseText(k, stdDoses[k])}`).join(' · ');
   view.innerHTML = String(html`
     ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/analysis/recovery') })}
     <form class="card form" id="ci-form" novalidate>
@@ -83,12 +86,17 @@ export function renderCheckIn(view, { repo, params }) {
         <div class="ill-grid">${[['', 'Gesund', 'alles normal'], ...Object.entries(ILLNESS).map(([k, x]) => [k, x.label, x.hint])].map(([k, l, h]) => html`<label class="ill-opt"><input type="radio" name="illness" value="${k}" ${k === illness ? html`checked` : ''}><span><b>${l}</b><small>${h}</small></span></label>`)}</div>
         ${prevIll && typeof c.illness !== 'string' ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – bitte anpassen, wenn es sich geändert hat.</p>` : ''}
       </fieldset>
+      ${asked.length ? html`<fieldset class="field supp-field ask-field"><legend>Gestern zum Schlafen genommen?</legend>
+        ${asked.map((k) => html`<div class="ask-row" data-ask="${k}"><span class="ask-label">${SUPPLEMENTS[k].label}</span>
+          <div class="ask-opts">${[['no', 'Nein'], ['yes', 'Ja']].map(([v, l]) => html`<label class="ask-opt"><input type="radio" name="ask_${k}" value="${v}" ${askVal(k) === v ? html`checked` : ''}><span>${l}</span></label>`)}</div>
+          <div class="ask-dose" ${askVal(k) === 'yes' ? '' : html`hidden`}>${doseFields([k], dayDoses)}</div></div>`)}
+      </fieldset>` : ''}
       <fieldset class="field supp-field"><legend>Gestern genommen</legend>
-        <div class="supp-grid">${Object.entries(SUPPLEMENTS).map(([k, x]) => html`<label class="supp-opt"><input type="checkbox" name="supp_${k}" ${supp.includes(k) ? html`checked` : ''}><span>${x.label}${x.detail ? html`<small>${x.detail}</small>` : ''}</span></label>`)}</div>
+        <div class="supp-grid">${chipKeys.map((k) => [k, SUPPLEMENTS[k]]).map(([k, x]) => html`<label class="supp-opt"><input type="checkbox" name="supp_${k}" ${supp.includes(k) ? html`checked` : ''}><span>${x.label}${x.detail ? html`<small>${x.detail}</small>` : ''}</span></label>`)}</div>
         ${prevSupp?.length ? html`<p class="small muted" style="margin:6px 0 0">Regelmäßiges vom letzten Check-in übernommen – abwählen, was du gestern nicht genommen hast.</p>` : ''}
         <details class="dose-edit"${differs ? html` open` : ''}><summary>${stdSummary ? 'Menge gestern anders?' : 'Menge eintragen (optional)'}</summary>
           <p class="small muted" style="margin:6px 0 8px">${stdSummary ? `Standard: ${stdSummary}. Gespeichert wird nur für angehakte Mittel.` : 'Tipp: Leg deine übliche Menge einmal fest, dann musst du hier nichts mehr eintippen.'} <a href="#/profile/supplements?back=${encodeURIComponent('#/recovery/checkin')}">Standard festlegen</a></p>
-          ${doseFields(Object.keys(SUPPLEMENTS), dayDoses)}
+          ${doseFields(chipKeys, dayDoses)}
         </details>
       </fieldset>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
@@ -104,6 +112,10 @@ export function renderCheckIn(view, { repo, params }) {
     </form>`);
   const form = view.querySelector('#ci-form');
   bindScales(form);
+  form.querySelectorAll('.ask-row').forEach((row) => row.addEventListener('change', () => {
+    const yes = row.querySelector('input[value=yes]').checked;
+    row.querySelector('.ask-dose').hidden = !yes;
+  }));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
@@ -113,7 +125,8 @@ export function renderCheckIn(view, { repo, params }) {
       for (const f of LIFESTYLE_FIELDS) { if (f.key in v) rec[f.key] = readNumber(v[f.key], { field: f.key, label: f.label, integer: true, min: f.min, max: f.max }); }
       rec.examPhase = Boolean(v.examPhase);
       rec.illness = v.illness || '';
-      rec.supplements = Object.keys(SUPPLEMENTS).filter((k) => v[`supp_${k}`]);
+      for (const k of asked) if (!v[`ask_${k}`]) fail(`Bitte angeben, ob du gestern ${SUPPLEMENTS[k].label} genommen hast.`, `ask_${k}`);
+      rec.supplements = Object.keys(SUPPLEMENTS).filter((k) => (asked.includes(k) ? v[`ask_${k}`] === 'yes' : v[`supp_${k}`]));
       const doses = readDoses(form, rec.supplements, { basis: stdDoses.magnesium?.basis || null });
       if (Object.keys(doses).length) rec.supplementDoses = doses; else delete rec.supplementDoses;
       for (const k of Object.keys(LIFESTYLE_FLAGS)) rec[k] = Boolean(v[k]);
