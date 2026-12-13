@@ -69,7 +69,8 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 
   // Race result keeps type and course
   await go('/training/races/new');
-  await page.fill('input[name=event]', '50 m Freistil');
+  await page.selectOption('select[name=distance]', '50');
+  await page.selectOption('select[name=stroke]', 'freestyle');
   await page.selectOption('select[name=resultType]', 'trainingTest');
   await page.fill('input[name=time]', '24,10');
   await page.click('button[type=submit]');

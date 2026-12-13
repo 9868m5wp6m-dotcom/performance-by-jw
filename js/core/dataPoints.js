@@ -10,6 +10,7 @@ import { manualMaxEntries, LIFTS } from './analytics/strength.js';
 import { isNum, median } from './util.js';
 import { toDate, iso, dayKey, fromDayKey } from './dates.js';
 import { toCSV } from './import/csv.js';
+import { halves } from './analytics/raceDb.js';
 
 const DAY = 86_400_000;
 const WELLNESS_PARAM = { sleepQuality: 'sleepQualitySubjective' };
@@ -106,10 +107,11 @@ export function allDataPoints(data, { now = new Date() } = {}) {
 
   for (const r of data.races || []) {
     const context = `${r.event} · ${COURSES[r.course] || r.course} · ${RESULT_TYPES[r.resultType] || r.resultType}`;
-    const x = { origin: 'manual', session: r.competition ? `Wettkampf: ${r.competition}` : 'Wettkampf/Test', context };
+    const x = { origin: 'manual', session: [r.competition ? `Wettkampf: ${r.competition}` : 'Wettkampf/Test', r.location, r.round, r.taperState ? `Taper: ${r.taperState}` : ''].filter(Boolean).join(' · '), context };
     add('raceTime', r.timeSeconds, r.date, x);
     (r.splitsSeconds || []).forEach((sp, i) => add('raceSplit', sp, r.date, { ...x, context: `${context} · Split ${i + 1}` }));
     add('raceReaction', r.reactionSeconds, r.date, x);
+    const h = halves(r); if (h) add('raceHalfDiff', h.diff, r.date, { ...x, computed: true });
   }
 
   for (const a of data.activities || []) {

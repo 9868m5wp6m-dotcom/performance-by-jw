@@ -223,6 +223,7 @@ export function validateRace(r) {
   if (!isValidDate(r.date)) fail('Ungültiges Datum.', 'date');
   if (!Array.isArray(r.splitsSeconds) || !r.splitsSeconds.every((x) => isNum(x) && x > 0)) fail('Zwischenzeiten müssen positiv sein.', 'splitsSeconds');
   if (!optNum(r.reactionSeconds) && !(isNum(r.reactionSeconds) && r.reactionSeconds > 0 && r.reactionSeconds < 3)) fail('Reaktionszeit ist unplausibel.', 'reactionSeconds');
+  if (!optNum(r.place) && !(Number.isInteger(r.place) && r.place >= 1 && r.place < 1000)) fail('Platz muss eine positive ganze Zahl sein.', 'place');
 }
 
 export function validateGoal(g) {
