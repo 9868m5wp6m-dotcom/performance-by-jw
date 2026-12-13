@@ -4,6 +4,8 @@ Dinge, die bewusst (noch) nicht gebaut oder vorerst entfernt wurden. Neueste obe
 
 | Idee | Warum zurückgestellt | Was es bräuchte |
 |---|---|---|
+| Apnoe-/Tauchtests im Wasser (dynamisch) | Gefahr Schwimmbad-Blackout – nur an Land getestet | Nur unter Aufsicht; ggf. Trainer-Modus |
+| Testtage im Trainingsplan automatisch einplanen | „Fällig“-Hinweis reicht vorerst | Plan-KI/Periodisierung um Testwochen erweitern |
 | Alte feste Korrelationsliste (9 Paare, Pearson) | Ersetzt durch „Zusammenhänge“ (v2.5): alle Bereiche, Spearman, Leistung relativ zum eigenen Normalwert, Klartext | – (entfernt) |
 | Alte Karten „Wochenbericht“ und „30-Tage-Bericht“ im Coach | Ersetzt durch Berichte Woche/Monat/Quartal/Saison (v2.5); 8-Wochen-Verlauf und Gesamtbild sind eingeklappt noch da | – (entfernt) |
 | Prognose aus Trainingszeiten/CSS (nicht nur Wettkampf + Zeittests) | Trainingswiederholungen sind zu kontextabhängig für eine ehrliche Vorhersage | Standardisierte Testserien (z. B. 4×50 max) über Monate |

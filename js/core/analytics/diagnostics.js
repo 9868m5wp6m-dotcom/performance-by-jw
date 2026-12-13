@@ -113,6 +113,127 @@ export const PROTOCOLS = {
   }
 };
 
+const STROKE = { key: 'stroke', label: 'Lage', kind: 'choice', options: [['Freistil', 'Freistil'], ['Schmetterling', 'Schmetterling'], ['Rücken', 'Rücken'], ['Brust', 'Brust'], ['Lagen', 'Lagen']] };
+const WARMUP = 'Standard-Aufwärmen (immer gleich!): 400 m locker gemischt, 4 × 50 m Technik, 4 × 25 m steigernd, 2 × 15 m Sprint, 3–5 min locker.';
+const best = (a) => (a.length ? Math.min(...a) : null);
+
+/** Fixed swim and breathing test battery, grouped by energy system. Times lists are entered as "12,1; 12,3; 12,0". */
+Object.assign(PROTOCOLS, {
+  sprint15: {
+    label: '15-m-Sprint', icon: 'swim', category: 'swim', fixedContext: '3 × 15 m · Startsprung',
+    about: 'Misst deine maximale Schnelligkeit (alaktisches System: Kreatinphosphat, 0–10 s).',
+    howto: [WARMUP, '3 × 15 m maximal mit Startsprung, je 3 min Pause (vollständig erholen).', 'Zeit vom Signal bis der Kopf die 15-m-Marke passiert (Video oder Trainer).', 'Alle drei Zeiten eintragen – die beste zählt.'],
+    fields: [f('attempts', 'Zeiten der Versuche (s)', { times: true, raw: true, hint: 'mit ; trennen, z. B. 6,92; 6,85; 6,97' })],
+    context: [STROKE],
+    compute(v, ctx, inputs) {
+      const b = best(inputs.attempts || []);
+      return isNum(b) ? { sprintTime: b, maxSpeed: 15 / b } : {};
+    }
+  },
+  lactateProd: {
+    label: 'Laktatbildung (100 m max)', icon: 'flask', category: 'swim', fixedContext: '100 m maximal',
+    about: 'Misst, wie viel Energie du anaerob-laktazid bereitstellen kannst (10 s – 2 min). Wichtig für 100–200 m.',
+    howto: [WARMUP, '100 m maximal mit Startsprung in deiner Hauptlage.', 'Laktat nach 1, 3, 5 und 7 min messen (Ohr oder Finger), dazwischen ruhig sitzen.', 'Der höchste Wert ist dein Laktat-Spitzenwert. Ohne Messgerät: nur die Zeit eintragen.'],
+    fields: [f('time100Max', 'Zeit 100 m (s)', { time: true }), f('lactates', 'Laktatwerte nach 1/3/5/7 min (mmol/l)', { numbers: true, raw: true })],
+    context: [STROKE],
+    compute(v, ctx, inputs) { const l = inputs.lactates || []; return l.length ? { lactatePeak: Math.max(...l) } : {}; }
+  },
+  lactateTol: {
+    label: 'Laktattoleranz (6 × 50 m)', icon: 'flask', category: 'swim', fixedContext: '6 × 50 m max · alle 2:00',
+    about: 'Misst, wie gut du Leistung unter hoher Übersäuerung halten kannst – wichtig für die zweite Rennhälfte.',
+    howto: [WARMUP, '6 × 50 m maximal, Abgang alle 2:00 (also ca. 1:30 Pause), Startsprung oder Abstoß – immer gleich.', 'Alle sechs Zeiten eintragen.', 'Optional: Laktat 3 min nach der letzten Wiederholung.', 'Sehr hart – höchstens alle 4–6 Wochen und nicht vor wichtigen Wettkämpfen.'],
+    fields: [f('reps', '6 Zeiten (s)', { times: true, raw: true, hint: 'mit ; trennen, z. B. 27,4; 27,9; 28,3; 28,6; 29,0; 29,2' }), f('lactatePeak', 'Laktat danach (mmol/l)')],
+    context: [STROKE, { key: 'start', label: 'Start', kind: 'choice', options: [['Abstoß', 'Abstoß'], ['Startsprung', 'Startsprung']] }],
+    compute(v, ctx, inputs) {
+      const r = inputs.reps || []; if (r.length < 2) return {};
+      const b = Math.min(...r); const w = Math.max(...r);
+      return { repeatSprintMean: r.reduce((a, x) => a + x, 0) / r.length, fatigueIndex: ((w - b) / b) * 100 };
+    }
+  },
+  cssSwim: {
+    label: 'CSS-Test (400 + 200 m)', icon: 'swim', category: 'swim', fixedContext: '400 m + 200 m maximal',
+    about: 'Bestimmt deine kritische Schwimmgeschwindigkeit ≈ aerobe-anaerobe Schwelle. Daraus rechnet die App deine Tempo-Zonen.',
+    howto: [WARMUP, '400 m maximal (gleichmäßig, Abstoß).', '10 min locker schwimmen.', '200 m maximal (Abstoß).', 'CSS = 200 ÷ (Zeit 400 − Zeit 200) → wird in Sekunden je 100 m angezeigt und für die Tempo-Zonen übernommen.'],
+    fields: [f('time400', 'Zeit 400 m', { time: true }), f('time200', 'Zeit 200 m', { time: true })],
+    context: [STROKE],
+    compute(v) { return isNum(v.time400) && isNum(v.time200) && v.time400 > v.time200 ? { css: (v.time400 - v.time200) / 2 } : {}; }
+  },
+  t30: {
+    label: 'T30 (30 min Dauerschwimmen)', icon: 'swim', category: 'swim', fixedContext: '30 min so weit wie möglich',
+    about: 'Aerobe Ausdauer: 30 Minuten gleichmäßig so weit wie möglich. Das Tempo liegt nah an der aeroben Schwelle.',
+    howto: ['Aufwärmen: 400 m locker + 4 × 50 m steigernd.', '30 min durchschwimmen, gleichmäßig einteilen, Wenden normal.', 'Bahnen zählen lassen (Trainer, Uhr) und die Strecke auf 25 m genau eintragen.', 'Optional: Puls direkt danach.'],
+    fields: [f('t30Distance', 'Strecke in 30 min (m)', { integer: true }), f('heartRate', 'Puls danach', { integer: true, raw: true })],
+    context: [STROKE],
+    compute(v) { return isNum(v.t30Distance) && v.t30Distance > 0 ? { t30Pace: (1800 / v.t30Distance) * 100 } : {}; }
+  },
+  aerobicHr: {
+    label: 'Aerober Effizienztest (Puls)', icon: 'heart', category: 'swim',
+    about: 'Schneller Kontrolltest ohne Ausbelastung: Puls bei immer gleichem Tempo. Sinkt der Puls über Wochen, wird deine Grundlagenausdauer besser.',
+    howto: ['Aufwärmen: 400 m locker.', '4 × 200 m im festen Zieltempo (z. B. CSS + 5 s je 100 m), 20 s Pause.', 'Tempo genau treffen (Pace-Clock, Uhr). Puls direkt nach der 4. Wiederholung (Brustgurt oder 10 s zählen × 6).', 'Immer dasselbe Zieltempo verwenden, damit die Werte vergleichbar sind.'],
+    fields: [f('hrAtPace', 'Puls nach der 4. Wiederholung', { integer: true }), f('swimRpe', 'Anstrengung 1–10', { integer: true })],
+    context: [{ key: 'pace', label: 'Zieltempo je 100 m (z. B. 1:20)', kind: 'text' }, STROKE],
+    compute() { return {}; }
+  },
+  kick: {
+    label: 'Beinschlag 25 m', icon: 'swim', category: 'swim', fixedContext: '2 × 25 m Beine max · Abstoß',
+    about: 'Beinschlag-Schnelligkeit – wichtig für Sprint, Start und Wende.',
+    howto: [WARMUP, '2 × 25 m nur Beine maximal, Stromlinie (ohne Brett), Abstoß, 2 min Pause.', 'Bessere Zeit eintragen (oder beide).'],
+    fields: [f('attempts', 'Zeiten (s)', { times: true, raw: true, hint: 'z. B. 14,2; 13,9' })],
+    context: [{ key: 'stroke', label: 'Beinschlag', kind: 'choice', options: [['Kraul', 'Kraul'], ['Delfin', 'Delfin'], ['Rücken', 'Rücken'], ['Brust', 'Brust']] }],
+    compute(v, ctx, inputs) { const b = best(inputs.attempts || []); return isNum(b) ? { kick25: b } : {}; }
+  },
+  start: {
+    label: 'Start & Unterwasser', icon: 'swim', category: 'swim', fixedContext: 'Startsprung · 15 m',
+    about: 'Start, Unterwasserphase und Atemmuster – im Sprint oft die einfachste Zeitreserve.',
+    howto: [WARMUP, '3 Starts auf Signal, je 3 min Pause, bis 15 m maximal, danach locker ausschwimmen.', 'Per Video: Zeit bis Kopf bei 15 m und Auftauchpunkt (Bahnleine hat Markierungen bei 5/15 m).', 'Optional: einmal 50 m im Wettkampftempo und Atemzüge zählen.'],
+    fields: [f('startTime15', 'Beste Zeit bis 15 m (s)', { time: true }), f('underwaterDistance', 'Unterwasserstrecke (m)'), f('breathsPer50', 'Atemzüge auf 50 m', { integer: true })],
+    context: [STROKE],
+    compute() { return {}; }
+  },
+  bolt: {
+    label: 'BOLT – CO₂-Toleranz', icon: 'heart', category: 'endurance', fixedContext: 'an Land, in Ruhe',
+    about: 'Einfacher Atemtest an Land: Wie lange hältst du nach normalem Ausatmen bis zum ersten Atemreiz? Hängt mit Atemökonomie und Stressregulation zusammen.',
+    howto: ['Morgens oder vor dem Training, 5 min ruhig sitzen.', 'Normal einatmen, normal ausatmen (nicht leer pressen), Nase zuhalten, Stoppuhr starten.', 'Stopp beim ERSTEN deutlichen Atemreiz (Zwerchfell zuckt, Schlucken) – nicht so lange wie möglich!', 'Danach muss die Atmung sofort wieder ruhig sein. 2 Versuche, den besseren eintragen.'],
+    fields: [f('bolt', 'Zeit bis zum ersten Atemreiz (s)', { integer: true })],
+    context: [],
+    compute() { return {}; }
+  },
+  apnea: {
+    label: 'Atem anhalten (statisch, an Land)', icon: 'heart', category: 'endurance', fixedContext: 'statisch · an Land',
+    about: 'Maximales Atemanhalten an Land. ⚠️ Niemals allein und niemals als Maximaltest im Wasser üben – Gefahr von Bewusstlosigkeit (Schwimmbad-Blackout).',
+    howto: ['Nur an Land, sitzend oder liegend, mit einer Person dabei.', '2 min ruhig atmen – KEIN Hyperventilieren (schnelles Atmen vorher ist gefährlich).', 'Tief einatmen, Zeit stoppen bis du atmen musst.', 'Optional: CO₂-Tabelle (8 Runden: 1:00 halten, Pause von 2:00 jede Runde 15 s kürzer) – geschaffte Runden eintragen.'],
+    fields: [f('breathHold', 'Maximale Haltezeit (s)', { integer: true }), f('co2Table', 'CO₂-Tabelle: geschaffte Runden (0–8)', { integer: true })],
+    context: [],
+    compute() { return {}; }
+  }
+});
+
+/** Energy system / area of every protocol, its recommended interval in days and the display order. */
+export const SYSTEMS = [
+  ['alactic', 'Schnelligkeit (alaktisch, 0–10 s)', ['sprint15', 'start', 'kick', 'sprint']],
+  ['lactic', 'Anaerob-laktazid (10 s – 2 min)', ['lactateProd', 'lactateTol']],
+  ['aerobic', 'Aerob & Schwelle', ['cssSwim', 't30', 'aerobicHr', 'lactate']],
+  ['breath', 'Atmung', ['bolt', 'apnea', 'lungs']],
+  ['technique', 'Technik & Ökonomie', ['economy']],
+  ['strength', 'Kraft & Sprung', ['jump', 'strength', 'isometric']],
+  ['lab', 'Labor & Rad', ['vo2', 'ftp']],
+  ['mobility', 'Beweglichkeit', ['mobility']]
+];
+export const EVERY_DAYS = { sprint15: 28, start: 28, kick: 28, sprint: 28, lactateProd: 42, lactateTol: 42, cssSwim: 42, t30: 56, aerobicHr: 14, lactate: 56, bolt: 7, apnea: 28, lungs: 90, economy: 28, jump: 7, strength: 56, isometric: 42, vo2: 120, ftp: 56, mobility: 28 };
+
+/** Last date per protocol and whether a re-test is due. */
+export function testSchedule(list, now = new Date()) {
+  const last = new Map();
+  for (const t of validDiagnostics(list)) { const d = toDate(t.date); if (!last.has(t.protocol) || d > last.get(t.protocol)) last.set(t.protocol, d); }
+  const out = {};
+  for (const id of Object.keys(PROTOCOLS)) {
+    const l = last.get(id) || null; const every = EVERY_DAYS[id] || 42;
+    const since = l ? Math.floor((toDate(now) - l) / 86_400_000) : null;
+    out[id] = { last: l, every, since, due: l ? since >= every : false, never: !l };
+  }
+  return out;
+}
+
 export const LIFT_OPTIONS = MANUAL_LIFTS.map((k) => [k, LIFTS[k]?.label || k]);
 
 /** Parses "pace-or-watts; lactate; hr" lines. Swim pace accepts 1:20,5 or 80,5. */
@@ -174,11 +295,12 @@ export function evaluateTest(protocolId, inputs, { bodyWeight = null } = {}) {
 /** Human context line for a test, e.g. "Kniebeuge" or "25 m · Startblock · Freistil". */
 export function contextLabel(test) {
   const p = PROTOCOLS[test.protocol]; if (!p) return '';
-  const parts = [];
+  const parts = p.fixedContext ? [p.fixedContext] : [];
   for (const c of p.context) {
     const v = test.inputs?.[c.key]; if (v === undefined || v === null || v === '') continue;
     if (c.kind === 'lift') parts.push(LIFTS[v]?.label || v);
     else if (c.kind === 'choice') parts.push((c.options.find(([k]) => String(k) === String(v)) || [null, v])[1]);
+    else if (c.kind === 'text') parts.push(`${c.label.replace(/\s*\(.*\)/, '')} ${v}`);
     else parts.push(`${c.label.replace(/\s*\(.*\)/, '')} ${v}`);
   }
   return parts.join(' · ');
@@ -192,6 +314,8 @@ function compareKey(test) {
   if (test.protocol === 'economy') return `${i.distance}|${i.pool}|${i.stroke}`;
   if (test.protocol === 'isometric') return i.exercise || '';
   if (test.protocol === 'vo2') return i.device || '';
+  if (test.protocol === 'aerobicHr') return `aerobicHr|${String(i.pace || '').replace(/\s/g, '')}|${i.stroke || ''}`;
+  if (PROTOCOLS[test.protocol]?.fixedContext) return `${test.protocol}|${i.stroke || ''}|${i.start || ''}`;
   return '';
 }
 

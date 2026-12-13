@@ -1,11 +1,11 @@
 // Training → Tests: diagnostics hub (protocol picker, latest values with better/worse trend) and the test editor.
-import { html, icon, topbar, segmented, toast, confirmDialog, emptyState } from '../dom.js';
+import { html, icon, topbar, segmented, toast, confirmDialog, emptyState, raw } from '../dom.js';
 import { chart } from '../charts.js';
-import { input, select, textarea, formValues, readNumber, readTime, readDate, showError, fail } from '../forms.js';
+import { input, select, textarea, formValues, readNumber, readNumbers, readTime, readTimes, readDate, showError, fail } from '../forms.js';
 import { fmt, fmtSwimTime, isNum, uuid, groupBy } from '../../core/util.js';
 import { formatDate, toDateInput, iso, toDate } from '../../core/dates.js';
 import { CATEGORIES, PARAMETERS, formatParamValue } from '../../core/catalog.js';
-import { PROTOCOLS, LIFT_OPTIONS, evaluateTest, contextLabel, validDiagnostics, diagnosticTrends, bodyWeightAt, parseSteps } from '../../core/analytics/diagnostics.js';
+import { PROTOCOLS, SYSTEMS, testSchedule, LIFT_OPTIONS, evaluateTest, contextLabel, validDiagnostics, diagnosticTrends, bodyWeightAt, parseSteps } from '../../core/analytics/diagnostics.js';
 import { TRAINING_TABS } from './training.js';
 import { demoBanner, backTo } from './shared.js';
 
@@ -19,14 +19,19 @@ export function renderTests(view, { repo }) {
   const trends = diagnosticTrends(list);
   const byCat = groupBy(trends, (t) => t.category);
   const recent = list.slice().sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 8);
+  const sched = testSchedule(list);
+  const due = Object.entries(sched).filter(([, d]) => d.due);
   view.innerHTML = String(html`
     ${topbar('Tests & Diagnostik')}
     ${demoBanner(repo)}
     ${segmented(TRAINING_TABS, '#/training/tests')}
-    <div class="card"><h2>Neuen Test eintragen</h2>
-      <div class="test-grid">${Object.entries(PROTOCOLS).map(([id, p]) => html`<a class="test-tile" href="#/training/tests/new?p=${id}">${icon(p.icon)}<span>${p.label}</span></a>`)}
-        <a class="test-tile" href="#/body/new">${icon('scale')}<span>Körperanalyse</span></a></div>
-      <p class="note">Tipp: Tests immer unter gleichen Bedingungen machen (Tageszeit, Aufwärmen, Erholung), sonst sind die Trends nicht vergleichbar.</p>
+    ${due.length ? html`<div class="banner-strip">${icon('calendar')}<div class="grow small"><strong>Wieder fällig:</strong> ${due.map(([id, d], i) => html`${i ? ', ' : ''}<a href="#/training/tests/new?p=${id}">${PROTOCOLS[id].label}</a> <span class="muted">(vor ${d.since} T)</span>`)}</div></div>` : ''}
+    <div class="card"><h2>Test auswählen</h2>
+      <p class="muted small" style="margin:0 0 6px">Feste Tests mit Anleitung, sortiert nach Energiesystem. Gleiche Tests unter gleichen Bedingungen wiederholen – dann zeigt die App, ob du besser wirst.</p>
+      ${SYSTEMS.map(([sid, title, ids]) => html`<h3 class="sys-title">${title}</h3>
+        <div class="test-grid">${ids.map((id) => { const pr = PROTOCOLS[id]; const d = sched[id]; return html`<a class="test-tile" href="#/training/tests/new?p=${id}">${icon(pr.icon)}<span><span class="tt-name">${pr.label}</span><span class="tt-sub${d.due ? ' due' : ''}">${d.never ? `alle ${Math.round(d.every / 7)} Wo.` : d.due ? `fällig · vor ${d.since} T` : `vor ${d.since} T`}</span></span></a>`; })}</div>`)}
+      <h3 class="sys-title">Körper</h3><div class="test-grid"><a class="test-tile" href="#/body/new">${icon('scale')}<span><span class="tt-name">Körperanalyse</span><span class="tt-sub">Gewicht, Fett, Muskeln</span></span></a></div>
+      <p class="note">Tipp: gleiche Tageszeit, gleiches Aufwärmen, ausgeruht (kein hartes Training am Vortag). Harte Tests (Laktattoleranz, CSS) nicht in der Woche vor einem Wettkampf.</p>
     </div>
     ${!trends.length ? html`<div class="card">${emptyState('Noch keine Testergebnisse. Wähle oben einen Test aus.')}</div>` : html`
       ${Object.keys(CATEGORIES).filter((c) => byCat.has(c)).map((c) => html`<div class="card"><h2>${CATEGORIES[c]}</h2>
@@ -63,10 +68,16 @@ export function renderTestEditor(view, { repo, params }) {
   if (!p) { location.hash = '#/training/tests'; return; }
   const inp = existing?.inputs || {};
   const val = (k) => (inp[k] === undefined || inp[k] === null ? '' : inp[k]);
-  const numStr = (k, fd) => { const v = val(k); if (v === '') return ''; return fd?.time ? fmtSwimTime(v) : String(v).replace('.', ','); };
+  const numStr = (k, fd) => {
+    const v = val(k); if (v === '') return '';
+    if (Array.isArray(v)) return v.map((x) => (fd?.times ? fmtSwimTime(x) : String(x).replace('.', ','))).join('; ');
+    return fd?.time ? fmtSwimTime(v) : String(v).replace('.', ',');
+  };
+  const doneBefore = list.some((t) => t.protocol === pid);
   const ctxField = (c) => {
     if (c.kind === 'lift') return select({ label: c.label, name: c.key, value: val(c.key) || 'squat', options: LIFT_OPTIONS });
     if (c.kind === 'choice') return select({ label: c.label, name: c.key, value: String(val(c.key) || c.options[0][0]), options: c.options });
+    if (c.kind === 'text') return input({ label: c.label, name: c.key, value: val(c.key), inputmode: 'decimal' });
     return input({ label: c.label, name: c.key, value: numStr(c.key), type: 'decimal' });
   };
   view.innerHTML = String(html`
@@ -74,10 +85,11 @@ export function renderTestEditor(view, { repo, params }) {
     ${demoBanner(repo)}
     <form class="card form" id="t-form" novalidate>
       <p class="muted small" style="margin:0">${p.about}</p>
+      ${p.howto ? html`<details class="howto"${!doneBefore && !existing ? raw(' open') : ''}><summary>So geht der Test</summary><ol class="steps small">${p.howto.map((h) => html`<li>${h}</li>`)}</ol></details>` : ''}
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(existing?.date || new Date()), required: true })}
       ${p.context.map(ctxField)}
       ${p.steps ? textarea({ label: 'Stufen (eine pro Zeile)', name: 'steps', value: val('steps'), hint: 'Tempo oder Watt; Laktat; Puls – z. B. 1:24,0; 1,3; 141', rows: 6 }) : ''}
-      ${p.fields.map((fd) => input({ label: fd.label, name: fd.key, value: numStr(fd.key, fd), type: fd.integer ? 'integer' : fd.time ? 'text' : 'decimal', hint: fd.time ? 'z. B. 12,45 oder 1:05,20' : '', inputmode: fd.time ? 'decimal' : null }))}
+      ${p.fields.map((fd) => input({ label: fd.label, name: fd.key, value: numStr(fd.key, fd), type: fd.integer ? 'integer' : fd.time || fd.times || fd.numbers ? 'text' : 'decimal', hint: fd.hint ? fd.hint : fd.times ? 'mit ; trennen, z. B. 7,85; 7,92; 7,80' : fd.numbers ? 'mit ; trennen, z. B. 8,1; 11,4; 12,0' : fd.time ? 'z. B. 12,45 oder 1:05,20' : '', inputmode: fd.time || fd.times || fd.numbers ? 'decimal' : null }))}
       ${textarea({ label: 'Notiz', name: 'note', value: existing?.note || '', hint: 'z. B. Bedingungen, wer gemessen hat, Messgerät' })}
       <div id="t-preview"></div>
       <button class="btn primary" type="submit">${icon('check')}Speichern</button>
@@ -92,6 +104,8 @@ export function renderTestEditor(view, { repo, params }) {
     for (const c of p.context) inputs[c.key] = c.kind === 'number' ? readNumber(v[c.key], { field: c.key, label: c.label, min: 0 }) : v[c.key];
     if (p.steps) inputs.steps = v.steps || '';
     for (const fd of p.fields) {
+      if (fd.times) { inputs[fd.key] = readTimes(v[fd.key], { field: fd.key, label: fd.label }); continue; }
+      if (fd.numbers) { inputs[fd.key] = readNumbers(v[fd.key], { field: fd.key, label: fd.label }); continue; }
       inputs[fd.key] = fd.time ? readTime(v[fd.key], { field: fd.key, label: fd.label }) : readNumber(v[fd.key], { field: fd.key, label: fd.label, integer: Boolean(fd.integer), min: 0 });
     }
     const bw = bodyWeightAt(data, date);
@@ -120,6 +134,10 @@ export function renderTestEditor(view, { repo, params }) {
       const entry = { id: existing?.id || uuid(), date: iso(date), protocol: pid, inputs, values: ev.values, computed: ev.computed, context: contextLabel({ protocol: pid, inputs }), note, createdAt: existing?.createdAt || iso(new Date()), updatedAt: iso(new Date()) };
       const all = (Array.isArray(repo.setting('diagnostics')) ? repo.setting('diagnostics') : []).filter((t) => t.id !== entry.id);
       await repo.saveSetting('diagnostics', [...all, entry]);
+      if (pid === 'cssSwim' && isNum(entry.values.css)) {
+        const cur = repo.setting('cssTest');
+        if (!cur?.date || toDate(cur.date) <= date) await repo.saveSetting('cssTest', { t200: entry.values.time200, t400: entry.values.time400, date: entry.date, fromTest: entry.id });
+      }
       const trends = diagnosticTrends([...all, entry]).filter((t) => t.latest.testId === entry.id && t.verdict);
       const b = trends.filter((t) => t.verdict === 'better').length; const w = trends.filter((t) => t.verdict === 'worse').length;
       toast(trends.length ? `Gespeichert: ${b} besser, ${w} schlechter als beim letzten Mal.` : 'Test gespeichert.');

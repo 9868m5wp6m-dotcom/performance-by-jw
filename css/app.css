@@ -391,6 +391,12 @@ ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
 .test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 .test-tile { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 48px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-weight: 600; font-size: 0.86rem; line-height: 1.2; }
 .test-tile .ic { width: 18px; height: 18px; flex: none; color: var(--accent-strong); }
+.test-tile > span { display: grid; gap: 2px; min-width: 0; }
+.tt-sub { font-size: 0.72rem; font-weight: 500; color: var(--text-secondary); }
+.tt-sub.due { color: #fbc24a; }
+.sys-title { margin: 14px 0 8px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+details.howto { background: var(--surface-2); border-radius: 12px; padding: 4px 12px; }
+details.howto ol { margin: 4px 0 10px; padding-left: 20px; display: grid; gap: 6px; }
 .trend-row > summary { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
 .trend-row > summary::-webkit-details-marker { display: none; }
 .trend-row > summary::marker { content: ''; }

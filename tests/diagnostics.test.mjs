@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PROTOCOLS, parseSteps, interpolateAt, lactateResults, evaluateTest, diagnosticTrends, judge, contextLabel, bodyWeightAt } from '../js/core/analytics/diagnostics.js';
+import { PROTOCOLS, SYSTEMS, EVERY_DAYS, testSchedule, parseSteps, interpolateAt, lactateResults, evaluateTest, diagnosticTrends, judge, contextLabel, bodyWeightAt } from '../js/core/analytics/diagnostics.js';
 import { PARAMETERS } from '../js/core/catalog.js';
 import { allDataPoints } from '../js/core/dataPoints.js';
 
@@ -71,4 +71,33 @@ test('diagnostics show up in the data-point export', () => {
   assert.ok(rsi);
   assert.match(rsi.session, /Sprungtest/);
   assert.equal(bodyWeightAt({ measurements: [{ kind: 'bodyWeight', value: 80, measuredAt: '2026-11-01' }] }, '2026-12-01'), 80);
+});
+
+test('swim test battery: computations, grouping and schedule', () => {
+  const ids = SYSTEMS.flatMap((x) => x[2]);
+  assert.deepEqual([...ids].sort(), Object.keys(PROTOCOLS).sort(), 'every protocol in exactly one group');
+  for (const id of ids) assert.ok(EVERY_DAYS[id], id);
+  const s15 = evaluateTest('sprint15', { stroke: 'Freistil', attempts: [7.0, 6.9, 7.1] });
+  assert.equal(s15.values.sprintTime, 6.9);
+  assert.ok(Math.abs(s15.values.maxSpeed - 15 / 6.9) < 1e-9);
+  const tol = evaluateTest('lactateTol', { reps: [26, 27, 28, 28.6, 29, 29.9] });
+  assert.ok(Math.abs(tol.values.fatigueIndex - 15) < 1e-9);
+  assert.equal(evaluateTest('lactateProd', { time100Max: 55, lactates: [9, 12.5, 12.1] }).values.lactatePeak, 12.5);
+  assert.equal(evaluateTest('cssSwim', { time400: 280, time200: 130 }).values.css, 75);
+  assert.equal(evaluateTest('t30', { t30Distance: 2250 }).values.t30Pace, 80);
+  assert.equal(evaluateTest('kick', { attempts: [14.2, 13.9] }).values.kick25, 13.9);
+  for (const k of ['maxSpeed', 'fatigueIndex', 'lactatePeak', 't30Pace', 'kick25', 'hrAtPace', 'bolt', 'co2Table', 'underwaterDistance', 'startTime15', 'breathsPer50', 'time400', 'time200', 'time100Max', 'repeatSprintMean']) assert.ok(PARAMETERS[k], k);
+  const mk = (id, date, protocol, inputs) => ({ id, date, protocol, inputs, ...evaluateTest(protocol, inputs) });
+  const list = [mk('a', '2026-10-01T10:00:00Z', 'sprint15', { stroke: 'Freistil', attempts: [7] }), mk('b', '2026-11-25T10:00:00Z', 'sprint', { distance: '15', start: 'Block', stroke: 'Freistil', sprintTime: 6.5 })];
+  const sch = testSchedule(list, new Date('2026-12-10'));
+  assert.equal(sch.sprint15.due, true);
+  assert.equal(sch.sprint.due, false);
+  assert.equal(sch.t30.never, true);
+  const tr = diagnosticTrends(list).filter((t) => t.param === 'sprintTime');
+  assert.equal(tr.length, 2, 'fixed 15-m test and free sprint test are not mixed');
+  assert.match(contextLabel(list[0]), /3 × 15 m · Startsprung · Freistil/);
+  const hr = [mk('c', '2026-11-01T10:00:00Z', 'aerobicHr', { pace: '1:22', stroke: 'Freistil', hrAtPace: 156 }), mk('d', '2026-12-01T10:00:00Z', 'aerobicHr', { pace: '1:22', stroke: 'Freistil', hrAtPace: 150 }), mk('e', '2026-12-05T10:00:00Z', 'aerobicHr', { pace: '1:25', stroke: 'Freistil', hrAtPace: 140 })];
+  const hrT = diagnosticTrends(hr).filter((t) => t.param === 'hrAtPace');
+  assert.equal(hrT.length, 2, 'different target pace = separate series');
+  assert.equal(hrT.find((t) => t.points.length === 2).verdict, 'better');
 });

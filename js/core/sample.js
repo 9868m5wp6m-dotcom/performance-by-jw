@@ -223,7 +223,14 @@ function sampleDiagnostics(now) {
     mk(10, 'sprint', { distance: '25', start: 'Block', stroke: 'Freistil', sprintTime: 10.78 }),
     mk(30, 'economy', { distance: '50', pool: '25', stroke: 'Freistil', swimRepTime: 33.5, strokes: 36, heartRate: 150 }),
     mk(5, 'economy', { distance: '50', pool: '25', stroke: 'Freistil', swimRepTime: 33.2, strokes: 34, heartRate: 148 }),
-    mk(35, 'mobility', { sitAndReach: 8, shoulderFlexion: 172, ankleDorsiflexion: 9.5 })
+    mk(35, 'mobility', { sitAndReach: 8, shoulderFlexion: 172, ankleDorsiflexion: 9.5 }),
+    mk(45, 'sprint15', { stroke: 'Freistil', attempts: [6.92, 6.85, 6.97] }),
+    mk(12, 'sprint15', { stroke: 'Freistil', attempts: [6.81, 6.78, 6.88] }),
+    mk(40, 'lactateTol', { stroke: 'Freistil', start: 'Abstoß', reps: [26.4, 27.0, 27.6, 28.1, 28.6, 29.0], lactatePeak: 13.2 }),
+    mk(9, 'lactateTol', { stroke: 'Freistil', start: 'Abstoß', reps: [26.2, 26.7, 27.1, 27.5, 27.9, 28.3] }),
+    mk(20, 'aerobicHr', { pace: '1:22', stroke: 'Freistil', hrAtPace: 156, swimRpe: 6 }),
+    mk(6, 'aerobicHr', { pace: '1:22', stroke: 'Freistil', hrAtPace: 151, swimRpe: 5 }),
+    mk(3, 'bolt', { bolt: 31 })
   ];
 }
 
