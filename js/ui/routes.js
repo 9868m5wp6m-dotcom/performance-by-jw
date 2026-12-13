@@ -6,7 +6,7 @@ import { renderStrengthEditor, renderWorkoutVBT } from './pages/strengthEditor.j
 import { renderPlanList, renderPlanDetail, renderPlanEditor, renderPlanSession, renderPeriodization } from './pages/plans.js';
 import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.js';
 import { renderTests, renderTestEditor } from './pages/diagnostics.js';
-import { renderRecovery, renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
+import { renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
 import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrition.js';
 import { renderBodyEntry } from './pages/body.js';
 import { renderMeasurements } from './pages/measurements.js';
@@ -59,7 +59,7 @@ export const routes = [
   r(`/training/races/${ID}`, 'training', 'Ergebnis', renderRaceEditor),
   r('/training/goals/new', 'training', 'Wettkampfziel', renderGoalEditor),
   r(`/training/goals/${ID}`, 'training', 'Wettkampfziel', renderGoalEditor),
-  r('/recovery', 'home', 'Recovery', renderRecovery),
+  r('/recovery', 'analysis', 'Erholung', (view, ctx) => renderAnalysis(view, { ...ctx, params: { ...ctx.params, tab: 'recovery' } })),
   r('/recovery/checkin', 'home', 'Check-in', renderCheckIn),
   r('/measurement/new', 'home', 'Messwert', renderMeasurementEditor),
   r(`/measurement/${ID}`, 'home', 'Messwert', renderMeasurementEditor),
@@ -71,7 +71,7 @@ export const routes = [
   r('/measurements', 'profile', 'Messwerte', renderMeasurements),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
-  r('/analysis/(?<tab>explorer|correlations|profile|forecast|races|nutrition|strength|zones|recovery|energy|body)', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>explorer|correlations|profile|forecast|races|nutrition|strength|swim|zones|recovery|energy|body)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
   r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),

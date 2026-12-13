@@ -8,47 +8,32 @@ import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, O
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
-const series = (data, kind, r) => data.measurements.filter((m) => m.kind === kind && inRange(m.measuredAt, r)).sort((a, b) => toDate(a.measuredAt) - toDate(b.measuredAt));
 
-export function renderRecovery(view, { repo, params }) {
+/** Check-in part of Analyse → Erholung (today, averages, latest). The old Recovery page is merged into that tab. */
+export function checkInSection({ repo, params }) {
   const data = repo.snapshot();
-  const days = Number(params.query.days || 30);
+  const days = Number(params.query.days) || 90;
   const r = lastDays(days);
   const today = data.wellness.find((c) => dayKey(c.date) === dayKey(new Date()));
   const checks = data.wellness.filter((c) => inRange(c.date, r)).sort((a, b) => toDate(a.date) - toDate(b.date));
   const avg = wellnessAverages(checks);
-  const kinds = RECOVERY_KINDS.filter((k) => series(data, k, r).length);
-  const latest = (k) => series(data, k, r).at(-1);
-  const recent = data.wellness.slice().sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 10);
-
-  view.innerHTML = String(html`
-    ${topbar('Recovery', { back: '#/home', actions: html`<a class="btn small" href="#/measurement/new?kind=hrv">${icon('plus')}Messwert</a>` })}
-    ${demoBanner(repo)}
-    <div class="chips" style="margin-bottom:12px">${[7, 30, 90].map((d) => html`<a class="chip" href="#/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>
+  const recent = data.wellness.slice().sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 5);
+  return html`
     <div class="card"><div class="card-head"><h2>${icon('heart')} Heutiger Check-in</h2><a class="btn small ${today ? '' : 'primary'}" href="#/recovery/checkin">${today ? 'Ändern' : 'Jetzt eintragen'}</a></div>
-      ${today ? html`<div class="metrics">${WELLNESS_FIELDS.map((f) => metric(f.label, today[f.key], { unit: '/10' }))}</div>` : html`<p class="muted small">Heute noch kein Check-in. Subjektive Werte (1–10) ergänzen Gerätedaten, ersetzen sie aber nicht.</p>`}
+      ${today ? html`<div class="metrics">${WELLNESS_FIELDS.map((f) => metric(f.label, today[f.key], { unit: '/10' }))}</div>` : html`<p class="muted small">Heute noch kein Check-in.</p>`}
+      <p class="note">Subjektive Werte (1–10) ergänzen Gerätedaten, ersetzen sie aber nicht.</p>
     </div>
-    ${avg ? html`<div class="card"><h2>Check-in-Mittelwerte (${days} Tage)</h2>
-      <div class="metrics">${WELLNESS_FIELDS.map((f) => metric(f.label, fmt(avg[f.key === 'fatigue' ? 'fatigue' : f.key], 1), { unit: '/10' }))}</div>
-      <p class="note">${avg.checkInCount} Check-ins an ${days} Tagen. Tage ohne Check-in fließen nicht als Wert ein.</p>
+    ${avg ? html`<div class="card"><h2>Check-in-Verlauf (${days} Tage)</h2>
+      <div class="metrics">${WELLNESS_FIELDS.map((f) => metric(f.label, fmt(avg[f.key], 1), { unit: '/10' }))}</div>
       ${chart({ type: 'line', series: [
         { name: 'Müdigkeit', points: checks.map((c) => ({ x: c.date, y: c.fatigue })) },
         { name: 'Beinermüdung', points: checks.map((c) => ({ x: c.date, y: c.legFatigue })) },
         { name: 'Schlafqualität', points: checks.map((c) => ({ x: c.date, y: c.sleepQuality })) }
       ], yUnit: '/10', ariaLabel: 'Verlauf subjektiver Check-in-Werte' })}
-    </div>` : ''}
-    <div class="card"><div class="card-head"><h2>Messwerte</h2><a class="small" href="#/measurements?group=recovery&back=%23%2Frecovery">Bearbeiten ${icon('chevron', { size: 12 })}</a></div>
-      ${kinds.length ? html`<div class="metrics">${kinds.map((k) => { const m = latest(k); return metric(MEASUREMENT_KINDS[k].label, fmt(m.value, k === 'sleepDuration' || k === 'respiratoryRate' ? 1 : 0), { unit: MEASUREMENT_KINDS[k].unit, est: m.isEstimate, sub: `${formatDate(m.measuredAt)} · ${ORIGIN_LABELS[m.origin] || m.origin}` }); })}</div>`
-        : html`<p class="muted small">Keine HRV-, Recovery-, Ruhepuls- oder Schlafwerte im Zeitraum. Du kannst sie manuell eintragen oder einen WHOOP-CSV-Export importieren.</p><div class="btn-row"><a class="btn small" href="#/measurement/new?kind=hrv">Manuell eintragen</a><a class="btn small" href="#/profile/import">CSV importieren</a></div>`}
-    </div>
-    ${kinds.map((k) => { const s = series(data, k, r); return html`<div class="card"><h2>${MEASUREMENT_KINDS[k].label}</h2>
-      ${chart({ type: 'line', series: [{ name: MEASUREMENT_KINDS[k].label, points: s.map((m) => ({ x: m.measuredAt, y: m.value, note: m.isEstimate ? 'geschätzt' : (ORIGIN_LABELS[m.origin] || m.origin) })) }], yUnit: MEASUREMENT_KINDS[k].unit, height: 170, ariaLabel: `${MEASUREMENT_KINDS[k].label} Verlauf` })}
-      <p class="note">${s.length} Messungen · Ø ${fmt(mean(s.map((m) => m.value)), 1)} ${MEASUREMENT_KINDS[k].unit}. Fehlende Tage werden nicht aufgefüllt.</p></div>`; })}
-    <div class="card"><h2>Letzte Check-ins</h2>
-      ${recent.length ? html`<ul class="list">${recent.map((c) => html`<li><a class="list-item" href="#/recovery/checkin?id=${c.id}"><div class="li-main"><div class="li-title">${formatWeekdayDate(c.date)}</div>
-        <div class="li-sub">Müdigkeit ${c.fatigue} · Muskelkater ${c.soreness} · Motivation ${c.motivation} · Beine ${c.legFatigue} · Oberkörper ${c.upperBodyFatigue} · Schlaf ${c.sleepQuality}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : emptyState('Noch keine Check-ins.', { href: '#/recovery/checkin', label: 'Check-in' })}
-    </div>
-  `);
+      <p class="note">${avg.checkInCount} Check-ins an ${days} Tagen. Tage ohne Check-in fließen nicht als Wert ein.</p>
+      ${recent.length ? html`<h3>Letzte Check-ins</h3><ul class="list">${recent.map((c) => html`<li><a class="list-item" href="#/recovery/checkin?id=${c.id}"><div class="li-main"><div class="li-title">${formatWeekdayDate(c.date)}</div>
+        <div class="li-sub">Müdigkeit ${c.fatigue} · Muskelkater ${c.soreness} · Motivation ${c.motivation} · Beine ${c.legFatigue} · Schlaf ${c.sleepQuality}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
+    </div>` : ''}`;
 }
 
 export function renderCheckIn(view, { repo, params }) {
@@ -60,7 +45,7 @@ export function renderCheckIn(view, { repo, params }) {
   const healthSteps = repo.data.measurements.find((m) => m.kind === 'steps' && dayKey(m.measuredAt) === yKey) || null;
   const lifestyleOpen = LIFESTYLE_FIELDS.some((f) => isNum(c[f.key])) || examDefault;
   view.innerHTML = String(html`
-    ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/recovery') })}
+    ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/analysis/recovery') })}
     <form class="card form" id="ci-form" novalidate>
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(c.date), required: true, max: toDateInput(new Date()) })}
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
@@ -85,10 +70,10 @@ export function renderCheckIn(view, { repo, params }) {
       rec.examPhase = Boolean(v.examPhase);
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
-      location.hash = backTo(params, '#/recovery');
+      location.hash = backTo(params, '#/analysis/recovery');
     } catch (err) { showError(form, err); }
   });
-  bindDelete(view, '#delete', { repo, collection: 'wellness', id: c.id, what: 'Check-in', back: '#/recovery' });
+  bindDelete(view, '#delete', { repo, collection: 'wellness', id: c.id, what: 'Check-in', back: '#/analysis/recovery' });
   return { keep: true };
 }
 
@@ -98,7 +83,7 @@ export function renderMeasurementEditor(view, { repo, params }) {
   if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/home' })}<div class="card">Messwert nicht gefunden.</div>`); return; }
   const kind = existing?.kind || params.query.kind || 'hrv';
   const m = existing ? structuredClone(existing) : { id: null, kind, value: null, unit: MEASUREMENT_KINDS[kind]?.unit || '', measuredAt: iso(new Date()), origin: 'manual', externalID: null, isEstimate: false };
-  const groupHome = (k) => (MEASUREMENT_KINDS[k]?.group === 'body' ? '#/analysis/body' : '#/recovery');
+  const groupHome = (k) => (MEASUREMENT_KINDS[k]?.group === 'body' ? '#/analysis/body' : '#/analysis/recovery');
   const back = backTo(params, groupHome(m.kind));
   const d = toDate(m.measuredAt);
   view.innerHTML = String(html`

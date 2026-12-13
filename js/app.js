@@ -53,6 +53,7 @@ async function render({ scroll = true } = {}) {
     const result = await route.render(view, ctx);
     current = { route, params, keep: Boolean(result?.keep) };
     hydrateCharts(view);
+    collapseNotes(view);
     const seg = view.querySelector('.segmented [aria-current="page"]');
     if (seg) seg.parentElement.scrollLeft = seg.offsetLeft - (seg.parentElement.clientWidth - seg.offsetWidth) / 2;
     document.title = `${route.title || 'Performance by JW'} · Performance by JW`;
@@ -61,6 +62,22 @@ async function render({ scroll = true } = {}) {
     view.innerHTML = String(html`<div class="card"><h2>${icon('alert')} Ansicht konnte nicht geladen werden</h2><p class="muted small">${e.message}</p><a class="btn" href="#/home">Zur Startseite</a></div>`);
   }
   if (scroll) window.scrollTo(0, 0);
+}
+
+/** Explanatory notes under cards hide behind a small ⓘ (Profil → „Erklärungen immer zeigen“ turns this off). */
+function collapseNotes(root) {
+  if (localStorage.getItem('pbjw.showNotes') === '1') return;
+  for (const card of root.querySelectorAll('.card:not(.form)')) {
+    if (card.classList.contains('has-notes')) continue;
+    const notes = [...card.children].filter((c) => c.matches('p.note, div.note'));
+    if (!notes.length) continue;
+    card.classList.add('has-notes');
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'info-btn'; btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', 'Erklärung anzeigen'); btn.textContent = 'i';
+    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); const open = card.classList.toggle('notes-open'); btn.setAttribute('aria-expanded', String(open)); btn.setAttribute('aria-label', open ? 'Erklärung ausblenden' : 'Erklärung anzeigen'); });
+    const h = card.querySelector(':scope > h2, :scope > .card-head > h2, :scope > .card-head > h3');
+    if (h) h.append(btn); else { btn.classList.add('corner'); card.prepend(btn); }
+  }
 }
 
 let swipe = null;

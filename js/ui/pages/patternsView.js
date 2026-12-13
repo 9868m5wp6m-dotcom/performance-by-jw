@@ -1,6 +1,6 @@
 // Analyse → Zusammenhänge (personal patterns), Dein Profil (typical traits), Prognose (race-time trend), Auffälligkeiten.
-import { html, icon, emptyState, noteList, raw } from '../dom.js';
-import { chart } from '../charts.js';
+import { html, icon, emptyState, noteList, raw, metric } from '../dom.js';
+import { chart, progress } from '../charts.js';
 import { fmt, fmtSwimTime, isNum, groupBy } from '../../core/util.js';
 import { formatDate, toDate } from '../../core/dates.js';
 import { allDataPoints } from '../../core/dataPoints.js';
@@ -12,12 +12,13 @@ import { courseLabel } from './shared.js';
 const RANGES = [[90, '90 T'], [180, '6 M'], [365, '1 J']];
 
 function findingCard(f, open = false) {
+  const meta = `${f.n} Tage · r = ${fmt(f.r, 2)}${f.adjusted ? ' (Belastung herausgerechnet)' : ''} · p = ${f.pValue < 0.001 ? '< 0,001' : fmt(f.pValue, 3)}`;
   return html`<details class="finding"${open ? raw(' open') : ''}><summary>
       <span class="finding-text">${findingText(f)}</span>
-      <span class="finding-meta"><span class="badge ${f.goodWhenHigh ? 'good' : 'warn'}">${f.strength}</span> <span class="muted tiny">${f.n} Tage · r = ${fmt(f.r, 2)} · Diagramm ›</span></span></summary>
+      <span class="finding-meta"><span class="badge ${f.confirmed ? (f.goodWhenHigh ? 'good' : 'warn') : ''}">${f.confirmed ? `belastbar · ${f.strength}` : 'Hinweis, noch nicht bestätigt'}</span> <span class="muted tiny">${meta} · Diagramm ›</span></span></summary>
     <div class="finding-body">
       ${chart({ type: 'scatter', trend: true, series: [{ name: f.outcomeLabel, slot: 0, points: f.pairs.map((p) => ({ x: p[0], y: p[1] })) }], xLabel: `${f.predictorLabel}${f.predictorUnit ? ` (${f.predictorUnit})` : ''}`, yLabel: f.outcomeLabel, pointLabel: 'Tag', height: 190 })}
-      <p class="note">${f.outcomeExplain}</p>
+      <p class="note">${f.outcomeExplain}${f.detrended ? ' HRV, Recovery und Ruhepuls werden als Abweichung von deinem eigenen Normalwert der umliegenden 4 Wochen verglichen.' : ''} Effektive Datenmenge nach Berücksichtigung der Tag-zu-Tag-Ähnlichkeit: ${fmt(f.nEff, 0)} Tage.</p>
     </div></details>`;
 }
 
@@ -26,19 +27,26 @@ export function patternsTab({ repo, params }) {
   const data = repo.snapshot();
   const rel = relationships(data, { days });
   const byOutcome = groupBy(rel.relevant, (f) => f.outcome);
-  const weak = rel.findings.filter((f) => !rel.relevant.includes(f) && !(Math.abs(f.r) >= 0.3 && f.consistent));
+  const weak = rel.findings.filter((f) => !f.confirmed && !f.hint);
+  const confirmed = rel.relevant.filter((f) => f.confirmed).length;
   return { html: html`
     <div class="chips" style="margin-bottom:12px" role="group" aria-label="Zeitraum">${RANGES.map(([d, l]) => html`<a class="chip" href="#/analysis/correlations?days=${d}" aria-pressed="${d === days}">${l}</a>`)}</div>
-    <div class="banner-strip">${icon('info')}<div class="grow small"><strong>Zusammenhang ist keine Ursache.</strong> Hier steht, was bei dir bisher gemeinsam auftrat – z. B. ob du nach kurzen Nächten langsamer warst. Ob das eine das andere verursacht, kann die App nicht wissen. Gezeigt wird nur, was mindestens 8 Tage mit beiden Werten hat und einen spürbaren Unterschied macht.</div></div>
+    <div class="banner-strip">${icon('info')}<div class="grow small"><strong>Zusammenhang ist keine Ursache.</strong> Hier steht, was bei dir bisher gemeinsam auftrat. Gezeigt wird nur, was mindestens ${rel.minPairs} Tage mit beiden Werten hat und eine Zufallsprüfung besteht. <strong>Belastbar</strong> = übersteht die Korrektur für ${rel.tested} gleichzeitig geprüfte Paare; <strong>Hinweis</strong> = auffällig, aber noch nicht bestätigt.</div></div>
+    <div class="card"><div class="metrics">${metric('Geprüfte Paare', fmt(rel.tested))}${metric('Belastbar', fmt(confirmed))}${metric('Hinweise', fmt(rel.relevant.length - confirmed))}${metric('Zu wenig Daten', fmt(rel.tooFew.length))}</div></div>
     ${rel.relevant.length ? OUTCOMES.filter((o) => byOutcome.has(o.id)).map((o) => html`<div class="card"><h2>${o.label}</h2>
         ${byOutcome.get(o.id).slice(0, 5).map((f, i) => findingCard(f, i === 0))}</div>`)
-      : html`<div class="card">${emptyState('Noch keine deutlichen Muster. Je mehr Tage mit getimten Wiederholungen, Tests, Schlaf- und Ernährungsdaten zusammenkommen, desto eher erscheinen hier Zusammenhänge.')}</div>`}
+      : html`<div class="card">${emptyState(rel.tested ? 'Noch nichts, das die Zufallsprüfung besteht. Das ist normal: Echte, kleine Effekte brauchen oft 2–3 Monate Daten.' : 'Noch keine Muster. Je mehr Tage mit getimten Wiederholungen, Tests, Schlaf- und Ernährungsdaten zusammenkommen, desto eher erscheinen hier Zusammenhänge.')}</div>`}
+    ${rel.tooFew.length ? html`<div class="card"><h2>Noch zu wenig Daten</h2>
+      <div class="stack-sm">${rel.tooFew.slice(0, 6).map((x) => progress(`${x.predictor} ↔ ${x.outcome}`, `${x.n} von ${x.needed} Tagen`, (x.n / x.needed) * 100))}</div>
+      <p class="note">Tage mit beiden Werten im Verhältnis zum Minimum. Darunter sind Zufallstreffer zu häufig.</p></div>` : ''}
     ${weak.length ? html`<div class="card"><details><summary>${weak.length} weitere geprüfte Paare ohne klaren Zusammenhang</summary>
-      <ul class="note-list">${weak.slice(0, 30).map((f) => html`<li>${f.predictorLabel} ↔ ${f.outcomeLabel}: r = ${fmt(f.r, 2)}, ${f.n} Tage</li>`)}</ul></details></div>` : ''}
+      <ul class="note-list">${weak.slice(0, 40).map((f) => html`<li>${f.predictorLabel} ↔ ${f.outcomeLabel}: r = ${fmt(f.r, 2)}, ${f.n} Tage${f.explainedByLoad ? ' – durch die Trainingsbelastung erklärt' : ''}</li>`)}</ul></details></div>` : ''}
     <div class="card">${noteList([
       'Leistung wird relativ zu deinem eigenen Normalwert gemessen (gleiche Strecke, Lage bzw. Übung), damit z. B. 50-m- und 200-m-Wiederholungen vergleichbar sind.',
-      'Methode: Rangkorrelation (Spearman) und Vergleich oberes vs. unteres Drittel bzw. Tage mit/ohne.',
-      'Bei vielen geprüften Paaren taucht auch mal ein Zufallstreffer auf – Muster erst ernst nehmen, wenn sie über Monate bestehen bleiben.'
+      'HRV, Recovery und Ruhepuls werden als Abweichung von deinem Normalwert der umliegenden 4 Wochen verglichen – so erzeugen langsame Trends keine Scheinzusammenhänge.',
+      'Die Trainingsbelastung wird herausgerechnet (Teilkorrelation). Verschwindet ein Zusammenhang dabei, wird er nicht gezeigt.',
+      'Effekte, die erst später wirken, sind eigene Paare: z. B. Alkohol am Abend → HRV am nächsten Morgen, Ø Schlaf der letzten 3 Nächte.',
+      'Statistik: Rangkorrelation (Spearman), p-Wert mit effektiver Datenmenge (aufeinanderfolgende Tage ähneln sich) und Korrektur für viele gleichzeitige Tests (Benjamini-Hochberg, 10 %).'
     ], 'So wird gerechnet')}</div>` };
 }
 
@@ -50,7 +58,7 @@ export function profileTab({ repo }) {
       <ul class="list">${s.items.map((it) => html`<li class="list-item"><div class="li-main"><div class="li-title" style="white-space:normal">${it.label}</div>${it.note ? html`<div class="li-sub" style="white-space:normal">${it.note}</div>` : ''}</div><div class="li-value" style="white-space:nowrap">${it.value}</div></li>`)}</ul></div>`)
       : html`<div class="card">${emptyState(prof.minDataNote)}</div>`}
     <div class="card"><h2>Was bei dir zusammenhängt</h2>
-      ${prof.patterns.length ? prof.patterns.map((f) => html`<p class="small" style="margin:0 0 10px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="muted tiny">(${f.n} Tage)</span></p>`) : html`<p class="muted small">Noch keine deutlichen Muster.</p>`}
+      ${prof.patterns.length ? prof.patterns.map((f) => html`<p class="small" style="margin:0 0 10px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="muted tiny">(${f.n} Tage · ${f.confirmed ? 'belastbar' : 'Hinweis'})</span></p>`) : html`<p class="muted small">Noch keine deutlichen Muster.</p>`}
       <a class="btn small" href="#/analysis/correlations">Alle Zusammenhänge</a></div>
     <p class="note" style="margin:0 4px 16px">${prof.minDataNote} Alles wird lokal aus deinen Daten berechnet.</p>` };
 }

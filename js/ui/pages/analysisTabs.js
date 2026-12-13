@@ -250,7 +250,7 @@ function lifestyleCard(effects) {
 const REC_CHARTS = [['recoveryScore', 0], ['hrv', 1], ['restingHeartRate', 2], ['sleepDuration', 0]];
 export function recoveryTab({ repo, params }) {
   const data = repo.snapshot(); const now = new Date(); const m = data.measurements;
-  const days = [30, 90, 180].includes(Number(params.query.days)) ? Number(params.query.days) : 30;
+  const days = Number(params.query.days) || 90;
   const r = lastDays(days, now);
   const stages = ['deepSleep', 'remSleep', 'lightSleep', 'awakeTime'];
   const v = (k, d, off = 0) => avgOf(m, k, d, off, now);
@@ -259,7 +259,6 @@ export function recoveryTab({ repo, params }) {
   const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now });
   return {
     html: html`
-      <div class="chips" style="margin-bottom:12px">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}<a class="chip" href="#/measurements?group=recovery&back=${encodeURIComponent(`#/analysis/recovery${days !== 30 ? `?days=${days}` : ''}`)}">${icon('edit')}Werte bearbeiten</a></div>
       <div class="card"><h2>HRV im Verhältnis zu deinem Normalbereich</h2>
         ${hv.enough ? html`<p class="state"><i class="band-dot ${hv.status === 'below' ? 'band-high' : 'band-low'}"></i>Ø 7 Tage ${fmt(hv.rolling)} ms – ${hv.label}</p>
           <p class="small muted" style="margin:4px 0 0">Normalbereich ${fmt(hv.low)}–${fmt(hv.high)} ms (deine letzten ${hv.days} Messtage) · Schwankung (CV) ${fmt(hv.cv, 1)} %</p>
@@ -279,7 +278,7 @@ export function recoveryTab({ repo, params }) {
           <li><strong>TRIMP</strong> (Edwards): Minuten in jeder Herzfrequenzzone × Zonengewicht 1–5. Eine Stunde locker in Z2 ≈ 120, eine harte Stunde deutlich mehr. Gilt für alle WHOOP-Workouts inkl. Kraft.</li>
           <li><strong>Verhältnis 7 : 28 Tage</strong>: Belastung der letzten Woche im Vergleich zum Wochenschnitt der letzten 4 Wochen. Deutlich über 1,3–1,5 = sprunghafte Steigerung. Wissenschaftlich umstritten, als Warnsignal aber nützlich.</li>
           <li><strong>Monotonie</strong> (Foster): Durchschnitt ÷ Streuung der Tagesbelastung. Hohe Monotonie bei hoher Last (alle Tage gleich hart) gilt als Risiko – besser harte und leichte Tage abwechseln.</li></ul></details></div>
-      <div class="card"><h2>Ø 7 Tage vs. 28 Tage davor</h2>
+      <div class="card"><div class="card-head"><h2>Ø 7 Tage vs. 28 Tage davor</h2><a class="small" href="#/measurements?group=recovery&back=${encodeURIComponent('#/analysis/recovery')}">${icon('edit')} Bearbeiten</a></div>
         <div class="table-wrap"><table><thead><tr><th>Wert</th><th class="num">7 Tage</th><th class="num">28 Tage davor</th></tr></thead>
           <tbody>${['recoveryScore', 'hrv', 'restingHeartRate', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepDuration', 'sleepNeed', 'sleepDebt', 'sleepQuality', 'sleepEfficiency', 'sleepConsistency', 'sleepDisturbances', 'strain', 'caloriesExpended'].filter((k) => isNum(v(k, 7)) || isNum(v(k, 28, 7))).map((k) => html`<tr><td>${MEASUREMENT_KINDS[k].label}</td><td class="num">${fmt(v(k, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td><td class="num">${fmt(v(k, 28, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td></tr>`)}</tbody></table></div>
         <p class="note">HRV und Ruhepuls sind am aussagekräftigsten im Vergleich zu deinem eigenen Normalwert: HRV deutlich darunter und Ruhepuls darüber deuten auf unvollständige Erholung, Stress oder beginnende Krankheit hin.</p></div>

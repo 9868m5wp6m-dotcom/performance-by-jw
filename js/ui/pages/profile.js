@@ -15,7 +15,7 @@ import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '2.12.0';
+export const APP_VERSION = '2.13.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -30,21 +30,37 @@ export function renderProfile(view, { repo }) {
       <a class="btn small" href="#/profile/edit">${icon('edit')}Bearbeiten</a></div>
       ${p.trainingFocus ? html`<p class="small muted" style="margin:10px 0 0">Fokus: ${p.trainingFocus}</p>` : ''}
     </div>
+    <h2 class="section-title">Verbindungen</h2>
     <div class="card"><ul class="list">
-      ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
-      ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
-      ${item('#/profile/data', 'database', 'Daten & Sicherung', repo.mode === 'real' ? `${backupState(repo).due ? '⚠︎ ' : ''}${backupState(repo).text[0].toUpperCase()}${backupState(repo).text.slice(1)} · Export, Wiederherstellung` : 'Sicherung, Export, Wiederherstellung')}
-      ${item('#/profile/glossary', 'list', 'Kennzahlen-Lexikon', 'Was jede Kennzahl bedeutet und wie sie gemessen wird')}
       ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/hevy', 'strength', 'Hevy', hevyState().lastSyncAt && !hevyState().lastError ? `aktiv · zuletzt ${formatDateTime(hevyState().lastSyncAt)}` : hevyConfigured() && hevyState().lastError ? 'Fehler – bitte prüfen' : 'automatischer Import (Hevy Pro) – einrichten')}
       ${item('#/profile/health', 'food', 'Apple Health', repo.setting('healthImport') ? `Ernährung & Gewicht · zuletzt ${formatDateTime(repo.setting('healthImport').at)}` : 'Ernährung (z. B. Foodvisor) & Gewicht per Kurzbefehl')}
-      ${item('#/profile/import', 'upload', 'Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
+      ${item('#/profile/import', 'upload', 'Datei-Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
+    </ul></div>
+    <h2 class="section-title">Daten</h2>
+    <div class="card"><ul class="list">
+      ${item('#/profile/data', 'database', 'Sicherung', repo.mode === 'real' ? `${backupState(repo).due ? '⚠︎ ' : ''}${backupState(repo).text[0].toUpperCase()}${backupState(repo).text.slice(1)} · Export, Wiederherstellung` : 'Sicherung, Export, Wiederherstellung')}
+      ${item('#/measurements', 'edit', 'Messwerte korrigieren', 'Gewicht, HRV, Schlaf … ansehen, ändern, löschen')}
       ${item('#/profile/quality', 'check', 'Datenqualität', 'Vollständigkeit der letzten 30 Tage')}
+    </ul></div>
+    <h2 class="section-title">Einstellungen</h2>
+    <div class="card"><ul class="list">
+      ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
+      ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
+      <li><label class="list-item toggle-row"><span class="tile-icon" style="width:34px;height:34px">${icon('info')}</span><div class="li-main"><div class="li-title">Erklärungen immer zeigen</div><div class="li-sub">Sonst hinter dem kleinen ⓘ an jeder Karte</div></div><input type="checkbox" id="show-notes" ${localStorage.getItem('pbjw.showNotes') === '1' ? html`checked` : ''}></label></li>
       ${item('#/profile/demo', 'flask', 'Demo-Modus', repo.mode === 'demo' ? 'aktiv – Beispieldaten' : 'aus – echte Daten')}
+    </ul></div>
+    <h2 class="section-title">Hilfe</h2>
+    <div class="card"><ul class="list">
+      ${item('#/profile/glossary', 'list', 'Kennzahlen-Lexikon', 'Was jede Kennzahl bedeutet und wie sie gemessen wird')}
       ${item('#/profile/privacy', 'shield', 'Datenschutz & KI', 'Was gespeichert wird, keine Cloud')}
     </ul></div>
-    <p class="note" style="text-align:center">Performance by JW · Version ${APP_VERSION} · Datenmodell v${DATA_SCHEMA_VERSION} · Datenbank v${IDB_VERSION}</p>
+    <p class="muted tiny" style="text-align:center">Performance by JW · Version ${APP_VERSION} · Datenmodell v${DATA_SCHEMA_VERSION} · Datenbank v${IDB_VERSION}</p>
   `);
+  view.querySelector('#show-notes').addEventListener('change', (e) => {
+    localStorage.setItem('pbjw.showNotes', e.target.checked ? '1' : '0');
+    toast(e.target.checked ? 'Erklärungen werden immer gezeigt.' : 'Erklärungen sind hinter ⓘ eingeklappt.');
+  });
 }
 
 export function renderProfileEdit(view, { repo }) {

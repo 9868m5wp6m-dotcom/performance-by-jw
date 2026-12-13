@@ -33,8 +33,8 @@ export const OUTCOMES = [
   { id: 'race', label: 'Wettkampfzeiten', unit: '% vs. normal', better: 'lower', get: (t, k) => t.deviation(k, 'raceTime'), explain: 'Wettkampfzeit im Vergleich zu deinen vorherigen Zeiten derselben Strecke.' },
   { id: 'strength', label: 'Kraftleistung', unit: '% vs. normal', better: 'higher', get: (t, k) => t.deviation(k, 'e1rm'), explain: 'Geschätztes 1RM im Vergleich zu deinem Normalwert derselben Übung.' },
   { id: 'jump', label: 'Sprungkraft (CMJ)', unit: '% vs. normal', better: 'higher', get: (t, k) => t.deviation(k, 'cmjHeight'), explain: 'CMJ-Höhe im Vergleich zu deinen vorherigen Tests.' },
-  { id: 'hrvNext', label: 'HRV am nächsten Morgen', unit: 'ms', better: 'higher', recovery: true, get: (t, k) => t.value(shift(k, 1), 'hrv'), explain: 'HRV in der Nacht nach dem Tag.' },
-  { id: 'recNext', label: 'Recovery am nächsten Morgen', unit: '%', better: 'higher', recovery: true, get: (t, k) => t.value(shift(k, 1), 'recoveryScore'), explain: 'WHOOP-Recovery am Morgen danach.' }
+  { id: 'hrvNext', label: 'HRV am nächsten Morgen', unit: 'ms', better: 'higher', recovery: true, level: true, get: (t, k) => t.value(shift(k, 1), 'hrv'), explain: 'HRV in der Nacht nach dem Tag.' },
+  { id: 'recNext', label: 'Recovery am nächsten Morgen', unit: '%', better: 'higher', recovery: true, level: true, get: (t, k) => t.value(shift(k, 1), 'recoveryScore'), explain: 'WHOOP-Recovery am Morgen danach.' }
 ];
 
 const sumPrev = (t, k, p, n) => { let s = 0; let any = false; for (let i = 1; i <= n; i++) { const v = t.value(shift(k, -i), p); if (isNum(v)) { s += v; any = true; } } return any ? s : null; };
@@ -47,10 +47,11 @@ export const PREDICTORS = [
   { id: 'swim1', domain: 'Training', label: 'Schwimmmeter am Vortag', unit: 'm', perf: true, get: (t, k) => t.value(shift(k, -1), 'swimMeters') },
   { id: 'tonnage1', domain: 'Training', label: 'Kraftvolumen am Vortag', unit: 'kg', perf: true, get: (t, k) => t.value(shift(k, -1), 'tonnage') },
   { id: 'sleep', domain: 'Schlaf', label: 'Schlafdauer der Nacht davor', unit: 'h', perf: true, get: (t, k) => t.value(k, 'sleepDuration') },
+  { id: 'sleep3', domain: 'Schlaf', label: 'Ø Schlaf der letzten 3 Nächte', unit: 'h', perf: true, get: (t, k) => { const v = [0, -1, -2].map((i) => t.value(shift(k, i), 'sleepDuration')).filter(isNum); return v.length >= 2 ? mean(v) : null; } },
   { id: 'sleepNext', domain: 'Schlaf', label: 'Schlafdauer der Nacht danach', unit: 'h', recovery: true, get: (t, k) => t.value(shift(k, 1), 'sleepDuration') },
-  { id: 'hrv', domain: 'Erholung', label: 'HRV am Morgen', unit: 'ms', perf: true, get: (t, k) => t.value(k, 'hrv') },
-  { id: 'recovery', domain: 'Erholung', label: 'Recovery am Morgen', unit: '%', perf: true, get: (t, k) => t.value(k, 'recoveryScore') },
-  { id: 'rhr', domain: 'Erholung', label: 'Ruhepuls am Morgen', unit: 'bpm', perf: true, get: (t, k) => t.value(k, 'restingHeartRate') },
+  { id: 'hrv', domain: 'Erholung', label: 'HRV am Morgen', unit: 'ms', perf: true, level: true, get: (t, k) => t.value(k, 'hrv') },
+  { id: 'recovery', domain: 'Erholung', label: 'Recovery am Morgen', unit: '%', perf: true, level: true, get: (t, k) => t.value(k, 'recoveryScore') },
+  { id: 'rhr', domain: 'Erholung', label: 'Ruhepuls am Morgen', unit: 'bpm', perf: true, level: true, get: (t, k) => t.value(k, 'restingHeartRate') },
   { id: 'fatigue', domain: 'Erholung', label: 'Müdigkeit (Check-in)', unit: '/10', perf: true, get: (t, k) => t.value(k, 'fatigue') },
   { id: 'kcal1', domain: 'Ernährung', label: 'Kalorien am Vortag', unit: 'kcal', perf: true, recovery: false, get: (t, k) => t.value(shift(k, -1), 'caloriesConsumed') },
   { id: 'kcalDay', domain: 'Ernährung', label: 'Kalorien am Tag', unit: 'kcal', recovery: true, get: (t, k) => t.value(k, 'caloriesConsumed') },
@@ -85,25 +86,120 @@ export function spearman(x, y) {
   return num / Math.sqrt(dx * dy);
 }
 
+// ---------- statistics for small personal data sets ----------
+/** Lag-1 autocorrelation of a series in time order. */
+export function lag1(x) {
+  if (x.length < 4) return 0;
+  const m = mean(x); let num = 0; let den = 0;
+  for (let i = 0; i < x.length; i++) { den += (x[i] - m) ** 2; if (i) num += (x[i] - m) * (x[i - 1] - m); }
+  return den ? num / den : 0;
+}
+
+// Regularised incomplete beta (Numerical Recipes, continued fraction) → Student-t p-values without libraries.
+function lgamma(x) {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x; const tmp = x + 5.5 - (x + 0.5) * Math.log(x + 5.5); let ser = 1.000000000190015;
+  for (const v of c) ser += v / ++y;
+  return -tmp + Math.log((2.5066282746310005 * ser) / x);
+}
+function betacf(a, b, x) {
+  let qab = a + b; let qap = a + 1; let qam = a - 1; let c = 1; let d = 1 - (qab * x) / qap;
+  if (Math.abs(d) < 1e-30) d = 1e-30; d = 1 / d; let h = d;
+  for (let m = 1; m <= 200; m++) {
+    const m2 = 2 * m; let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d; h *= d * c;
+    aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-30) d = 1e-30; c = 1 + aa / c; if (Math.abs(c) < 1e-30) c = 1e-30; d = 1 / d;
+    const del = d * c; h *= del; if (Math.abs(del - 1) < 3e-12) break;
+  }
+  return h;
+}
+function ibeta(a, b, x) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? (bt * betacf(a, b, x)) / a : 1 - (bt * betacf(b, a, 1 - x)) / b;
+}
+/** Two-sided p-value of a correlation r with (effective) sample size n. */
+export function corrPValue(r, n) {
+  const df = n - 2;
+  if (!isNum(r) || df < 1) return 1;
+  if (Math.abs(r) >= 1) return 0;
+  const t2 = (r * r * df) / (1 - r * r);
+  return ibeta(df / 2, 0.5, df / (df + t2));
+}
+/** Effective sample size when both series carry over from day to day (Bartlett/Pyper–Peterman approximation). */
+export function effectiveN(n, ax, ay) {
+  const p = Math.max(0, ax) * Math.max(0, ay);
+  return Math.max(3, Math.min(n, (n * (1 - p)) / (1 + p)));
+}
+/** Benjamini–Hochberg q-values (false discovery rate over all tested pairs). */
+export function bhQValues(ps) {
+  const idx = ps.map((p, i) => [p, i]).sort((a, b) => a[0] - b[0]);
+  const q = new Array(ps.length); let min = 1;
+  for (let k = idx.length - 1; k >= 0; k--) { min = Math.min(min, (idx[k][0] * idx.length) / (k + 1)); q[idx[k][1]] = min; }
+  return q;
+}
+/** Value minus the mean of the same series within ±14 days (own normal level); null without ≥3 neighbours. */
+function detrend(rows, col) {
+  return rows.map((row) => {
+    const t = fromDayKey(row.k).getTime();
+    const near = rows.filter((o) => o !== row && Math.abs(fromDayKey(o.k).getTime() - t) <= 14 * 86_400_000).map((o) => o[col]);
+    return near.length >= 3 ? row[col] - mean(near) : null;
+  });
+}
+const partial = (rxy, rxz, ryz) => { const d = Math.sqrt((1 - rxz ** 2) * (1 - ryz ** 2)); return d > 1e-9 ? (rxy - rxz * ryz) / d : null; };
+
+export const MIN_PAIRS = 20;
+const LOAD_FOR = { perf: PREDICTORS.find((p) => p.id === 'load7'), recovery: PREDICTORS.find((p) => p.id === 'loadDay') };
+
 /**
- * Relationship findings. For each outcome × predictor pair with at least `minPairs` days: Spearman r,
- * and the outcome mean in the top vs. bottom third of the predictor.
+ * Relationship findings. For each outcome × predictor pair with at least `minPairs` days:
+ * – levels (HRV, Recovery, Ruhepuls) compared with your own normal of the surrounding 4 weeks, so slow trends
+ *   do not create look-alike relationships;
+ * – Spearman r, adjusted for training load (partial correlation) when load data exist;
+ * – p-value with an effective sample size (values carry over from day to day) and a false-discovery-rate
+ *   correction across all tested pairs;
+ * – outcome mean in the top vs. bottom third of the predictor (plain-language check).
+ * `confirmed` = survives the correction; `hint` = only nominally significant ("Hinweis, noch nicht bestätigt").
  */
-export function relationships(data, { days = 180, now = new Date(), minPairs = 8, points = null } = {}) {
+export function relationships(data, { days = 180, now = new Date(), minPairs = MIN_PAIRS, points = null, fdr = 0.1 } = {}) {
   const pts = points || allDataPoints(data, { now });
   const from = dayKey(addDays(startOfDay(now), -days));
   const t = dailyTable(pts.filter((r) => r.timestamp.slice(0, 10) >= dayKey(addDays(fromDayKey(from), -10))));
   const keys = [...t.days.keys()].filter((k) => k >= from).sort();
   const findings = []; const tooFew = [];
+  const hasLoad = keys.some((k) => isNum(t.value(k, 'trimp')));
   for (const o of OUTCOMES) {
     const oDays = keys.map((k) => [k, o.get(t, k)]).filter(([, v]) => isNum(v));
     if (!oDays.length) continue;
+    const loadP = o.recovery ? LOAD_FOR.recovery : LOAD_FOR.perf;
+    // a day without a recorded workout counts as load 0 – but only when load is tracked at all
+    const loadOf = (k) => (hasLoad ? (loadP.get(t, k) ?? 0) : null);
     for (const p of PREDICTORS) {
       if (o.recovery ? !p.recovery : !p.perf) continue;
-      const pairs = oDays.map(([k, y]) => [p.get(t, k), y]).filter(([x]) => isNum(x));
-      if (pairs.length < minPairs) { if (pairs.length >= 3) tooFew.push({ outcome: o.label, predictor: p.label, n: pairs.length }); continue; }
-      const r = spearman(pairs.map((q) => q[0]), pairs.map((q) => q[1]));
-      if (!isNum(r)) continue;
+      let rows = oDays.map(([k, y]) => ({ k, x: p.get(t, k), y, z: p.domain === 'Training' ? null : loadOf(k) })).filter((q) => isNum(q.x));
+      const rawN = rows.length;
+      if (p.level || o.level) {
+        const dx = p.level ? detrend(rows, 'x') : rows.map((q) => q.x);
+        const dy = o.level ? detrend(rows, 'y') : rows.map((q) => q.y);
+        rows = rows.map((q, i) => ({ ...q, dx: dx[i], dy: dy[i] })).filter((q) => isNum(q.dx) && isNum(q.dy));
+      } else rows = rows.map((q) => ({ ...q, dx: q.x, dy: q.y }));
+      if (rows.length < minPairs) { if (rawN >= 3) tooFew.push({ outcome: o.label, predictor: p.label, n: rows.length, needed: minPairs }); continue; }
+      const xs = rows.map((q) => q.dx); const ys = rows.map((q) => q.dy);
+      const rRaw = spearman(xs, ys);
+      if (!isNum(rRaw)) continue;
+      // training load as a confounder: partial rank correlation on the days where load is known
+      let r = rRaw; let adjusted = false; let explainedByLoad = false;
+      const zr = rows.filter((q) => isNum(q.z));
+      if (zr.length >= minPairs && zr.length >= rows.length * 0.7) {
+        const rx = ranks(zr.map((q) => q.dx)); const ry = ranks(zr.map((q) => q.dy)); const rz = ranks(zr.map((q) => q.z));
+        const rxy = spearman(rx, ry); const rxz = spearman(rx, rz); const ryz = spearman(ry, rz);
+        const pr = [rxy, rxz, ryz].every(isNum) ? partial(rxy, rxz, ryz) : null;
+        if (isNum(pr)) { r = pr; adjusted = true; explainedByLoad = Math.abs(rRaw) >= 0.2 && (Math.sign(pr) !== Math.sign(rRaw) || Math.abs(pr) < Math.abs(rRaw) / 2); }
+      }
+      const nEff = effectiveN(rows.length, lag1(xs), lag1(ys)) - (adjusted ? 1 : 0);
+      const pValue = corrPValue(r, nEff);
+      const pairs = rows.map((q) => [q.x, q.y]);
       const sorted = pairs.slice().sort((a, b) => a[0] - b[0]);
       // mostly-zero factors (alcohol, …): compare "none" with "some" instead of thirds
       const minX = sorted[0][0];
@@ -125,17 +221,26 @@ export function relationships(data, { days = 180, now = new Date(), minPairs = 8
       findings.push({
         outcome: o.id, outcomeLabel: o.label, outcomeUnit: o.unit, outcomeExplain: o.explain, outcomeBetter: o.better,
         predictor: p.id, predictorLabel: p.label, predictorUnit: p.unit, domain: p.domain,
-        r, n: pairs.length, strength: Math.abs(r) >= 0.5 ? 'deutlich' : Math.abs(r) >= 0.3 ? 'mäßig' : 'schwach',
+        r, rRaw, adjusted, explainedByLoad, detrended: Boolean(p.level || o.level), nEff, pValue, qValue: 1,
+        n: pairs.length, strength: Math.abs(r) >= 0.5 ? 'deutlich' : Math.abs(r) >= 0.3 ? 'mäßig' : 'schwach',
         lowX: [low[0][0], low[low.length - 1][0]], highX: [high[0][0], high[high.length - 1][0]], lowY, highY,
-        goodWhenHigh, pairs, binary, consistent, nLow: low.length, nHigh: high.length
+        goodWhenHigh, pairs, binary, consistent, nLow: low.length, nHigh: high.length, confirmed: false, hint: false
       });
     }
   }
-  findings.sort((a, b) => Math.abs(b.r) - Math.abs(a.r));
+  const q = bhQValues(findings.map((f) => f.pValue));
+  findings.forEach((f, i) => {
+    f.qValue = q[i];
+    const usable = f.consistent && !f.explainedByLoad && Math.abs(f.r) >= 0.2;
+    f.confirmed = usable && f.qValue <= fdr;
+    f.hint = usable && !f.confirmed && f.pValue < 0.05;
+  });
+  findings.sort((a, b) => (b.confirmed - a.confirmed) || (a.pValue - b.pValue) || (Math.abs(b.r) - Math.abs(a.r)));
   // related predictors (kcal, carbs, protein …) tell the same story: keep the strongest per outcome + domain
   const seen = new Set();
-  const relevant = findings.filter((f) => Math.abs(f.r) >= 0.3 && f.consistent).filter((f) => { const k = `${f.outcome}|${f.domain}`; if (seen.has(k)) return false; seen.add(k); return true; });
-  return { findings, relevant, tooFew, days };
+  const relevant = findings.filter((f) => f.confirmed || f.hint).filter((f) => { const k = `${f.outcome}|${f.domain}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  tooFew.sort((a, b) => b.n - a.n);
+  return { findings, relevant, tooFew, days, minPairs, tested: findings.length };
 }
 
 /** One-sentence explanation of a finding. */

@@ -8,7 +8,6 @@ import { BODY_KINDS, MEASUREMENT_KINDS, ORIGIN_LABELS } from '../../core/model.j
 import { bodyComposition, weighInStatus } from '../../core/analytics/nutrition.js';
 import { weightOverview } from '../../core/analytics/body.js';
 
-const RANGES = [[30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J'], [3650, 'Alles']];
 const ageText = (d) => (d <= 0 ? 'heute' : d === 1 ? 'gestern' : `vor ${d} Tagen`);
 
 export function bodyTab({ repo, params }) {
@@ -28,7 +27,6 @@ export function bodyTab({ repo, params }) {
   const pace = isNum(w.perWeek) ? (Math.abs(w.perWeek) < 0.1 ? 'stabil' : `${fmtSigned(w.perWeek, 2)} kg pro Woche`) : '';
 
   return { html: html`
-    <div class="chips" style="margin-bottom:12px" role="group" aria-label="Zeitraum">${RANGES.map(([d, l]) => html`<a class="chip" href="#/analysis/body?days=${d}" aria-pressed="${d === days}">${l}</a>`)}</div>
     ${w.latest ? html`
     <div class="card">
       <div class="card-head"><h2>${icon('scale')} Körpergewicht</h2><a class="btn primary small" href="#/body/new?back=${back}">${icon('plus')}Wiegen</a></div>

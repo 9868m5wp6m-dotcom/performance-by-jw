@@ -5,7 +5,6 @@ import { fmt, fmtSigned, isNum } from '../../core/util.js';
 import { formatShortDate, formatWeekdayDate } from '../../core/dates.js';
 import { energyDays, energySummary, bmrMissing } from '../../core/analytics/energy.js';
 
-const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 const kcal = (v) => (isNum(v) ? fmt(v) : '—');
 
 export function energyTab({ repo, params }) {
@@ -21,7 +20,6 @@ export function energyTab({ repo, params }) {
   const recent = rows.slice().reverse().filter((r) => isNum(r.intake) || isNum(r.expenditure) || isNum(r.weight)).slice(0, 14);
 
   return { html: html`
-    <div class="chips" style="margin-bottom:12px" role="group" aria-label="Zeitraum">${RANGES.map(([d, l]) => html`<a class="chip" href="#/analysis/energy?days=${d}" aria-pressed="${d === days}">${l}</a>`)}</div>
     ${empty ? html`<div class="card"><h2>Noch keine Energiedaten</h2><p class="muted small">Sobald Mahlzeiten (z. B. per Apple-Health-Import) und der Verbrauch von WHOOP da sind, siehst du hier Aufnahme, Verbrauch, Grundumsatz und Bilanz.</p><div class="btn-row"><a class="btn small" href="#/profile/health">Apple Health importieren</a><a class="btn small" href="#/profile/whoop">WHOOP verbinden</a></div></div>` : ''}
     <div class="card"><h2>Durchschnitt pro Tag</h2>
       <div class="metrics">

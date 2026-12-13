@@ -1,5 +1,5 @@
 // Analysis: period comparison & progressions, metric explorer, correlations (n shown, ≠ causation), race/sprint, nutrition & body.
-import { html, icon, topbar, metric, segmented, subTabs, emptyState, noteList, changeText, severityBadge } from '../dom.js';
+import { html, icon, topbar, metric, segmented, emptyState, noteList, changeText, severityBadge } from '../dom.js';
 import { chart } from '../charts.js';
 import { fmt, fmtSwimTime, isNum, groupBy, localeCompare, normalizeEvent } from '../../core/util.js';
 import { formatDate, lastDays, toDate } from '../../core/dates.js';
@@ -14,49 +14,106 @@ import { bodyTab } from './bodyTab.js';
 import { startsCard } from '../startsView.js';
 import { energyTab } from './energyTab.js';
 import { patternsTab, profileTab, forecastTab, anomalyCard } from './patternsView.js';
+import { relationships, findingText } from '../../core/analytics/patterns.js';
+import { readiness } from '../../core/analytics/readiness.js';
+import { recoveryHero, latestRecovery } from '../recoveryView.js';
+import { checkInSection } from './recovery.js';
 
-const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/energy', 'Energie'], ['#/analysis/body', 'Körper']];
-// Second level inside a tab; the tab stays highlighted.
-const SUB = {
-  zones: [['#/analysis/zones', 'Herzfrequenzzonen'], ['#/analysis/races', 'Schwimmzeiten']],
-  energy: [['#/analysis/energy', 'Energiebilanz'], ['#/analysis/nutrition', 'Ernährung & Leistung']],
-  more: [['#/analysis/profile', 'Dein Profil'], ['#/analysis/correlations', 'Zusammenhänge'], ['#/analysis/forecast', 'Prognose'], ['#/analysis/explorer', 'Explorer']]
-};
-const PARENT = { races: 'zones', nutrition: 'energy', explorer: '', correlations: '', profile: '', forecast: '' };
+// Four tabs, no second level. Old addresses stay valid: they open the tab that now holds their content and
+// scroll to the matching section (e.g. #/analysis/zones → Schwimmen, section "Herzfrequenzzonen").
+const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/swim', 'Schwimmen'], ['#/analysis/recovery', 'Erholung']];
+const ALIAS = { zones: ['swim', 'sec-zones'], races: ['swim', 'sec-races'], body: ['recovery', 'sec-body'], energy: ['recovery', 'sec-energy'], nutrition: ['recovery', 'sec-nutrition'] };
+// Detail pages reached from the overview (own page with a back button instead of hidden chips).
+const DETAIL = { correlations: 'Zusammenhänge', profile: 'Dein Profil', forecast: 'Prognose', explorer: 'Explorer' };
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
-
-function rangeChips(base, days, extra = '') {
-  return html`<div class="chips" style="margin-bottom:12px" role="group" aria-label="Zeitraum">${RANGES.map(([d, l]) => html`<a class="chip" href="${base}?days=${d}${extra}" aria-pressed="${d === days}">${l}</a>`)}</div>`;
-}
+let lastFocus = null;
 
 export function renderAnalysis(view, ctx) {
-  const tab = ctx.params.tab || '';
-  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab, races: swimTab, nutrition, energy: energyTab, body: bodyTab }[tab] || overviewTab;
+  const raw = ctx.params.tab || '';
+  if (DETAIL[raw]) {
+    const fn = { explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab }[raw];
+    const body = fn(ctx);
+    view.innerHTML = String(html`${topbar(DETAIL[raw], { back: '#/analysis' })}${demoBanner(ctx.repo)}${body.html}`);
+    body.bind?.(view);
+    return;
+  }
+  const [tab, focus] = ALIAS[raw] || [raw, null];
+  const fn = { '': overviewTab, strength: strengthTab, swim: swimTab, recovery: recoveryAll }[tab] || overviewTab;
   const body = fn(ctx);
-  const parent = tab in PARENT ? PARENT[tab] : tab;
-  const current = `#/analysis${parent ? `/${parent}` : ''}`;
-  const sub = SUB[parent] || (['explorer', 'correlations', 'profile', 'forecast'].includes(tab) ? SUB.more : null);
-  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${sub ? subTabs(sub, `#/analysis/${tab}`) : ''}${body.html}`);
+  const current = `#/analysis${tab ? `/${tab}` : ''}`;
+  view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${body.html}`);
   body.bind?.(view);
+  // jump buttons inside long tabs
+  for (const b of view.querySelectorAll('[data-jump]')) b.addEventListener('click', () => view.querySelector(`#${b.dataset.jump}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  // an old address scrolls to its section once (not again when the page refreshes with new data)
+  if (focus && lastFocus !== location.hash) {
+    lastFocus = location.hash;
+    requestAnimationFrame(() => requestAnimationFrame(() => view.querySelector(`#${focus}`)?.scrollIntoView({ block: 'start' })));
+  } else if (!focus) lastFocus = null;
 }
+
+function jumpRow(items) {
+  return html`<div class="jump-row" role="group" aria-label="Springen zu"><span class="jump-label">Springe zu</span>${items.map(([id, label]) => html`<button type="button" class="chip" data-jump="${id}">${label}</button>`)}</div>`;
+}
+const sectionHead = (id, title) => html`<h2 class="section-title" id="${id}">${title}</h2>`;
 
 // ---------- Overview ----------
 function overviewTab(ctx) {
   const d = dashboard(ctx);
-  const cmp = trainingPeriodComparison(ctx.repo.snapshot(), { daysPerPeriod: 28 });
+  const data = ctx.repo.snapshot();
+  const cmp = trainingPeriodComparison(data, { daysPerPeriod: 28 });
+  const rel = relationships(data, { days: 180 });
+  const top = rel.relevant.slice(0, 3);
+  const link = (href, ic, title, sub) => html`<li><a class="list-item" href="${href}"><span class="tile-icon" style="width:34px;height:34px">${icon(ic)}</span><div class="li-main"><div class="li-title">${title}</div><div class="li-sub">${sub}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
   return { html: html`${d.html}
+    <div class="card"><div class="card-head"><h2>Zusammenhänge</h2><a class="small" href="#/analysis/correlations">Alle ${icon('chevron', { size: 12 })}</a></div>
+      ${top.length ? top.map((f) => html`<p class="small" style="margin:0 0 10px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="badge ${f.confirmed ? 'good' : ''}">${f.confirmed ? 'belastbar' : 'Hinweis'}</span></p>`)
+        : html`<p class="muted small" style="margin:0">${rel.tooFew.length ? `Noch zu wenig gemeinsame Tage – mindestens ${rel.minPairs} pro Paar nötig (bisher höchstens ${rel.tooFew[0].n}).` : rel.tested ? `${rel.tested} Paare geprüft, nichts hält der Zufallsprüfung stand.` : 'Sobald genug Daten da sind, erscheinen hier Muster.'}</p>`}
+    </div>
     <div class="card"><h2>28 Tage im Vergleich zu den 28 Tagen davor</h2>
       <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Vorher</th><th class="num">Zuletzt</th><th class="num">Veränderung</th></tr></thead>
       <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
-      ${noteList(cmp.notes)}
+      ${cmp.notes.length ? html`<div class="note">${noteList(cmp.notes)}</div>` : ''}
     </div>
-    ${anomalyCard(ctx.repo.snapshot())}
-    <div class="card"><h2>Mehr Auswertungen</h2><div class="btn-row"><a class="btn small" href="#/analysis/profile">Dein Profil</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a><a class="btn small" href="#/analysis/forecast">Prognose</a><a class="btn small" href="#/coach/reports">Berichte</a><a class="btn small" href="#/analysis/explorer">Explorer</a></div></div>` };
+    ${anomalyCard(data)}
+    <div class="card"><h2>Weitere Auswertungen</h2><ul class="list">
+      ${link('#/analysis/forecast', 'trophy', 'Prognose', 'Zeitentwicklung und Chance aufs Wettkampfziel')}
+      ${link('#/analysis/profile', 'list', 'Dein Profil', 'Deine typischen Werte und Gewohnheiten')}
+      ${link('#/coach/reports', 'coach', 'Berichte', 'Woche, Monat, Saison')}
+      ${link('#/analysis/explorer', 'sparkle', 'Explorer', 'Zwei beliebige Werte selbst vergleichen')}
+    </ul></div>` };
 }
 
 function swimTab(ctx) {
-  const a = swimProgress(ctx); const b = races(ctx); const c = cssCard(ctx);
-  return { html: html`${c.html}${b.html}${startsCard(ctx.repo.snapshot().swims)}${a.html}`, bind(view) { a.bind(view); b.bind(view); c.bind(view); } };
+  const a = swimProgress(ctx); const b = races(ctx); const c = cssCard(ctx); const z = zonesTab(ctx);
+  return {
+    html: html`${jumpRow([['sec-races', 'Wettkampf'], ['sec-starts', 'Starts'], ['sec-train', 'Training'], ['sec-zones', 'Herzfrequenzzonen']])}
+      <section id="sec-races">${b.html}</section>
+      <section id="sec-starts">${startsCard(ctx.repo.snapshot().swims)}</section>
+      <section id="sec-train">${c.html}${a.html}</section>
+      ${sectionHead('sec-zones', 'Herzfrequenzzonen & Ausdauer')}${z.html}`,
+    bind(view) { a.bind(view); b.bind(view); c.bind(view); z.bind(view); }
+  };
+}
+
+function recoveryAll(ctx) {
+  const days = [30, 90, 180].includes(Number(ctx.params.query.days)) ? Number(ctx.params.query.days) : 90;
+  const c2 = { ...ctx, params: { ...ctx.params, query: { ...ctx.params.query, days: String(days) } } };
+  const data = ctx.repo.snapshot(); const now = new Date();
+  const rd = readiness(data, now);
+  const rec = recoveryTab(c2); const body = bodyTab(c2); const energy = energyTab(c2); const nut = nutrition(c2);
+  return {
+    html: html`
+      <div class="card">${recoveryHero(latestRecovery(data.measurements, now), { extra: rd.level ? html`<p class="small" style="margin:6px 0 0">${rd.label}: ${rd.advice}</p>` : '' })}</div>
+      <div class="chips" style="margin-bottom:10px" role="group" aria-label="Zeitraum">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>
+      ${jumpRow([['sec-rec', 'Erholung'], ['sec-checkin', 'Check-in'], ['sec-body', 'Körper'], ['sec-energy', 'Energie']])}
+      <section id="sec-rec">${rec.html}</section>
+      <section id="sec-checkin">${checkInSection(c2)}</section>
+      ${sectionHead('sec-body', 'Körper')}${body.html}
+      ${sectionHead('sec-energy', 'Energie')}${energy.html}
+      <section id="sec-nutrition">${nut.html}</section>`,
+    bind(view) { rec.bind?.(view); body.bind?.(view); energy.bind?.(view); }
+  };
 }
 
 function swimProgress({ repo, params }) {
