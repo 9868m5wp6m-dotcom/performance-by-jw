@@ -27,17 +27,17 @@ export function renderHealth(view, { repo, params, rerender }) {
     ${topbar('Apple Health', { back: backTo(params, '#/profile') })}
     ${demoBanner(repo)}
     <section class="section"><div class="card-head"><h2>${icon('food')} Ernährung & Gewicht übernehmen</h2>${last ? html`<span class="badge good">eingerichtet</span>` : ''}</div>
-      <p class="muted small">Kalorien, Protein, Kohlenhydrate, Fett und Körpergewicht aus Apple Health – z. B. aus Foodvisor. Ein Apple-Kurzbefehl sammelt die Werte, hier übernimmst du sie mit einem Tipp.</p>
+      <p class="muted small">Kalorien, Protein, Kohlenhydrate, Fett und Körpergewicht aus Apple Health – z. B. aus Foodvisor. Ein Apple-Kurzbefehl sammelt die Werte, hier setzt du sie ein.</p>
       ${last ? html`<p class="small">Zuletzt: ${formatDateTime(last.at)} · ${fmt(last.days)} Tage Ernährung, ${fmt(last.weights)} Gewichtswerte${last.ignored ? ` · ${fmt(last.ignored)} Zeilen ignoriert` : ''}</p>` : ''}
       ${last?.mixedDays?.length ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">An ${fmt(last.mixedDays.length)} Tag(en) gibt es zusätzlich manuell erfasste Mahlzeiten (${last.mixedDays.map((d) => formatDate(fromDayKey(d))).join(', ')}). Sie werden zur Tagessumme addiert – bitte doppelte Einträge löschen.</div></div>` : ''}
       ${last?.skipped?.length ? html`<p class="note">Übersprungen: ${last.skipped.join(' · ')}</p>` : ''}
+      <label class="small" for="ah-text"><strong>Hier lange tippen → „Einsetzen“</strong> – wird sofort übernommen</label>
+      <textarea class="input" id="ah-text" rows="3" placeholder="Lange tippen → Einsetzen" style="margin-top:6px;font-family:ui-monospace,monospace;font-size:.75rem" ${repo.mode === 'demo' ? 'disabled' : ''}></textarea>
       <div class="btn-row">
-        <button class="btn primary" id="ah-paste" ${repo.mode === 'demo' ? 'disabled' : ''}>${icon('download')}Aus Zwischenablage übernehmen</button>
-        <label class="btn" for="ah-file">${icon('upload')}Datei wählen</label><input type="file" id="ah-file" accept=".txt,.csv,text/plain" hidden>
+        <button class="btn small" id="ah-go" ${repo.mode === 'demo' ? 'disabled' : ''}>Übernehmen</button>
+        <button class="btn small ghost" id="ah-paste" ${repo.mode === 'demo' ? 'disabled' : ''}>Aus Zwischenablage lesen</button>
+        <label class="btn small ghost" for="ah-file">Datei wählen</label><input type="file" id="ah-file" accept=".txt,.csv,text/plain" hidden>
       </div>
-      <details><summary>Text selbst einfügen</summary>
-        <textarea class="input" id="ah-text" rows="5" placeholder="${EXAMPLE}" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:.75rem"></textarea>
-        <div class="btn-row"><button class="btn small" id="ah-go" ${repo.mode === 'demo' ? 'disabled' : ''}>Übernehmen</button></div></details>
       ${repo.mode === 'demo' ? html`<p class="note">Im Demo-Modus wird nichts übernommen.</p>` : ''}
       <p class="note">Pro Tag entsteht ein Eintrag „Tagessumme Apple Health“. Erneutes Übernehmen aktualisiert ihn, statt ihn doppelt zu zählen. Gewicht landet unter Körper. Alles bleibt auf diesem Gerät.</p>
     </section>
@@ -56,9 +56,9 @@ export function renderHealth(view, { repo, params, rerender }) {
         <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Optional <strong>Ballaststoffe</strong>.</li>
         <li>Einmal mehr für <strong>Gewicht</strong> (Körpergewicht), hier ohne „Gruppieren“.</li>
         <li>Ganz am Ende: <strong>„In Zwischenablage kopieren“</strong> mit der Variable <strong>Daten</strong>.</li>
-        <li>Testen: Kurzbefehl antippen, dann hier <strong>„Aus Zwischenablage übernehmen“</strong>.</li>
+        <li>Testen: Kurzbefehl antippen, dann hier ins Feld lange tippen → <strong>„Einsetzen“</strong>.</li>
       </ol>
-      <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Danach reicht in der App ein Tipp auf „Aus Zwischenablage übernehmen“.</p>
+      <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Danach in der App ins Feld lange tippen → „Einsetzen“.</p>
       <details><summary>So sieht der Text aus, den der Kurzbefehl erzeugt</summary><pre class="small" style="white-space:pre-wrap">${EXAMPLE}</pre>
         <p class="note">Deutsche oder englische Typnamen, Komma oder Punkt, „kcal“/„kJ“/„g“/„kg“ und deutsche Datumsangaben werden erkannt. Andere Werte (Schritte, aktive Energie …) werden ignoriert.</p></details>
     </details></section>`);
@@ -72,9 +72,16 @@ export function renderHealth(view, { repo, params, rerender }) {
     rerender();
   };
   view.querySelector('#ah-paste').addEventListener('click', () => run(async () => {
-    if (!navigator.clipboard?.readText) throw new Error('Zwischenablage nicht verfügbar – bitte „Text selbst einfügen“ nutzen.');
-    try { return await navigator.clipboard.readText(); } catch { throw new Error('Zugriff auf die Zwischenablage nicht erlaubt – beim Nachfragen „Einsetzen“ tippen oder „Text selbst einfügen“ nutzen.'); }
+    if (!navigator.clipboard?.readText) throw new Error('Bitte ins Feld oben lange tippen → „Einsetzen“.');
+    try { return await navigator.clipboard.readText(); } catch { throw new Error('Direktes Lesen nicht erlaubt – bitte ins Feld oben lange tippen → „Einsetzen“.'); }
   }));
-  view.querySelector('#ah-go').addEventListener('click', () => run(async () => view.querySelector('#ah-text').value));
+  const box = view.querySelector('#ah-text');
+  view.querySelector('#ah-go').addEventListener('click', () => run(async () => box.value));
+  // Pasting into the field imports at once (iOS web apps usually may not read the clipboard by button).
+  box.addEventListener('paste', (e) => {
+    const t = e.clipboardData?.getData('text');
+    if (t) { e.preventDefault(); box.value = t; run(async () => t); }
+    else setTimeout(() => { if (box.value.trim()) run(async () => box.value); }, 50);
+  });
   view.querySelector('#ah-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) run(() => readFile(f)); });
 }
