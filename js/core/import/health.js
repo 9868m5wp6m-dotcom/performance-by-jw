@@ -120,6 +120,7 @@ export function planHealthImport(parsed, existing) {
   const days = parsed.nutrition;
   days.forEach((d, i) => {
     if (!d.has.has('energy') || !d.has.has('protein')) { skipped.push(`${d.day}: Kalorien oder Protein fehlen`); return; }
+    if (d.energy <= 0) return; // "Fehlende ausfüllen" in Kurzbefehle liefert 0 für Tage ohne Einträge – leerer Tag ≠ 0 kcal
     const meal = dayTotalMeal(d);
     const prev = prevMeals.get(meal.externalID);
     if (i === 0 && days.length > 1 && prev) return;

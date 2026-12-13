@@ -84,6 +84,11 @@ test('planHealthImport: day without protein is skipped, manual meals flagged', (
   assert.ok(dayTotalMeal(p.nutrition[0]).name.includes('ohne Protein'));
 });
 
+test('zero-filled days from the Shortcut are ignored', () => {
+  const p = parseHealthExport('Nahrungsenergie;2026-12-10T00:00:00+01:00;0;kcal\nProtein;2026-12-10T00:00:00+01:00;0;g\nNahrungsenergie;2026-12-11T00:00:00+01:00;1900;kcal\nProtein;2026-12-11T00:00:00+01:00;110;g');
+  assert.deepEqual(planHealthImport(p, { meals: [], measurements: [] }).meals.map((m) => m.externalID), ['ah-nutrition-2026-12-11']);
+});
+
 test('reminders: backup weekly, stale weight, Health import', () => {
   const now = new Date('2026-12-16T18:00:00');
   const base = { swims: [{}, {}, {}], strength: [], meals: [], wellness: [{ date: now.toISOString() }], races: [], plans: [], goals: [], measurements: [], settings: {} };
