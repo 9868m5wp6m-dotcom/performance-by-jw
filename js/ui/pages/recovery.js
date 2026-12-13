@@ -1,10 +1,10 @@
 // Recovery: daily check-in (subjective 1–10), device/manual recovery metrics and the generic measurement editor.
 import { html, icon, topbar, toast, metric, emptyState, raw } from '../dom.js';
-import { input, select, textarea, scale, bindScales, formValues, showError, readNumber, readDate, fail } from '../forms.js';
+import { input, select, textarea, checkbox, scale, bindScales, formValues, showError, readNumber, readDate, fail } from '../forms.js';
 import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
-import { WELLNESS_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS } from '../../core/model.js';
+import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS } from '../../core/model.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
@@ -54,11 +54,21 @@ export function renderRecovery(view, { repo, params }) {
 export function renderCheckIn(view, { repo, params }) {
   const existing = params.query.id ? repo.get('wellness', params.query.id) : repo.data.wellness.find((c) => dayKey(c.date) === dayKey(new Date()));
   const c = existing ? structuredClone(existing) : { id: null, date: iso(new Date()), notes: '' };
+  const prevCheck = repo.data.wellness.filter((w) => w.id !== c.id && toDate(w.date) < toDate(c.date)).sort((a, b) => toDate(b.date) - toDate(a.date))[0];
+  const examDefault = typeof c.examPhase === 'boolean' ? c.examPhase : Boolean(prevCheck?.examPhase);
+  const yKey = dayKey(new Date(toDate(c.date).getTime() - 86_400_000));
+  const healthSteps = repo.data.measurements.find((m) => m.kind === 'steps' && dayKey(m.measuredAt) === yKey) || null;
+  const lifestyleOpen = LIFESTYLE_FIELDS.some((f) => isNum(c[f.key])) || examDefault;
   view.innerHTML = String(html`
     ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/recovery') })}
     <form class="card form" id="ci-form" novalidate>
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(c.date), required: true, max: toDateInput(new Date()) })}
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
+      <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, Lernen, Schritte (optional)</summary>
+        ${LIFESTYLE_FIELDS.filter((f) => !(f.key === 'steps' && healthSteps)).map((f) => input({ label: f.label, name: f.key, value: isNum(c[f.key]) ? String(c[f.key]) : '', type: 'integer', hint: f.hint }))}
+        ${healthSteps ? html`<p class="note">Schritte gestern: ${fmt(healthSteps.value)} (aus Apple Health)</p>` : ''}
+        ${checkbox({ label: 'Ich bin gerade in einer Lern- oder Prüfungsphase', name: 'examPhase', checked: examDefault })}
+      </details>
       ${textarea({ label: 'Notiz', name: 'notes', value: c.notes })}
       <p class="note">Pro Tag gibt es genau einen Check-in. Ein erneutes Speichern für denselben Tag aktualisiert ihn.</p>
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button>${existing ? html`<button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}</div>
@@ -71,6 +81,8 @@ export function renderCheckIn(view, { repo, params }) {
       const v = formValues(form);
       const rec = { ...c, id: c.id || undefined, date: iso(readDate(v.date, existing ? `${toDate(c.date).getHours()}:${toDate(c.date).getMinutes()}` : `${new Date().getHours()}:${new Date().getMinutes()}`)), notes: v.notes };
       for (const f of WELLNESS_FIELDS) { if (!v[f.key]) fail(`Bitte „${f.label}“ bewerten.`, f.key); rec[f.key] = Number(v[f.key]); }
+      for (const f of LIFESTYLE_FIELDS) { if (f.key in v) rec[f.key] = readNumber(v[f.key], { field: f.key, label: f.label, integer: true, min: f.min, max: f.max }); }
+      rec.examPhase = Boolean(v.examPhase);
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
       location.hash = backTo(params, '#/recovery');

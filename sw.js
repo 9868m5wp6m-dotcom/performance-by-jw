@@ -1,6 +1,6 @@
 // Service worker: precaches the app shell for offline use. It never caches or sees user data
 // (user data lives in IndexedDB, not in HTTP responses). Bump CACHE_VERSION on every release.
-const CACHE_VERSION = 'pbjw-v2.3.0';
+const CACHE_VERSION = 'pbjw-v2.4.0';
 const ASSETS = [
   './',
   'datenschutz.html',
@@ -50,6 +50,7 @@ const ASSETS = [
   'js/ui/pages/energyTab.js',
   'js/core/analytics/diagnostics.js',
   'js/ui/pages/diagnostics.js',
+  'js/core/analytics/lifestyle.js',
   'js/core/sample.js',
   'js/core/util.js',
   'js/data/db.js',

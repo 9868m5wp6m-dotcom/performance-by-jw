@@ -12,6 +12,7 @@ import { sessionStats } from '../../core/live.js';
 import { reportDue } from '../../core/aiReport.js';
 import { readiness } from '../../core/analytics/readiness.js';
 import { energyHome } from '../../core/analytics/energy.js';
+import { respiratoryStatus } from '../../core/analytics/lifestyle.js';
 import { weeklyZones, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
 import { PLANNED_KIND } from '../../core/model.js';
 import { recommendationBlock } from '../zonesView.js';
@@ -67,6 +68,8 @@ export function renderHome(view, { repo }) {
   const next = prep.upcoming[0] || null;
   const recs = coachRecommendations(data, lastDays(14, now)).slice(0, 2);
   const reminders = dueReminders(data, repo.reminders(), now, { mode: repo.mode });
+  const resp = respiratoryStatus(data.measurements, now);
+  if (resp.enough && resp.level === 'high') reminders.unshift({ id: 'resp', icon: 'alert', title: `Atemfrequenz erhöht (+${fmt(resp.delta, 1)})`, text: 'Oft ein frühes Infekt-Zeichen. Heute eher locker trainieren und auf Symptome achten.', href: '#/analysis/recovery', action: 'Ansehen' });
   if (reportDue(repo.setting('aiCoach'), now)) reminders.push({ id: 'aireport', icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
   const latest = (kind) => data.measurements.filter((m) => m.kind === kind).sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0] || null;
   const todayCheck = data.wellness.find((c) => dayKey(c.date) === dayKey(now));

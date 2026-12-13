@@ -11,10 +11,12 @@ export const HEALTH_ORIGIN = 'appleHealth';
 const LB = 0.45359237;
 const num = (s) => Number(String(s).replace(/\s/g, '').replace(',', '.'));
 
-/** Which quantity a line describes: energy | protein | carbs | fat | fiber | weight | null. */
+/** Which quantity a line describes: energy | protein | carbs | fat | fiber | weight | steps | caffeine | null. */
 export function classify(label, unit) {
   const l = fold(label);
   const u = fold(unit).replace(/\./g, '');
+  if (/^(schritte?|steps?|schrittzahl|step ?count)$/.test(l.trim())) return 'steps';
+  if (/koffein|caffeine/.test(l)) return 'caffeine';
   if (/aktiv|active|ruhe|resting|basal|verbrann|burn|schritt|step|herz|heart/.test(l)) return null;
   if (/mager|lean|fettfrei|fat ?free|korperfett|body ?fat|bmi/.test(l)) return null;
   if (/protein|eiwei(ss|ß)/.test(l)) return 'protein';
@@ -44,6 +46,12 @@ function convert(kind, value, unit) {
     if (u === 'g') return value / 1000;
     return NaN;
   }
+  if (kind === 'steps') return !u || /^(schritte?|steps?|count|anzahl|zahl)$/.test(u) ? value : NaN;
+  if (kind === 'caffeine') {
+    if (!u || u === 'mg') return value;
+    if (u === 'g') return value * 1000;
+    return NaN;
+  }
   if (!u || u === 'g') return value;
   if (u === 'mg') return value / 1000;
   return NaN;
@@ -63,6 +71,7 @@ function valueAndUnit(field, unitField = '') {
 export function parseHealthExport(text) {
   const days = new Map();
   const weights = [];
+  const daily = new Map();
   const report = { lines: 0, used: 0, ignored: 0, problems: [] };
   for (const rawLine of String(text || '').split(/\r?\n/)) {
     const line = rawLine.trim();
@@ -84,12 +93,17 @@ export function parseHealthExport(text) {
     report.used++;
     if (kind === 'weight') { if (value > 20 && value < 400) weights.push({ at: date, kg: Math.round(value * 10) / 10 }); continue; }
     const key = dayKey(date);
+    if (kind === 'steps' || kind === 'caffeine') {
+      const d = daily.get(key) || { day: key, steps: null, caffeine: null };
+      d[kind] = (d[kind] || 0) + value; daily.set(key, d);
+      continue;
+    }
     const d = days.get(key) || { day: key, energy: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, has: new Set() };
     d[kind] += value; d.has.add(kind);
     days.set(key, d);
   }
   const nutrition = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
-  return { nutrition, weights: weights.sort((a, b) => a.at - b.at), report };
+  return { nutrition, weights: weights.sort((a, b) => a.at - b.at), daily: [...daily.values()].sort((a, b) => a.day.localeCompare(b.day)), report };
 }
 
 const KINDS = ['energy', 'protein', 'carbs', 'fat', 'fiber'];
@@ -160,6 +174,21 @@ export function planHealthImport(parsed, existing, { cutOldest = true } = {}) {
     if (times.some((x) => Math.abs(x - t) < 120_000)) continue;
     times.push(t);
     measurements.push({ id: uuid(), kind: 'bodyWeight', value: w.kg, unit: 'kg', measuredAt: iso(w.at), origin: HEALTH_ORIGIN, externalID: `ah-weight-${t}`, isEstimate: false });
+  }
+  // Steps and caffeine: one measurement per day. Day sums only grow, so a smaller value (e.g. the cut-off
+  // oldest day of a "last 7 days" export) never overwrites a larger one. 0 = "Fehlende ausfüllen" → skipped.
+  const prevDaily = new Map((existing.measurements || []).filter((m) => m.origin === HEALTH_ORIGIN && /^ah-(steps|caffeine)-/.test(m.externalID || '')).map((m) => [m.externalID, m]));
+  for (const d of parsed.daily || []) {
+    const [y, mo, dd] = d.day.split('-').map(Number);
+    for (const [kind, key, unit] of [['steps', 'steps', 'Schritte'], ['caffeine', 'caffeineMg', 'mg']]) {
+      const v = d[kind];
+      if (!Number.isFinite(v) || v <= 0) continue;
+      const value = Math.round(v);
+      const ext = `ah-${kind}-${d.day}`;
+      const prev = prevDaily.get(ext);
+      if (prev && prev.value >= value) continue;
+      measurements.push({ id: prev?.id || uuid(), kind: key, value, unit, measuredAt: iso(new Date(y, mo - 1, dd, 21, 0)), origin: HEALTH_ORIGIN, externalID: ext, isEstimate: false });
+    }
   }
   return { meals, measurements, skipped };
 }

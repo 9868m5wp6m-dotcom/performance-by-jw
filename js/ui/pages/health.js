@@ -18,7 +18,7 @@ export async function importHealthText(repo, text) {
   const meals = plan.meals.map(({ manualSameDay, dayTotal, ...m }) => m);
   if (meals.length) await repo.saveMany('meals', meals);
   if (plan.measurements.length) await repo.saveMany('measurements', plan.measurements);
-  const result = { at: iso(new Date()), days: meals.length, weights: plan.measurements.length, skipped: plan.skipped, kinds: [...new Set(parsed.nutrition.flatMap((d) => [...d.has]))], ignored: parsed.report.ignored, problems: parsed.report.problems, mixedDays: plan.meals.filter((m) => m.manualSameDay).map((m) => m.externalID.slice(-10)) };
+  const result = { at: iso(new Date()), days: meals.length, weights: plan.measurements.filter((m) => m.kind === 'bodyWeight').length, extras: plan.measurements.filter((m) => m.kind !== 'bodyWeight').length, skipped: plan.skipped, kinds: [...new Set(parsed.nutrition.flatMap((d) => [...d.has]))], ignored: parsed.report.ignored, problems: parsed.report.problems, mixedDays: plan.meals.filter((m) => m.manualSameDay).map((m) => m.externalID.slice(-10)) };
   await repo.saveSetting('healthImport', result);
   return result;
 }
@@ -30,7 +30,7 @@ export function renderHealth(view, { repo, params, rerender }) {
     ${demoBanner(repo)}
     <section class="section"><div class="card-head"><h2>${icon('food')} Ernährung & Gewicht übernehmen</h2>${last ? html`<span class="badge good">eingerichtet</span>` : ''}</div>
       <p class="muted small">Kalorien, Protein, Kohlenhydrate, Fett und Körpergewicht aus Apple Health – z. B. aus Foodvisor. Ein Apple-Kurzbefehl sammelt die Werte, hier setzt du sie ein.</p>
-      ${last ? html`<p class="small">Zuletzt: ${formatDateTime(last.at)} · ${fmt(last.days)} Tage Ernährung, ${fmt(last.weights)} Gewichtswerte${last.ignored ? ` · ${fmt(last.ignored)} Zeilen ignoriert` : ''}</p>` : ''}
+      ${last ? html`<p class="small">Zuletzt: ${formatDateTime(last.at)} · ${fmt(last.days)} Tage Ernährung, ${fmt(last.weights)} Gewichtswerte${last.extras ? `, ${fmt(last.extras)} Schritt-/Koffeinwerte` : ''}${last.ignored ? ` · ${fmt(last.ignored)} Zeilen ignoriert` : ''}</p>` : ''}
       ${last?.mixedDays?.length ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">An ${fmt(last.mixedDays.length)} Tag(en) gibt es zusätzlich manuell erfasste Mahlzeiten (${last.mixedDays.map((d) => formatDate(fromDayKey(d))).join(', ')}). Sie werden zur Tagessumme addiert – bitte doppelte Einträge löschen.</div></div>` : ''}
       ${last?.skipped?.length ? html`<p class="note">Übersprungen: ${last.skipped.join(' · ')}</p>` : ''}
       <label class="small" for="ah-text"><strong>Hier lange tippen → „Einsetzen“</strong> – wird sofort übernommen</label>
@@ -55,7 +55,7 @@ export function renderHealth(view, { repo, params, rerender }) {
           <code>Typ</code>;<code>Startdatum</code>;<code>Wert</code>;<code>Einheit</code><br>
           (also: Wiederholungsobjekt → Typ, ein Semikolon, Wiederholungsobjekt → Startdatum, Semikolon, … ). Beim Startdatum am besten Datumsformat <strong>ISO 8601</strong> wählen.</li>
         <li>Ebenfalls in die Wiederholung: <strong>„Zu Variable hinzufügen“</strong> → Variable <strong>Daten</strong>.</li>
-        <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Optional <strong>Ballaststoffe</strong>.</li>
+        <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Optional <strong>Ballaststoffe</strong>, <strong>Schritte</strong> und <strong>Koffein</strong> (je mit „Gruppieren nach: Tag“) – die landen im Check-in-Bereich „Alltag“ und in den Auswertungen.</li>
         <li>Einmal mehr für <strong>Gewicht</strong> (Körpergewicht), hier ohne „Gruppieren“.</li>
         <li>Ganz am Ende: <strong>„In Zwischenablage kopieren“</strong> mit der Variable <strong>Daten</strong>.</li>
         <li>Testen: Kurzbefehl antippen, dann hier ins Feld lange tippen → <strong>„Einsetzen“</strong>.</li>
@@ -71,7 +71,7 @@ export function renderHealth(view, { repo, params, rerender }) {
       const r = await importHealthText(repo, text);
       const got = { energy: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', fiber: 'Ballaststoffe' };
       const recv = r.kinds.map((k) => got[k]).join(', ');
-      toast(r.days || r.weights ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte übernommen.` : r.skipped.length ? `${recv || 'Werte'} erhalten und gemerkt – ${r.skipped[0].split(': ')[1]}.` : 'Apple Health: alles schon aktuell.', { ms: 6000 });
+      toast(r.days || r.weights || r.extras ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte${r.extras ? `, ${r.extras} Schritt-/Koffeinwerte` : ''} übernommen.` : r.skipped.length ? `${recv || 'Werte'} erhalten und gemerkt – ${r.skipped[0].split(': ')[1]}.` : 'Apple Health: alles schon aktuell.', { ms: 6000 });
     } catch (e) { toast(e.message, { error: true, ms: 7000 }); }
     rerender();
   };

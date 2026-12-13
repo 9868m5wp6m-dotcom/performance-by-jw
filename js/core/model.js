@@ -36,7 +36,9 @@ export const MEASUREMENT_KINDS = {
   sleepDebt: { label: 'Schlafschuld', unit: 'h', group: 'recovery' },
   sleepDisturbances: { label: 'Schlafstörungen', unit: 'x', group: 'recovery' },
   caloriesConsumed: { label: 'Kalorienaufnahme (Messwert)', unit: 'kcal', group: 'nutrition' },
-  caloriesExpended: { label: 'Energieverbrauch (gesamt)', unit: 'kcal', group: 'nutrition' }
+  caloriesExpended: { label: 'Energieverbrauch (gesamt)', unit: 'kcal', group: 'nutrition' },
+  steps: { label: 'Schritte', unit: 'Schritte', group: 'lifestyle' },
+  caffeineMg: { label: 'Koffein', unit: 'mg', group: 'lifestyle' }
 };
 export const BODY_KINDS = ['bodyWeight', 'bodyFatPercent', 'fatFreeMass', 'muscleMass'];
 export const RECOVERY_KINDS = ['recoveryScore', 'hrv', 'restingHeartRate', 'sleepDuration', 'sleepQuality', 'strain', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepEfficiency', 'sleepConsistency', 'dayAverageHeartRate', 'deepSleep', 'remSleep', 'lightSleep', 'awakeTime', 'sleepNeed', 'sleepDebt', 'sleepDisturbances'];
@@ -68,6 +70,14 @@ export const WELLNESS_FIELDS = [
   { key: 'sleepQuality', label: 'Schlafqualität (subjektiv)', hint: '1 = sehr schlecht · 10 = sehr gut' }
 ];
 
+/** Optional lifestyle fields of a check-in (all may be missing). */
+export const LIFESTYLE_FIELDS = [
+  { key: 'caffeineMg', label: 'Koffein gestern (mg)', hint: 'Tasse Kaffee ≈ 80–100 mg · Espresso ≈ 60 · Energy Drink 0,25 l ≈ 80', min: 0, max: 3000, integer: true },
+  { key: 'alcoholDrinks', label: 'Alkohol gestern (Getränke)', hint: '1 = 0,33 l Bier · 0,1 l Wein · 2 cl Schnaps', min: 0, max: 30, integer: true },
+  { key: 'studyStress', label: 'Lern-/Prüfungsstress (1–10)', hint: '1 = keiner · 10 = extrem', min: 1, max: 10, integer: true },
+  { key: 'steps', label: 'Schritte gestern', hint: 'Kommt automatisch, wenn du Schritte per Apple Health importierst', min: 0, max: 150000, integer: true }
+];
+
 export class ValidationError extends Error {
   constructor(message, field) {
     super(message);
@@ -92,6 +102,8 @@ export function validateMeasurement(m) {
     case 'bodyWeight': if (!(v > 0 && v < 400)) fail('Körpergewicht muss zwischen 0 und 400 kg liegen.', 'value'); break;
     case 'fatFreeMass': case 'muscleMass': if (!(v > 0 && v < 300)) fail('Masse muss zwischen 0 und 300 kg liegen.', 'value'); break;
     case 'bodyFatPercent': if (!(v > 0 && v < 75)) fail('Körperfett muss zwischen 0 und 75 % liegen.', 'value'); break;
+    case 'steps': if (!(v >= 0 && v <= 150000)) fail('Schritte müssen zwischen 0 und 150.000 liegen.', 'value'); break;
+    case 'caffeineMg': if (!(v >= 0 && v <= 3000)) fail('Koffein muss zwischen 0 und 3000 mg liegen.', 'value'); break;
     case 'spo2': if (!(v >= 50 && v <= 100)) fail('SpO₂ muss zwischen 50 und 100 % liegen.', 'value'); break;
     case 'skinTemperature': if (!(v >= 25 && v <= 45)) fail('Hauttemperatur ist unplausibel.', 'value'); break;
     case 'dayAverageHeartRate': if (!(v > 20 && v < 250)) fail('Herzfrequenz ist unplausibel.', 'value'); break;
@@ -212,6 +224,12 @@ export function validateWellness(c) {
   for (const f of WELLNESS_FIELDS) {
     if (!Number.isInteger(c[f.key]) || c[f.key] < 1 || c[f.key] > 10) fail(`${f.label} muss zwischen 1 und 10 liegen.`, f.key);
   }
+  for (const f of LIFESTYLE_FIELDS) {
+    const v = c[f.key];
+    if (v === null || v === undefined) continue;
+    if (!isNum(v) || v < f.min || v > f.max) fail(`${f.label}: Wert zwischen ${f.min} und ${f.max} eingeben.`, f.key);
+  }
+  if (c.examPhase !== undefined && c.examPhase !== null && typeof c.examPhase !== 'boolean') fail('Prüfungsphase ungültig.', 'examPhase');
 }
 
 // ---------- Races & goals ----------

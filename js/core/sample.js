@@ -60,7 +60,7 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
       const hard = [0, 1, 4].includes(dow);
       const legs = clampInt(jitter(hard ? 6 : 4, 1.5) + (deloadWeek ? -1.5 : 0));
       data.wellness.push({ id: uuid(), date: iso(at(day, 8, 10)), fatigue: clampInt(jitter(hard ? 5.5 : 4, 1.5)), soreness: clampInt(jitter(hard ? 5 : 3.5, 1.5)), motivation: clampInt(jitter(7.5, 1.5)),
-        legFatigue: legs, upperBodyFatigue: clampInt(jitter(dow === 2 || dow === 5 ? 6 : 4, 1.5)), sleepQuality: clampInt(jitter(7, 1.5)), notes: rand() > 0.93 ? 'Leichte Verspannung Schulter links' : '' });
+        legFatigue: legs, upperBodyFatigue: clampInt(jitter(dow === 2 || dow === 5 ? 6 : 4, 1.5)), sleepQuality: clampInt(jitter(7, 1.5)), notes: rand() > 0.93 ? 'Leichte Verspannung Schulter links' : '', ...sampleLifestyle(day, now) });
     }
 
     // Swims: Thursday + Sunday (+ Tuesday technique)
@@ -191,6 +191,12 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
     data.measurements.push({ ...x, id: uuid(), kind: 'sleepNeed', value: round(jitter(8.3, 0.3), 2), externalID: `${x.externalID}-need` });
   }
 
+  data.measurements.push(...sampleRespiratory(start, today));
+  for (const c of data.wellness) {
+    if (!(c.alcoholDrinks > 0) && !c.examPhase) continue;
+    const f = (c.alcoholDrinks > 0 ? 0.86 : 1) * (c.examPhase ? 0.94 : 1);
+    for (const m of data.measurements) if (m.measuredAt.slice(0, 10) === c.date.slice(0, 10) && (m.kind === 'hrv' || m.kind === 'recoveryScore')) m.value = Math.round(m.value * f);
+  }
   data.settings = {
     profile: { displayName: 'JW', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25, measurementSystem: 'Metrisch', trainingFocus: 'Sprint 50/100 m Freistil & Schmetterling', onboardingCompleted: true, heightCm: 186, birthYear: now.getFullYear() - 21, sex: 'male', updatedAt: iso(now) },
     diagnostics: sampleDiagnostics(now),
@@ -219,4 +225,22 @@ function sampleDiagnostics(now) {
     mk(5, 'economy', { distance: '50', pool: '25', stroke: 'Freistil', swimRepTime: 33.2, strokes: 34, heartRate: 148 }),
     mk(35, 'mobility', { sitAndReach: 8, shoulderFlexion: 172, ankleDorsiflexion: 9.5 })
   ];
+}
+
+// Deterministic lifestyle values (no rand() so the other sample values stay unchanged).
+function sampleLifestyle(day, now) {
+  const n = Math.round((startOfDay(now) - startOfDay(day)) / 86_400_000);
+  const dow = day.getDay();
+  return {
+    caffeineMg: [80, 160, 240, 80, 320, 160, 80][(n * 3) % 7],
+    alcoholDrinks: dow === 0 && n % 14 < 7 ? 3 : 0,
+    studyStress: n >= 26 && n <= 40 ? 7 + (n % 3) : 2 + (n % 3),
+    examPhase: n >= 26 && n <= 40
+  };
+}
+
+function sampleRespiratory(start, today) {
+  const out = [];
+  for (let d = start, i = 0; d <= today; d = addDays(d, 1), i++) out.push({ id: uuid(), kind: 'respiratoryRate', value: Math.round((14.8 + Math.sin(i / 3) * 0.25 + (i % 5) * 0.04) * 10) / 10, unit: 'rpm', measuredAt: iso(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 7, 5)), origin: 'whoop', externalID: `demo-rr-${i}`, isEstimate: false });
+  return out;
 }

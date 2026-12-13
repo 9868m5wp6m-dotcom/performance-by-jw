@@ -10,6 +10,8 @@ import { vbtPerformance } from '../../core/analytics/vbt.js';
 import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin, recommendationBlock, zoneGuideBlock } from '../zonesView.js';
 import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 import { loadSummary, hrvStatus } from '../../core/analytics/load.js';
+import { respiratoryStatus, lifestyleEffects } from '../../core/analytics/lifestyle.js';
+import { fromDayKey } from '../../core/dates.js';
 import { cssFrom, paceZones, cssFromRaces } from '../../core/analytics/swimPace.js';
 
 const ratio = (v) => (isNum(v) ? fmt(v, 2) : '—');
@@ -210,6 +212,29 @@ export function zonesTab({ repo, params }) {
 }
 
 // ---------- Recovery & sleep ----------
+function respCard(rs) {
+  if (!rs.points.length) return '';
+  const cls = { high: 'warn', watch: 'accent', normal: 'good' }[rs.level] || '';
+  return html`<div class="card"><div class="card-head"><h2>Atemfrequenz</h2>${rs.enough ? html`<span class="badge ${cls}">${{ high: 'erhöht', watch: 'leicht erhöht', normal: 'normal' }[rs.level]}</span>` : ''}</div>
+    ${rs.enough ? html`<p class="small" style="margin:0">Zuletzt ${fmt(rs.latest, 1)} Atemzüge/min · dein Normalwert ${fmt(rs.baseline, 1)} (${rs.delta >= 0 ? '+' : '−'}${fmt(Math.abs(rs.delta), 1)})</p><p class="note">${rs.text} Die Atemfrequenz im Schlaf ist bei Gesunden sehr stabil – schon +1 Atemzug/min ist ein deutliches Signal.</p>`
+      : html`<p class="muted small">Ab etwa einer Woche WHOOP-Daten siehst du hier deinen Normalwert.</p>`}
+    ${chart({ type: 'line', series: [{ name: 'Atemfrequenz', slot: 1, points: rs.points.map((p) => ({ x: fromDayKey(p.key), y: p.value })) }], refLines: rs.enough ? [{ y: rs.baseline, label: 'normal' }] : [], yUnit: 'rpm', yFormat: (x) => fmt(x, 1), height: 150, ariaLabel: 'Atemfrequenz im Schlaf, letzte 60 Tage' })}
+  </div>`;
+}
+
+function lifestyleCard(effects) {
+  const shown = effects.filter((e) => e.enough);
+  const pending = effects.filter((e) => !e.enough && (e.nYes || e.nNo));
+  return html`<div class="card"><h2>Alltag und Erholung</h2>
+    ${shown.length ? shown.map((e) => html`<h3>${e.label} <span class="muted small">(${e.nYes} vs. ${e.nNo} Tage)</span></h3>
+      <div class="table-wrap"><table><thead><tr><th>Morgen danach</th><th class="num">${e.yes}</th><th class="num">${e.no}</th></tr></thead>
+      <tbody>${e.rows.map((r) => html`<tr><td>${r.label}${r.worse === true ? html` <span class="badge warn">schlechter</span>` : r.worse === false ? html` <span class="badge good">besser</span>` : ''}</td><td class="num">${fmt(r.withValue, r.digits)} ${r.unit}</td><td class="num">${fmt(r.withoutValue, r.digits)} ${r.unit}</td></tr>`)}</tbody></table></div>`)
+      : html`<p class="muted small">Trag im Check-in unter „Alltag“ Koffein, Alkohol, Lernstress oder Prüfungsphase ein. Ab je 3 Tagen mit und ohne siehst du hier, wie sich das auf HRV, Recovery und Schlaf auswirkt.</p>`}
+    ${pending.length ? html`<p class="note">Noch zu wenig Daten: ${pending.map((e) => `${e.label} (${e.nYes}/${e.nNo})`).join(' · ')}</p>` : ''}
+    <p class="note">Vergleich deiner eigenen Tage – zeigt Zusammenhänge, keinen Beweis für Ursache und Wirkung.</p>
+    <a class="btn small" href="#/recovery/checkin">Check-in öffnen</a></div>`;
+}
+
 const REC_CHARTS = [['recoveryScore', 0], ['hrv', 1], ['restingHeartRate', 2], ['sleepDuration', 0]];
 export function recoveryTab({ repo, params }) {
   const data = repo.snapshot(); const now = new Date(); const m = data.measurements;
@@ -219,7 +244,7 @@ export function recoveryTab({ repo, params }) {
   const v = (k, d, off = 0) => avgOf(m, k, d, off, now);
   const unitOf = (k) => MEASUREMENT_KINDS[k].unit;
   const digits = (k) => (unitOf(k) === 'h' ? 1 : 0);
-  const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now);
+  const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now });
   return {
     html: html`
       <div class="chips" style="margin-bottom:12px">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>
@@ -228,6 +253,7 @@ export function recoveryTab({ repo, params }) {
           <p class="small muted" style="margin:4px 0 0">Normalbereich ${fmt(hv.low)}–${fmt(hv.high)} ms (deine letzten ${hv.days} Messtage) · Schwankung (CV) ${fmt(hv.cv, 1)} %</p>
           <p class="note">${hv.status === 'below' ? 'Mehrere Tage unter dem Normalbereich deuten auf hohe Belastung, wenig Schlaf, Stress oder beginnende Krankheit hin – Intensität reduzieren, Erholung priorisieren.' : hv.status === 'above' ? 'Über dem Normalbereich: meist gute Erholung. Nach sehr harten Phasen kann ein ungewöhnlich hoher Wert aber auch Erschöpfung anzeigen – mit Ruhepuls und Gefühl abgleichen.' : 'Im Normalbereich: dein Körper verarbeitet die Belastung gut.'} Ein einzelner Tag sagt wenig – entscheidend ist der 7-Tage-Schnitt (Empfehlung des Australian Institute of Sport, Plews et al.).</p>`
           : html`<p class="muted small">Ab 14 Tagen HRV-Daten (WHOOP) siehst du hier deinen persönlichen Normalbereich.</p>`}</div>
+      ${respCard(rs)}
       <div class="card"><h2>Trainingsbelastung</h2>
         <div class="kpi-grid">
           ${kpi('Letzte 7 Tage', ld.enough ? fmt(ld.acute) : '—', 'TRIMP')}
@@ -245,6 +271,7 @@ export function recoveryTab({ repo, params }) {
         <div class="table-wrap"><table><thead><tr><th>Wert</th><th class="num">7 Tage</th><th class="num">28 Tage davor</th></tr></thead>
           <tbody>${['recoveryScore', 'hrv', 'restingHeartRate', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepDuration', 'sleepNeed', 'sleepDebt', 'sleepQuality', 'sleepEfficiency', 'sleepConsistency', 'sleepDisturbances', 'strain', 'caloriesExpended'].filter((k) => isNum(v(k, 7)) || isNum(v(k, 28, 7))).map((k) => html`<tr><td>${MEASUREMENT_KINDS[k].label}</td><td class="num">${fmt(v(k, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td><td class="num">${fmt(v(k, 28, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td></tr>`)}</tbody></table></div>
         <p class="note">HRV und Ruhepuls sind am aussagekräftigsten im Vergleich zu deinem eigenen Normalwert: HRV deutlich darunter und Ruhepuls darüber deuten auf unvollständige Erholung, Stress oder beginnende Krankheit hin.</p></div>
+      ${lifestyleCard(le)}
       <div class="card"><h2>Schlafphasen (Ø 7 Tage)</h2>
         ${stages.some((k) => isNum(v(k, 7))) ? html`<div class="kpi-grid">${stages.map((k) => kpi(MEASUREMENT_KINDS[k].label, isNum(v(k, 7)) ? `${fmt(v(k, 7), 1)} h` : '—', isNum(v(k, 28, 7)) ? `davor ${fmt(v(k, 28, 7), 1)} h` : ''))}</div>`
           : html`<p class="muted small">Schlafphasen kommen mit dem nächsten WHOOP-Abruf (die App lädt dafür einmalig 90 Tage neu).</p>`}</div>
