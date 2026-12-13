@@ -4,7 +4,7 @@ import { input, select, textarea, checkbox, scale, bindScales, formValues, showE
 import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
-import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS } from '../../core/model.js';
+import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS } from '../../core/model.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
@@ -18,8 +18,13 @@ export function checkInSection({ repo, params }) {
   const checks = data.wellness.filter((c) => inRange(c.date, r)).sort((a, b) => toDate(a.date) - toDate(b.date));
   const avg = wellnessAverages(checks);
   const recent = data.wellness.slice().sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 5);
+  const periods = illnessPeriods(data.wellness, r);
   return html`
+    ${periods.length ? html`<div class="card"><h2>Krankheitsphasen (${days} Tage)</h2><ul class="list">${periods.map((p) => html`<li class="list-item"><div class="li-main"><div class="li-title">${formatDate(p.start)}${p.end !== p.start ? ` – ${formatDate(p.end)}` : ''}${p.open ? ' · noch offen' : ''}</div>
+      <div class="li-sub">${Object.entries(p.counts).map(([k, n]) => `${ILLNESS[k].label} ${n} ${n === 1 ? 'Tag' : 'Tage'}`).join(' · ')}</div></div></li>`)}</ul>
+      <p class="note">Aus deinen Check-ins. Diese Tage werden aus den Leistungs-Zusammenhängen herausgenommen, damit eine Erkältung nicht wie ein Trainingseffekt aussieht.</p></div>` : ''}
     <div class="card"><div class="card-head"><h2>${icon('heart')} Heutiger Check-in</h2><a class="btn small ${today ? '' : 'primary'}" href="#/recovery/checkin">${today ? 'Ändern' : 'Jetzt eintragen'}</a></div>
+      ${today?.illness ? html`<p class="state"><span class="badge ${today.illness === 'recovering' ? 'accent' : 'warn'}">${ILLNESS[today.illness].label}</span></p>` : ''}
       ${today ? html`<div class="metrics">${WELLNESS_FIELDS.map((f) => metric(f.label, today[f.key], { unit: '/10' }))}</div>` : html`<p class="muted small">Heute noch kein Check-in.</p>`}
       <p class="note">Subjektive Werte (1–10) ergänzen Gerätedaten, ersetzen sie aber nicht.</p>
     </div>
@@ -31,9 +36,23 @@ export function checkInSection({ repo, params }) {
         { name: 'Schlafqualität', points: checks.map((c) => ({ x: c.date, y: c.sleepQuality })) }
       ], yUnit: '/10', ariaLabel: 'Verlauf subjektiver Check-in-Werte' })}
       <p class="note">${avg.checkInCount} Check-ins an ${days} Tagen. Tage ohne Check-in fließen nicht als Wert ein.</p>
-      ${recent.length ? html`<h3>Letzte Check-ins</h3><ul class="list">${recent.map((c) => html`<li><a class="list-item" href="#/recovery/checkin?id=${c.id}"><div class="li-main"><div class="li-title">${formatWeekdayDate(c.date)}</div>
+      ${recent.length ? html`<h3>Letzte Check-ins</h3><ul class="list">${recent.map((c) => html`<li><a class="list-item" href="#/recovery/checkin?id=${c.id}"><div class="li-main"><div class="li-title">${formatWeekdayDate(c.date)}${c.illness ? html` <span class="badge ${c.illness === 'recovering' ? 'accent' : 'warn'}">${ILLNESS[c.illness].short}</span>` : ''}</div>
         <div class="li-sub">Müdigkeit ${c.fatigue} · Muskelkater ${c.soreness} · Motivation ${c.motivation} · Beine ${c.legFatigue} · Schlaf ${c.sleepQuality}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
     </div>` : ''}`;
+}
+
+/** Consecutive check-ins with an illness status (gaps up to 2 days bridge one phase). */
+export function illnessPeriods(wellness, r) {
+  const list = (wellness || []).filter((c) => inRange(c.date, r)).sort((a, b) => toDate(a.date) - toDate(b.date));
+  const out = []; let cur = null;
+  for (const c of list) {
+    if (!c.illness) { if (cur) { out.push(cur); cur = null; } continue; }
+    if (cur && toDate(c.date) - toDate(cur.end) > 2.5 * 86_400_000) { out.push(cur); cur = null; }
+    if (!cur) cur = { start: c.date, end: c.date, counts: {} };
+    cur.end = c.date; cur.counts[c.illness] = (cur.counts[c.illness] || 0) + 1;
+  }
+  if (cur) { cur.open = true; out.push(cur); }
+  return out.reverse();
 }
 
 export function renderCheckIn(view, { repo, params }) {
@@ -44,10 +63,17 @@ export function renderCheckIn(view, { repo, params }) {
   const yKey = dayKey(new Date(toDate(c.date).getTime() - 86_400_000));
   const healthSteps = repo.data.measurements.find((m) => m.kind === 'steps' && dayKey(m.measuredAt) === yKey) || null;
   const lifestyleOpen = LIFESTYLE_FIELDS.some((f) => isNum(c[f.key])) || examDefault;
+  // illness status carries over from a recent check-in (≤ 3 days) until you change it
+  const prevIll = prevCheck && prevCheck.illness && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000 ? prevCheck.illness : '';
+  const illness = typeof c.illness === 'string' ? c.illness : prevIll;
   view.innerHTML = String(html`
     ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/analysis/recovery') })}
     <form class="card form" id="ci-form" novalidate>
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(c.date), required: true, max: toDateInput(new Date()) })}
+      <fieldset class="field ill-field"><legend>Gesundheit</legend>
+        <div class="ill-grid">${[['', 'Gesund', 'alles normal'], ...Object.entries(ILLNESS).map(([k, x]) => [k, x.label, x.hint])].map(([k, l, h]) => html`<label class="ill-opt"><input type="radio" name="illness" value="${k}" ${k === illness ? html`checked` : ''}><span><b>${l}</b><small>${h}</small></span></label>`)}</div>
+        ${prevIll && typeof c.illness !== 'string' ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – bitte anpassen, wenn es sich geändert hat.</p>` : ''}
+      </fieldset>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
       <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, Lernen, Schritte (optional)</summary>
         ${LIFESTYLE_FIELDS.filter((f) => !(f.key === 'steps' && healthSteps)).map((f) => input({ label: f.label, name: f.key, value: isNum(c[f.key]) ? String(c[f.key]) : '', type: 'integer', hint: f.hint }))}
@@ -68,6 +94,7 @@ export function renderCheckIn(view, { repo, params }) {
       for (const f of WELLNESS_FIELDS) { if (!v[f.key]) fail(`Bitte „${f.label}“ bewerten.`, f.key); rec[f.key] = Number(v[f.key]); }
       for (const f of LIFESTYLE_FIELDS) { if (f.key in v) rec[f.key] = readNumber(v[f.key], { field: f.key, label: f.label, integer: true, min: f.min, max: f.max }); }
       rec.examPhase = Boolean(v.examPhase);
+      rec.illness = v.illness || '';
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
       location.hash = backTo(params, '#/analysis/recovery');

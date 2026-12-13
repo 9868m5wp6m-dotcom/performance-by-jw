@@ -66,9 +66,12 @@ export function bodyWeightAt(measurements, date) {
   const bw = (measurements || []).filter((m) => m.kind === 'bodyWeight' && isNum(m.value))
     .map((m) => ({ t: toDate(m.measuredAt).getTime(), v: m.value })).sort((a, b) => a.t - b.t);
   if (!bw.length) return null;
-  let found = null;
-  for (const w of bw) { if (w.t <= end) found = w; else break; }
-  return (found || bw[0]).v;
+  let idx = -1;
+  for (let i = 0; i < bw.length; i++) { if (bw[i].t <= end) idx = i; else break; }
+  if (idx < 0) return bw[0].v;
+  // mean of up to 4 weigh-ins of the 7 days up to that one: a single weigh-in varies by ±0,5–1 kg (water, food)
+  const win = bw.slice(0, idx + 1).filter((w) => bw[idx].t - w.t <= 7 * 86_400_000).slice(-4);
+  return Math.round((win.reduce((a, w) => a + w.v, 0) / win.length) * 10) / 10;
 }
 
 /**
@@ -83,7 +86,13 @@ export function nearestBodyWeight(measurements, date) {
     const d = Math.abs(toDate(m.measuredAt).getTime() - t);
     if (!best || d < best.d || (d === best.d && toDate(m.measuredAt) < toDate(best.at))) best = { d, kg: m.value, at: m.measuredAt };
   }
-  return best ? { kg: best.kg, at: best.at } : null;
+  if (!best) return null;
+  // average the weigh-ins within 3 days around the nearest one (max. 4) – steadier than a single value
+  const bt = toDate(best.at).getTime();
+  const near = (measurements || []).filter((m) => m.kind === 'bodyWeight' && isNum(m.value) && Math.abs(toDate(m.measuredAt).getTime() - bt) <= 3 * 86_400_000)
+    .sort((a, b) => Math.abs(toDate(a.measuredAt).getTime() - t) - Math.abs(toDate(b.measuredAt).getTime() - t)).slice(0, 4);
+  const kg = Math.round((near.reduce((a, m) => a + m.value, 0) / near.length) * 10) / 10;
+  return { kg, at: best.at, n: near.length };
 }
 
 /** Estimated 1RM of a set. Body-weight lifts: (body mass + added load). Sets > 12 reps are ignored. */

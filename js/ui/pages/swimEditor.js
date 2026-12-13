@@ -1,6 +1,7 @@
 // Swim session editor with individual repetitions (target/actual times, rest, splits, completion).
 import { html, icon, topbar, toast, metric, $$ } from '../dom.js';
-import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail } from '../forms.js';
+import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail, RPE_OPTIONS } from '../forms.js';
+import { sessionMinutes } from '../../core/dataPoints.js';
 import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
 import { STROKES, INTENSITIES, INTENSITY_ORDER, START_TYPES, makeSwimRep, makeSwimStart } from '../../core/model.js';
@@ -72,6 +73,7 @@ export function renderSwimEditor(view, { repo, params }) {
   const d = new Date(s.date);
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
+  const whoopMin = sessionMinutes({ date: s.date, durationMinutes: null }, 'swim', repo.data.activities);
   view.innerHTML = String(html`
     ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: backTo(params, '#/training/swim' + (isPlanned ? '?planned=1' : '')) })}
     ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>${s.planned ? '' : activityCard(activityFor(s, 'swim', repo.data.activities))}` : ''}
@@ -82,7 +84,9 @@ export function renderSwimEditor(view, { repo, params }) {
         <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(s.date), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: time, required: true })}</div>
         ${select({ label: 'Becken', name: 'courseMeters', value: s.courseMeters, options: [['25', '25-m-Becken'], ['50', '50-m-Becken']] })}
         ${checkbox({ label: 'Geplante Einheit', name: 'planned', checked: s.planned, hint: 'Geplante Einheiten zählen nicht als absolviertes Training und dürfen keine absolvierten Wiederholungen enthalten.' })}
-        <div class="field-row">${select({ label: 'RPE (Anstrengung)', name: 'rpe', value: s.rpe ?? '', options: scaleOpts })}${select({ label: 'Ermüdung danach', name: 'perceivedFatigue', value: s.perceivedFatigue ?? '', options: scaleOpts })}</div>
+        <div class="field-row">${select({ label: 'Anstrengung (1–10)', name: 'rpe', value: s.rpe ?? '', options: RPE_OPTIONS })}${input({ label: 'Dauer (min)', name: 'durationMinutes', value: s.durationMinutes ? String(s.durationMinutes) : '', type: 'integer', placeholder: whoopMin ? `WHOOP: ${whoopMin}` : 'optional' })}</div>
+        ${select({ label: 'Ermüdung danach', name: 'perceivedFatigue', value: s.perceivedFatigue ?? '', options: scaleOpts })}
+        <p class="note">Anstrengung der ganzen Einheit, etwa 30 min danach. Anstrengung × Dauer ergibt die Trainingslast (Session-RPE). Ohne Dauer nimmt die App die passende WHOOP-Aufzeichnung.</p>
         ${textarea({ label: 'Technik-Notiz', name: 'technique', value: s.technique || '' })}
         ${textarea({ label: 'Notizen', name: 'notes', value: s.notes || '' })}
       </div>
@@ -254,6 +258,7 @@ export function renderSwimEditor(view, { repo, params }) {
         courseMeters: Number(v.courseMeters),
         planned: v.planned,
         rpe: v.rpe ? Number(v.rpe) : null,
+        durationMinutes: readNumber(v.durationMinutes, { field: 'durationMinutes', label: 'Dauer', integer: true, min: 1, max: 600 }),
         perceivedFatigue: v.perceivedFatigue ? Number(v.perceivedFatigue) : null,
         technique: v.technique, notes: v.notes,
         reps: readReps(true).map(({ splitsText, ...r }) => r),

@@ -6,6 +6,7 @@ import { formatDate, toDate } from '../../core/dates.js';
 import { newSession, newExercise, newSet, previousSets, knownExercises, recentTemplates, sessionFromWorkout, sessionFromRoutine, routinePrograms, sessionStats, sessionToWorkout, formatClock, REST_CHOICES, restFor, typeIndex } from '../../core/live.js';
 import { SET_TYPES } from '../../core/model.js';
 import { backTo } from './shared.js';
+import { RPE_WORDS } from '../forms.js';
 
 const key = (repo) => `pbjw-live-${repo.mode}`;
 export function loadSession(repo) {
@@ -241,8 +242,25 @@ export function renderLive(view, ctx) {
     const st = sessionStats(session);
     const workout = sessionToWorkout(session);
     if (!workout.sets.length) { toast('Noch kein Satz abgehakt. Hake erledigte Sätze mit ✓ ab.', { error: true, ms: 5000 }); return; }
-    const ok = await confirmDialog({ title: 'Training beenden?', body: `${workout.sets.length} Sätze · ${fmt(st.volume)} kg Volumen · ${workout.durationMinutes} min.${st.open ? ` ${st.open} nicht abgehakte Sätze werden nicht gespeichert.` : ''}`, confirmLabel: 'Speichern' });
-    if (!ok) return;
+    let rpe = null;
+    const ok = await modal(html`<h2>Training beenden?</h2>
+      <p class="muted small">${workout.sets.length} Sätze · ${fmt(st.volume)} kg Volumen · ${workout.durationMinutes} min.${st.open ? ` ${st.open} nicht abgehakte Sätze werden nicht gespeichert.` : ''}</p>
+      <div class="field"><label>Wie anstrengend war das Training insgesamt? (optional)</label>
+        <div class="rpe-grid" role="group" aria-label="Anstrengung 1 bis 10">${Array.from({ length: 10 }, (_, i) => html`<button type="button" class="chip" data-rpe="${i + 1}" aria-pressed="false">${i + 1}</button>`)}</div>
+        <p class="small muted" id="rpe-word" style="margin:6px 0 0">1 = sehr leicht · 5 = hart · 10 = maximal</p></div>
+      <div class="btn-row end" style="margin-top:16px"><button class="btn" data-close="false">Abbrechen</button><button class="btn primary" data-close="true">Speichern</button></div>`, {
+      label: 'Training beenden',
+      onMount(dialog) {
+        dialog.querySelector('.rpe-grid').addEventListener('click', (e) => {
+          const b = e.target.closest('[data-rpe]'); if (!b) return;
+          rpe = rpe === Number(b.dataset.rpe) ? null : Number(b.dataset.rpe);
+          for (const x of dialog.querySelectorAll('[data-rpe]')) x.setAttribute('aria-pressed', String(Number(x.dataset.rpe) === rpe));
+          dialog.querySelector('#rpe-word').textContent = rpe ? `${rpe} · ${RPE_WORDS[rpe]}` : '1 = sehr leicht · 5 = hart · 10 = maximal';
+        });
+      }
+    });
+    if (ok !== true) return;
+    workout.rpe = rpe;
     try {
       const saved = await repo.save('strength', workout);
       storeSession(repo, null); keepAwake(false); document.body.classList.remove('live-mode');

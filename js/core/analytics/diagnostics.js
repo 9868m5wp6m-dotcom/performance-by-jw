@@ -113,6 +113,7 @@ export const PROTOCOLS = {
   }
 };
 
+const POOL = { key: 'pool', label: 'Becken', kind: 'choice', options: [['25', '25 m'], ['50', '50 m']] };
 const STROKE = { key: 'stroke', label: 'Lage', kind: 'choice', options: [['Freistil', 'Freistil'], ['Schmetterling', 'Schmetterling'], ['Rücken', 'Rücken'], ['Brust', 'Brust'], ['Lagen', 'Lagen']] };
 const WARMUP = 'Standard-Aufwärmen (immer gleich!): 400 m locker gemischt, 4 × 50 m Technik, 4 × 25 m steigernd, 2 × 15 m Sprint, 3–5 min locker.';
 const best = (a) => (a.length ? Math.min(...a) : null);
@@ -153,10 +154,16 @@ Object.assign(PROTOCOLS, {
   cssSwim: {
     label: 'CSS-Test (400 + 200 m)', icon: 'swim', category: 'swim', fixedContext: '400 m + 200 m maximal',
     about: 'Bestimmt deine kritische Schwimmgeschwindigkeit ≈ aerobe-anaerobe Schwelle. Daraus rechnet die App deine Tempo-Zonen.',
-    howto: [WARMUP, '400 m maximal (gleichmäßig, Abstoß).', '10 min locker schwimmen.', '200 m maximal (Abstoß).', 'CSS = 200 ÷ (Zeit 400 − Zeit 200) → wird in Sekunden je 100 m angezeigt und für die Tempo-Zonen übernommen.'],
-    fields: [f('time400', 'Zeit 400 m', { time: true }), f('time200', 'Zeit 200 m', { time: true })],
-    context: [STROKE],
-    compute(v) { return isNum(v.time400) && isNum(v.time200) && v.time400 > v.time200 ? { css: (v.time400 - v.time200) / 2 } : {}; }
+    howto: [WARMUP, '400 m maximal (gleichmäßig, Abstoß).', '10 min locker schwimmen.', '200 m maximal (Abstoß).', 'Optional: Züge pro Bahn zählen (1 Zug = 1 Arm), am besten immer auf derselben Bahn, z. B. der 3. Bahn ohne Start. Bei gleichem Tempo weniger Züge = bessere Ökonomie; steigen die Züge über Wochen bei gleichem Tempo, kann das Ermüdung oder nachlassende Technik zeigen.', 'CSS = 200 ÷ (Zeit 400 − Zeit 200) → wird in Sekunden je 100 m angezeigt und für die Tempo-Zonen übernommen.'],
+    fields: [f('time400', 'Zeit 400 m', { time: true }), f('time200', 'Zeit 200 m', { time: true }),
+      f('spl400', 'Züge pro Bahn 400 m', { raw: true, hint: 'Ø oder auf der 3. Bahn gezählt' }), f('spl200', 'Züge pro Bahn 200 m', { raw: true })],
+    context: [STROKE, POOL],
+    compute(v, ctx, inputs) {
+      const out = isNum(v.time400) && isNum(v.time200) && v.time400 > v.time200 ? { css: (v.time400 - v.time200) / 2 } : {};
+      // strokes per length at the steady 400-m pace = economy marker; the rise to the 200 shows how you buy speed
+      if (isNum(inputs.spl400) && inputs.spl400 > 0) out.strokesPerLength = inputs.spl400;
+      return out;
+    }
   },
   t30: {
     label: 'T30 (30 min Dauerschwimmen)', icon: 'swim', category: 'swim', fixedContext: '30 min so weit wie möglich',
@@ -169,9 +176,9 @@ Object.assign(PROTOCOLS, {
   aerobicHr: {
     label: 'Aerober Effizienztest (Puls)', icon: 'heart', category: 'swim',
     about: 'Schneller Kontrolltest ohne Ausbelastung: Puls bei immer gleichem Tempo. Sinkt der Puls über Wochen, wird deine Grundlagenausdauer besser.',
-    howto: ['Aufwärmen: 400 m locker.', '4 × 200 m im festen Zieltempo (z. B. CSS + 5 s je 100 m), 20 s Pause.', 'Tempo genau treffen (Pace-Clock, Uhr). Puls direkt nach der 4. Wiederholung (Brustgurt oder 10 s zählen × 6).', 'Immer dasselbe Zieltempo verwenden, damit die Werte vergleichbar sind.'],
-    fields: [f('hrAtPace', 'Puls nach der 4. Wiederholung', { integer: true }), f('swimRpe', 'Anstrengung 1–10', { integer: true })],
-    context: [{ key: 'pace', label: 'Zieltempo je 100 m (z. B. 1:20)', kind: 'text' }, STROKE],
+    howto: ['Aufwärmen: 400 m locker.', '4 × 200 m im festen Zieltempo (z. B. CSS + 5 s je 100 m), 20 s Pause.', 'Tempo genau treffen (Pace-Clock, Uhr). Puls direkt nach der 4. Wiederholung (Brustgurt oder 10 s zählen × 6).', 'Optional: auf der letzten Wiederholung die Züge pro Bahn zählen. Gleiches Tempo mit weniger Zügen (und niedrigerem Puls) = du wirst ökonomischer.', 'Immer dasselbe Zieltempo verwenden, damit die Werte vergleichbar sind.'],
+    fields: [f('hrAtPace', 'Puls nach der 4. Wiederholung', { integer: true }), f('swimRpe', 'Anstrengung 1–10', { integer: true }), f('strokesPerLength', 'Züge pro Bahn', { hint: 'auf der letzten Wiederholung gezählt' })],
+    context: [{ key: 'pace', label: 'Zieltempo je 100 m (z. B. 1:20)', kind: 'text' }, STROKE, POOL],
     compute() { return {}; }
   },
   kick: {

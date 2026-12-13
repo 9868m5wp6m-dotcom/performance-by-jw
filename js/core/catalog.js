@@ -61,6 +61,8 @@ export const PARAMETERS = {
   // ---- Schwimmen ----
   swimMeters: P('swim', 'Schwimmumfang', 'm', 'Absolvierte Meter einer Einheit.', { method: 'Protokoll', decimals: 0 }),
   swimRpe: P('swim', 'Anstrengung (RPE)', '1–10', 'Subjektive Anstrengung der Einheit.', { method: 'Eigenangabe', decimals: 0 }),
+  strengthRpe: P('strength', 'Anstrengung Krafttraining (RPE)', '1–10', 'Subjektive Anstrengung der ganzen Krafteinheit (nicht pro Satz).', { method: 'Eigenangabe', decimals: 0 }),
+  strokesPerLength: P('swim', 'Züge pro Bahn', 'Züge', 'Armzüge pro Bahn bei gleichem Tempo. Weniger Züge bei gleichem Tempo = jeder Zug trägt weiter (bessere Technik bzw. Ökonomie). Nur bei gleicher Beckenlänge, Lage und gleichem Tempo vergleichen.', { method: 'Zählen (1 Zug = 1 Arm)', better: 'lower', decimals: 1 }),
   swimRepTime: P('swim', 'Wiederholungszeit', 's', 'Gestoppte Zeit einer Wiederholung (Strecke und Lage im Kontext).', { method: 'Stoppuhr / Trainer', better: 'lower', decimals: 2 }),
   swimRepPace: P('swim', 'Tempo je 100 m', 's/100 m', 'Zeit hochgerechnet auf 100 m.', { method: 'berechnet', better: 'lower', decimals: 2 }),
   strokeRate: P('swim', 'Zugfrequenz', 'Züge/min', 'Armzüge pro Minute.', { method: 'Stoppuhr / Sensor' }),
@@ -151,7 +153,8 @@ export const PARAMETERS = {
   caffeineMg: P('lifestyle', 'Koffein', 'mg', 'Koffein pro Tag (Tasse Kaffee ≈ 80–100 mg). Spät am Tag verschlechtert es oft den Schlaf.', { method: 'Check-in / Apple Health', decimals: 0 }),
   alcoholDrinks: P('lifestyle', 'Alkohol', 'Getränke', 'Standardgetränke pro Tag (0,33 l Bier ≈ 1). Senkt HRV und Schlafqualität deutlich.', { method: 'Check-in', better: 'lower', decimals: 0 }),
   studyStress: P('lifestyle', 'Lern-/Prüfungsstress', '1–10', 'Belastung durch Lernen, Prüfungen, Arbeit (1 = keiner).', { method: 'Check-in', better: 'lower', decimals: 0 }),
-  examPhase: P('lifestyle', 'Prüfungsphase', 'ja/nein', 'Tag liegt in einer Lern- oder Prüfungsphase.', { method: 'Check-in', decimals: 0 })
+  examPhase: P('lifestyle', 'Prüfungsphase', 'ja/nein', 'Tag liegt in einer Lern- oder Prüfungsphase.', { method: 'Check-in', decimals: 0 }),
+  illness: P('lifestyle', 'Krank / kündigt sich an', 'ja/nein', 'Check-in-Status „kündigt sich an“ oder „krank“. Solche Tage werden aus den Leistungs-Zusammenhängen herausgenommen.', { method: 'Check-in', decimals: 0 })
 };
 
 /** Maps a stored measurement kind to its catalog key (identical names except the subjective sleep score). */

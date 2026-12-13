@@ -45,6 +45,7 @@ export function patternsTab({ repo, params }) {
       'Leistung wird relativ zu deinem eigenen Normalwert gemessen (gleiche Strecke, Lage bzw. Übung), damit z. B. 50-m- und 200-m-Wiederholungen vergleichbar sind.',
       'HRV, Recovery und Ruhepuls werden als Abweichung von deinem Normalwert der umliegenden 4 Wochen verglichen – so erzeugen langsame Trends keine Scheinzusammenhänge.',
       'Die Trainingsbelastung wird herausgerechnet (Teilkorrelation). Verschwindet ein Zusammenhang dabei, wird er nicht gezeigt.',
+      `Tage, an denen du im Check-in „krank“ oder „kündigt sich an“ angegeben hast, werden herausgenommen${rel.illDays ? ` (im Zeitraum ${rel.illDays} Tage)` : ''}.`,
       'Effekte, die erst später wirken, sind eigene Paare: z. B. Alkohol am Abend → HRV am nächsten Morgen, Ø Schlaf der letzten 3 Nächte.',
       'Statistik: Rangkorrelation (Spearman), p-Wert mit effektiver Datenmenge (aufeinanderfolgende Tage ähneln sich) und Korrektur für viele gleichzeitige Tests (Benjamini-Hochberg, 10 %).'
     ], 'So wird gerechnet')}</div>` };

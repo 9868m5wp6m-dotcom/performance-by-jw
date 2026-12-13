@@ -185,6 +185,7 @@ export function validateSwimSession(s) {
   for (const key of ['rpe', 'perceivedFatigue']) {
     if (!optNum(s[key]) && !(Number.isInteger(s[key]) && s[key] >= 1 && s[key] <= 10)) fail('Skalen müssen zwischen 1 und 10 liegen.', key);
   }
+  if (!optDuration(s.durationMinutes)) fail('Dauer: ganze Minuten zwischen 1 und 600.', 'durationMinutes');
 }
 
 export function makeSwimRep(partial = {}) {
@@ -218,6 +219,8 @@ export function validateStrengthWorkout(w) {
     if (!isNum(s.weightKg) || s.weightKg < 0 || s.weightKg > 1000) fail(`Satz ${n}: Gewicht muss zwischen 0 und 1000 kg liegen.`, 'weightKg');
     if (!optNum(s.rir) && !(isNum(s.rir) && s.rir >= 0 && s.rir <= 10)) fail(`Satz ${n}: RIR muss zwischen 0 und 10 liegen.`, 'rir');
   });
+  if (!optNum(w.rpe) && !(Number.isInteger(w.rpe) && w.rpe >= 1 && w.rpe <= 10)) fail('Anstrengung muss zwischen 1 und 10 liegen.', 'rpe');
+  if (!optDuration(w.durationMinutes)) fail('Dauer: ganze Minuten zwischen 1 und 600.', 'durationMinutes');
 }
 
 export const SET_TYPES = { warmup: { short: 'W', label: 'Aufwärmsatz' }, working: { short: 'A', label: 'Arbeitssatz' }, failure: { short: 'F', label: 'Bis Muskelversagen' } };
@@ -265,7 +268,16 @@ export function validateWellness(c) {
     if (!isNum(v) || v < f.min || v > f.max) fail(`${f.label}: Wert zwischen ${f.min} und ${f.max} eingeben.`, f.key);
   }
   if (c.examPhase !== undefined && c.examPhase !== null && typeof c.examPhase !== 'boolean') fail('Prüfungsphase ungültig.', 'examPhase');
+  if (c.illness !== undefined && c.illness !== null && c.illness !== '' && !ILLNESS[c.illness]) fail('Krankheitsstatus ungültig.', 'illness');
 }
+
+/** Illness status in the check-in: something coming on, ill, or recovering. Empty = healthy. */
+export const ILLNESS = {
+  coming: { label: 'Kündigt sich an', short: 'kündigt sich an', hint: 'Halskratzen, Schlappheit, erste Anzeichen' },
+  sick: { label: 'Krank', short: 'krank', hint: 'Symptome, Fieber, kein normales Training' },
+  recovering: { label: 'Genesung', short: 'in Genesung', hint: 'Symptome abgeklungen, langsamer Wiedereinstieg' }
+};
+const optDuration = (v) => v === null || v === undefined || (Number.isInteger(v) && v > 0 && v <= 600);
 
 // ---------- Races & goals ----------
 export function validateRace(r) {

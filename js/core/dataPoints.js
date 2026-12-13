@@ -12,6 +12,16 @@ import { toDate, iso, dayKey, fromDayKey } from './dates.js';
 import { toCSV } from './import/csv.js';
 import { halves } from './analytics/raceDb.js';
 import { PROTOCOLS, validDiagnostics } from './analytics/diagnostics.js';
+import { activityFor } from './import/whoop.js';
+
+/** Session length in minutes: entered value, else the matching WHOOP workout, else null. */
+export function sessionMinutes(record, kind, activities = []) {
+  if (isNum(record.durationMinutes) && record.durationMinutes > 0) return record.durationMinutes;
+  const a = activityFor(record, kind, activities || []);
+  if (!a) return null;
+  const m = Math.round((new Date(a.end) - new Date(a.start)) / 60000);
+  return m > 0 && m <= 600 ? m : null;
+}
 
 const DAY = 86_400_000;
 const WELLNESS_PARAM = { sleepQuality: 'sleepQualitySubjective' };
@@ -59,6 +69,7 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     for (const f of WELLNESS_FIELDS) add(WELLNESS_PARAM[f.key] || f.key, c[f.key], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     for (const k of ['caffeineMg', 'alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (typeof c.examPhase === 'boolean') add('examPhase', c.examPhase ? 1 : 0, c.date, { origin: 'manual', subjective: true });
+    if (c.illness !== undefined) add('illness', c.illness === 'coming' || c.illness === 'sick' ? 1 : 0, c.date, { origin: 'manual', subjective: true, context: c.illness || '' });
   }
 
   const mealDays = new Map();
@@ -80,6 +91,8 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     const session = `Schwimmen: ${s.title || ''} (${dayKey(s.date)})`;
     add('swimMeters', completedMeters(s), s.date, { origin: s.origin || 'manual', session });
     add('swimRpe', s.rpe, s.date, { origin: 'manual', subjective: true, session });
+    const swimMin = sessionMinutes(s, 'swim', data.activities);
+    if (isNum(s.rpe) && isNum(swimMin)) add('sessionRpeLoad', s.rpe * swimMin, s.date, { origin: 'manual', computed: true, session, method: `Anstrengung ${s.rpe} × ${swimMin} min (Foster)` });
     for (const r of (s.reps || []).filter((x) => x.completed)) {
       const context = `${r.distanceMeters} m ${STROKES[r.stroke] || r.stroke} · ${INTENSITIES[r.intensity] || r.intensity} · ${s.courseMeters} m-Becken`;
       add('swimRepTime', r.actualSeconds, s.date, { origin: 'manual', session, context });
@@ -93,6 +106,9 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     const work = (w.sets || []).filter((s) => s.completed && s.setType !== 'warmup');
     add('tonnage', work.reduce((a, s) => a + s.reps * s.weightKg, 0), w.date, { origin: w.origin || 'manual', computed: true, session });
     add('workingSets', work.length, w.date, { origin: w.origin || 'manual', session });
+    add('strengthRpe', w.rpe, w.date, { origin: 'manual', subjective: true, session });
+    const strMin = sessionMinutes(w, 'strength', data.activities);
+    if (isNum(w.rpe) && isNum(strMin)) add('sessionRpeLoad', w.rpe * strMin, w.date, { origin: 'manual', computed: true, session, method: `Anstrengung ${w.rpe} × ${strMin} min (Foster)` });
     const best = new Map();
     for (const s of work) if (s.reps <= 12 && s.weightKg > 0) { const v = epley(s.weightKg, s.reps); if (!best.has(s.exercise) || v > best.get(s.exercise)) best.set(s.exercise, v); }
     for (const [ex, v] of best) add('e1rm', Math.round(v * 10) / 10, w.date, { origin: w.origin || 'manual', computed: true, session, context: ex, method: 'Epley: Gewicht × (1 + Wdh./30)' });

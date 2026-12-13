@@ -1,4 +1,5 @@
 // Analysis tabs: at-a-glance dashboard, strength key figures, heart-rate zones, recovery & sleep.
+import { allDataPoints } from '../../core/dataPoints.js';
 import { html, icon, metric, emptyState, noteList, toast, confirmDialog } from '../dom.js';
 import { chart } from '../charts.js';
 import { fmt, isNum, mean, uuid, fmtSwimTime, parseSwimTime } from '../../core/util.js';
@@ -78,7 +79,7 @@ export function dashboard({ repo }) {
 
 // ---------- Strength ----------
 const kg = (b) => (b ? `${fmt(b.e1rm, 1)} kg` : '—');
-const bwText = (b) => (!b ? ' · ohne Körpergewicht' : ` · KG ${fmt(b.kg, 1)} kg${b.entered ? '' : ` (Wiegung ${formatShortDate(b.at)})`}`);
+const bwText = (b) => (!b ? ' · ohne Körpergewicht' : ` · KG ${fmt(b.kg, 1)} kg${b.entered ? '' : b.n > 1 ? ` (Ø ${b.n} Wiegungen um ${formatShortDate(b.at)})` : ` (Wiegung ${formatShortDate(b.at)})`}`);
 const setTxt = (b) => (b ? `${fmt(b.set.weightKg, 1)} kg × ${b.set.reps}${b.date ? ` · ${formatShortDate(b.date)}` : ''}` : '');
 
 export function strengthTab({ repo, params }) {
@@ -126,7 +127,7 @@ export function strengthTab({ repo, params }) {
           </div>
           <div class="field-row">
             <div class="field"><label for="mm-date">Datum</label><input class="input" id="mm-date" name="date" type="date" value="${today}" max="${today}"></div>
-            <div class="field"><label for="mm-bw">Körpergewicht</label><input class="input" id="mm-bw" name="bodyWeightKg" inputmode="decimal" placeholder="optional, kg" autocomplete="off"><div class="hint">leer = nächstgelegene Wiegung</div></div>
+            <div class="field"><label for="mm-bw">Körpergewicht</label><input class="input" id="mm-bw" name="bodyWeightKg" inputmode="decimal" placeholder="optional, kg" autocomplete="off"><div class="hint">leer = Ø der Wiegungen um dieses Datum</div></div>
           </div>
           <button class="btn primary block" type="submit">${icon('plus')} Wert eintragen</button>
         </form>
@@ -224,6 +225,13 @@ export function zonesTab({ repo, params }) {
 }
 
 // ---------- Recovery & sleep ----------
+/** Session-RPE load (Foster): sum of the last 7 days and the weekly mean of the last 28 days. */
+function srpeSummary(data, now) {
+  const from28 = addDays(now, -28).getTime(); const from7 = addDays(now, -7).getTime();
+  const rows = allDataPoints(data, { now }).filter((r) => r.parameter === 'sessionRpeLoad' && new Date(r.timestamp).getTime() >= from28);
+  const sum = (list) => list.reduce((a, r) => a + r.value, 0);
+  return { n: rows.length, week: sum(rows.filter((r) => new Date(r.timestamp).getTime() >= from7)), avgWeek: sum(rows) / 4 };
+}
 function respCard(rs) {
   if (!rs.points.length) return '';
   const cls = { high: 'warn', watch: 'accent', normal: 'good' }[rs.level] || '';
@@ -256,6 +264,7 @@ export function recoveryTab({ repo, params }) {
   const v = (k, d, off = 0) => avgOf(m, k, d, off, now);
   const unitOf = (k) => MEASUREMENT_KINDS[k].unit;
   const digits = (k) => (unitOf(k) === 'h' ? 1 : 0);
+  const sr = srpeSummary(data, now);
   const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now });
   return {
     html: html`
@@ -271,7 +280,9 @@ export function recoveryTab({ repo, params }) {
           ${kpi('Ø pro Woche (28 T)', ld.enough ? fmt(ld.chronic) : '—', 'TRIMP')}
           ${kpi('Verhältnis 7 : 28', ld.enough ? ratio(ld.ratio) : '—', 'üblich 0,8–1,3')}
           ${kpi('Monotonie', ld.enough && isNum(ld.monotony) ? fmt(ld.monotony, 1) : '—', 'über 2 = zu gleichförmig')}
+          ${sr.n ? kpi('Anstrengung × Dauer · 7 T', fmt(sr.week), `Session-RPE · Ø Woche (28 T) ${fmt(sr.avgWeek)}`) : ''}
         </div>
+        ${sr.n ? '' : html`<p class="small muted" style="margin:8px 0 0">Neu: Trag nach jeder Einheit ein, wie anstrengend sie war (1–10). Anstrengung × Dauer ist bei Schwimmern die bewährteste Belastungszahl und erfasst Krafttraining besser als der Puls.</p>`}
         <p class="small" style="margin:10px 0 0">${ld.verdict}</p>
         ${chart({ type: 'bar', series: [{ name: 'TRIMP', points: ld.daily.map((d) => ({ x: d.day, y: Math.round(d.load) })) }], ariaLabel: 'Tägliche Trainingsbelastung (TRIMP), letzte 28 Tage', height: 150 })}
         <details class="why"><summary>Was ist das?</summary><ul class="plain small">

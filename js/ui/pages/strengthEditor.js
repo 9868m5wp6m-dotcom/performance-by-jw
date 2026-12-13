@@ -1,6 +1,7 @@
 // Strength workout editor (sets with reps, load, RIR) and per-repetition VBT capture.
 import { html, icon, topbar, toast, metric, confirmDialog, $$, emptyState } from '../dom.js';
-import { input, select, textarea, checkbox, formValues, showError, readNumber, readNumbers, readDate, fail } from '../forms.js';
+import { input, select, textarea, checkbox, formValues, showError, readNumber, readNumbers, readDate, fail, RPE_OPTIONS } from '../forms.js';
+import { sessionMinutes } from '../../core/dataPoints.js';
 import { fmt, uuid, localeCompare, isNum } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate, addSeconds, toDate } from '../../core/dates.js';
 import { makeStrengthSet, completedSetCount, completedTonnageKg, epley, validateVBT } from '../../core/model.js';
@@ -37,6 +38,7 @@ export function renderStrengthEditor(view, { repo, params }) {
   const d = new Date(w.date);
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
+  const whoopMin = sessionMinutes({ date: fromWhoop ? fromWhoop.start : w.date, durationMinutes: null }, 'strength', repo.data.activities);
   view.innerHTML = String(html`
     ${topbar(existing ? w.trainingDay : 'Krafttraining erfassen', { back: '#/training/strength' })}
     ${fromWhoop ? html`<div class="banner-strip">${icon('heart')}<div class="grow small">Datum und Uhrzeit kommen aus deiner WHOOP-Aufzeichnung. Trag die Übungen und Sätze ein – Herzfrequenz und Strain werden danach automatisch angezeigt.</div></div>${activityCard(fromWhoop)}` : ''}
@@ -47,6 +49,8 @@ export function renderStrengthEditor(view, { repo, params }) {
         ${input({ label: 'Trainingstag', name: 'trainingDay', value: w.trainingDay, required: true, placeholder: 'z. B. Unterkörper A' })}
         ${input({ label: 'Programm', name: 'programName', value: w.programName || '' })}
         <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(w.date), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: time, required: true })}</div>
+        <div class="field-row">${select({ label: 'Anstrengung (1–10)', name: 'rpe', value: w.rpe ?? '', options: RPE_OPTIONS })}${input({ label: 'Dauer (min)', name: 'durationMinutes', value: w.durationMinutes ? String(w.durationMinutes) : '', type: 'integer', placeholder: whoopMin ? `WHOOP: ${whoopMin}` : 'optional' })}</div>
+        <p class="note">Anstrengung der ganzen Einheit, etwa 30 min danach. Zusammen mit der Dauer ergibt das die Trainingslast – bei Krafttraining genauer als die Herzfrequenz.</p>
         ${textarea({ label: 'Notizen', name: 'notes', value: w.notes || '' })}
       </div>
       <div class="card">
@@ -142,7 +146,7 @@ export function renderStrengthEditor(view, { repo, params }) {
       // Set numbers are assigned per exercise in list order.
       const counter = new Map();
       const finalSets = parsed.map((s) => { const k = s.exercise.toLowerCase(); counter.set(k, (counter.get(k) || 0) + 1); return { ...s, setNumber: counter.get(k) }; });
-      const record = { ...w, id: w.id || undefined, trainingDay: v.trainingDay, programName: v.programName, notes: v.notes, date: iso(readDate(v.date, v.time)), sets: finalSets };
+      const record = { ...w, id: w.id || undefined, trainingDay: v.trainingDay, programName: v.programName, notes: v.notes, date: iso(readDate(v.date, v.time)), sets: finalSets, rpe: v.rpe ? Number(v.rpe) : null, durationMinutes: readNumber(v.durationMinutes, { field: 'durationMinutes', label: 'Dauer', integer: true, min: 1, max: 600 }) };
       // VBT consistency: reps bound to removed sets are deleted; exercise/load follow the set.
       const ids = new Set(finalSets.map((s) => s.id));
       const orphaned = vbt.filter((m) => m.strengthSetID && !ids.has(m.strengthSetID));

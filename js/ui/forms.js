@@ -75,6 +75,7 @@ export function formValues(form) {
   for (const el of form.elements) {
     if (!el.name || el.closest('[data-skip]')) continue;
     if (el.type === 'checkbox') out[el.name] = el.checked;
+    else if (el.type === 'radio') { if (el.checked) out[el.name] = el.value; else if (!(el.name in out)) out[el.name] = ''; }
     else out[el.name] = el.value.trim();
   }
   return out;
@@ -141,3 +142,7 @@ export function readDate(dateStr, timeStr = '12:00', field = 'date') {
   if (!d) fail('Bitte ein gültiges Datum angeben.', field);
   return d;
 }
+
+/** Session RPE (Borg CR-10, Foster): how hard was the whole session, about 30 min afterwards. */
+export const RPE_WORDS = { 1: 'sehr leicht', 2: 'leicht', 3: 'moderat', 4: 'etwas hart', 5: 'hart', 6: 'hart', 7: 'sehr hart', 8: 'sehr hart', 9: 'extrem hart', 10: 'maximal' };
+export const RPE_OPTIONS = [['', '–'], ...Array.from({ length: 10 }, (_, i) => [String(i + 1), `${i + 1} · ${RPE_WORDS[i + 1]}`])];

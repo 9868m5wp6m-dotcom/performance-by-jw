@@ -34,9 +34,18 @@ export function readiness(data, now = new Date()) {
   if (isNum(rhrDelta)) { signals++; if (rhrDelta >= 5) { score -= 1; reasons.push(`Ruhepuls ${Math.round(rhrDelta)} bpm über Normalwert`); } }
   if (sleep && need) { signals++; if (sleep.value < need.value - 1.5) { score -= 1; reasons.push(`${(need.value - sleep.value).toFixed(1).replace('.', ',')} h weniger Schlaf als benötigt`); } }
   if (check) { signals++; const tired = Math.max(check.fatigue || 0, check.soreness || 0); if (tired >= 8) { score -= 1; reasons.push('Check-in: hohe Müdigkeit/Muskelkater'); } }
+  // illness status from today's check-in, or carried over from one of the last 2 days
+  const recent = (data.wellness || []).filter((c) => toDate(c.date) <= now && toDate(c.date) >= addDays(startOfDay(now), -2)).sort((a, b) => toDate(b.date) - toDate(a.date))[0];
+  const illness = recent?.illness || '';
+  if (illness === 'sick') {
+    return { level: 'low', label: 'Krank – Pause', advice: 'Kein Training mit Intensität. Bei Fieber, Gliederschmerzen oder Symptomen unterhalb des Halses: ganz pausieren. Erst nach 24 h ohne Fieber langsam wieder einsteigen.', reasons: ['Check-in: krank'], illness, rec, hrv, hrvBase, hrvDelta, rhr, rhrBase, rhrDelta, sleep, need };
+  }
+  if (illness === 'coming') { signals++; score -= 2; reasons.unshift('Check-in: Krankheit kündigt sich an'); }
+  if (illness === 'recovering') { signals++; reasons.unshift('Check-in: in Genesung – langsam steigern'); }
   if (!signals) return { level: null, label: 'Keine aktuellen Werte', advice: 'Für eine Einschätzung fehlen heutige WHOOP-Werte oder ein Check-in.', reasons, rec, hrv, hrvBase, hrvDelta, rhr, rhrBase, rhrDelta, sleep, need };
-  const level = score <= -2 ? 'low' : score >= 1 && !reasons.length ? 'high' : 'medium';
+  let level = score <= -2 ? 'low' : score >= 1 && !reasons.length ? 'high' : 'medium';
+  if (illness === 'recovering' && level === 'high') level = 'medium';
   const label = { high: 'Bereit für Intensität', medium: 'Normal trainieren', low: 'Eher locker / Erholung' }[level];
   const advice = { high: 'Gute Voraussetzungen für harte Einheiten (Sprint, schwere Sätze).', medium: 'Geplantes Training ist ok – bei harten Einheiten auf das Gefühl achten.', low: 'Heute eher locker (Z1–2, Technik) oder Erholung; harte Einheit ggf. verschieben.' }[level];
-  return { level, label, advice, reasons, rec, hrv, hrvBase, hrvDelta, rhr, rhrBase, rhrDelta, sleep, need };
+  return { level, label, advice: illness === 'coming' ? 'Erste Anzeichen: heute nur locker (Z1–2) oder Pause, viel schlafen, auf Symptome achten.' : illness === 'recovering' ? 'Nach Krankheit: die ersten Tage locker und kürzer, Intensität erst steigern, wenn Ruhepuls und HRV wieder normal sind.' : advice, reasons, illness, rec, hrv, hrvBase, hrvDelta, rhr, rhrBase, rhrDelta, sleep, need };
 }

@@ -8,7 +8,7 @@ import { allDataPoints } from '../dataPoints.js';
 import { annotateResults, halves, seasonOf } from './raceDb.js';
 import { normalizeEvent } from '../util.js';
 
-const SUMS = new Set(['swimMeters', 'trimp', 'tonnage', 'workingSets', 'activityMinutes', 'zoneMinutesHigh', 'zoneMinutesLow', 'zoneMinutesModerate', 'alcoholDrinks']);
+const SUMS = new Set(['swimMeters', 'trimp', 'tonnage', 'workingSets', 'activityMinutes', 'zoneMinutesHigh', 'zoneMinutesLow', 'zoneMinutesModerate', 'alcoholDrinks', 'sessionRpeLoad']);
 
 /** day → parameter → value (sums for volumes, means otherwise), plus mean deviation % per day for outcomes. */
 export function dailyTable(points) {
@@ -44,6 +44,9 @@ export const PREDICTORS = [
   { id: 'load1', domain: 'Training', label: 'Belastung am Vortag (TRIMP)', unit: '', perf: true, get: (t, k) => t.value(shift(k, -1), 'trimp') ?? (t.days.has(shift(k, -1)) ? 0 : null) },
   { id: 'load7', domain: 'Training', label: 'Belastung der letzten 7 Tage (TRIMP)', unit: '', perf: true, get: (t, k) => sumPrev(t, k, 'trimp', 7) },
   { id: 'loadDay', domain: 'Training', label: 'Belastung am Tag selbst (TRIMP)', unit: '', recovery: true, get: (t, k) => t.value(k, 'trimp') },
+  { id: 'srpe1', domain: 'Training', label: 'Anstrengung × Dauer am Vortag (Session-RPE)', unit: 'AU', perf: true, get: (t, k) => t.value(shift(k, -1), 'sessionRpeLoad') },
+  { id: 'srpe7', domain: 'Training', label: 'Anstrengung × Dauer der letzten 7 Tage', unit: 'AU', perf: true, get: (t, k) => sumPrev(t, k, 'sessionRpeLoad', 7) },
+  { id: 'srpeDay', domain: 'Training', label: 'Anstrengung × Dauer am Tag selbst', unit: 'AU', recovery: true, get: (t, k) => t.value(k, 'sessionRpeLoad') },
   { id: 'swim1', domain: 'Training', label: 'Schwimmmeter am Vortag', unit: 'm', perf: true, get: (t, k) => t.value(shift(k, -1), 'swimMeters') },
   { id: 'tonnage1', domain: 'Training', label: 'Kraftvolumen am Vortag', unit: 'kg', perf: true, get: (t, k) => t.value(shift(k, -1), 'tonnage') },
   { id: 'sleep', domain: 'Schlaf', label: 'Schlafdauer der Nacht davor', unit: 'h', perf: true, get: (t, k) => t.value(k, 'sleepDuration') },
@@ -166,7 +169,9 @@ export function relationships(data, { days = 180, now = new Date(), minPairs = M
   const pts = points || allDataPoints(data, { now });
   const from = dayKey(addDays(startOfDay(now), -days));
   const t = dailyTable(pts.filter((r) => r.timestamp.slice(0, 10) >= dayKey(addDays(fromDayKey(from), -10))));
-  const keys = [...t.days.keys()].filter((k) => k >= from).sort();
+  // days with illness (coming on or ill) would distort everything – they are left out
+  const keys = [...t.days.keys()].filter((k) => k >= from && t.value(k, 'illness') !== 1).sort();
+  const illDays = [...t.days.keys()].filter((k) => k >= from && t.value(k, 'illness') === 1).length;
   const findings = []; const tooFew = [];
   const hasLoad = keys.some((k) => isNum(t.value(k, 'trimp')));
   for (const o of OUTCOMES) {
@@ -240,7 +245,7 @@ export function relationships(data, { days = 180, now = new Date(), minPairs = M
   const seen = new Set();
   const relevant = findings.filter((f) => f.confirmed || f.hint).filter((f) => { const k = `${f.outcome}|${f.domain}`; if (seen.has(k)) return false; seen.add(k); return true; });
   tooFew.sort((a, b) => b.n - a.n);
-  return { findings, relevant, tooFew, days, minPairs, tested: findings.length };
+  return { findings, relevant, tooFew, days, minPairs, tested: findings.length, illDays };
 }
 
 /** One-sentence explanation of a finding. */
