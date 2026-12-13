@@ -1,5 +1,6 @@
 // Shared page fragments.
-import { html, icon, confirmDialog, toast, metric } from '../dom.js';
+import { html, icon, confirmDialog, toast, metric, download } from '../dom.js';
+import { iso as isoDate, dayKey as dayKeyOf } from '../../core/dates.js';
 import { fmt } from '../../core/util.js';
 import { formatTime } from '../../core/dates.js';
 import { daysBetween } from '../../core/dates.js';
@@ -64,3 +65,19 @@ export function activityCard(a, { title = 'Herzfrequenz (WHOOP)' } = {}) {
 
 export const hrBadge = (a) => (a?.averageHeartRate ? html` <span class="badge" title="Ø Herzfrequenz laut WHOOP">${icon('heart', { size: 11 })} ${a.averageHeartRate}</span>` : '');
 
+
+/** Saves a JSON backup. On iPhone/iPad the share sheet opens ("In Dateien sichern" → iCloud Drive). */
+export async function exportBackup(repo) {
+  const d = new Date();
+  const name = `performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${dayKeyOf(d)}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
+  const content = JSON.stringify(repo.backup(), null, 2);
+  let file = null;
+  try { file = new File([content], name, { type: 'application/json' }); } catch { file = null; }
+  if (file && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Performance by JW – Sicherung' }); }
+    catch (e) { if (e?.name === 'AbortError') return false; download(name, content); }
+  } else download(name, content);
+  if (repo.mode === 'real') await repo.saveSetting('lastExportAt', isoDate(d));
+  toast('Sicherung erstellt. Tipp: in „Dateien“ → iCloud Drive ablegen.', { ms: 5000 });
+  return true;
+}

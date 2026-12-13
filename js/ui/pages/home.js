@@ -6,7 +6,7 @@ import { weeklyReport, coachRecommendations, PRIORITY_LABELS, CATEGORY_LABELS } 
 import { competitionPreparation } from '../../core/analytics/race.js';
 import { weighInStatus } from '../../core/analytics/nutrition.js';
 import { MEASUREMENT_KINDS } from '../../core/model.js';
-import { storageBanner, demoBanner } from './shared.js';
+import { storageBanner, demoBanner, exportBackup } from './shared.js';
 import { loadSession } from './live.js';
 import { sessionStats } from '../../core/live.js';
 import { reportDue } from '../../core/aiReport.js';
@@ -22,8 +22,10 @@ function greeting(now) {
 }
 
 /** In-app reminders: the browser cannot deliver reliable background notifications without a push server. */
-export function dueReminders(data, reminders, now = new Date()) {
+export function dueReminders(data, reminders, now = new Date(), { mode = 'real' } = {}) {
   const out = [];
+  const settings = data.settings || {};
+  const ageDays = (v) => (v ? Math.floor((now - toDate(v)) / 86_400_000) : null);
   const today = dayKey(now);
   const minutes = now.getHours() * 60 + now.getMinutes();
   const at = (t) => { const [h, m] = String(t || '00:00').split(':').map(Number); return h * 60 + (m || 0); };
@@ -35,8 +37,21 @@ export function dueReminders(data, reminders, now = new Date()) {
     out.push({ id: 'swim', icon: 'swim', title: 'Schwimmtraining dokumentieren', text: 'Heute ist ein geplanter Dokumentationstag. Trag die Einheit ein, solange sie frisch ist.', href: '#/training/swim/new?from=home', action: 'Einheit erfassen' });
   }
   const weigh = weighInStatus(data.measurements, now);
-  if (!weigh.done && now.getDay() !== 1) {
+  const lastWeight = data.measurements.filter((m) => m.kind === 'bodyWeight').reduce((a, m) => (!a || toDate(m.measuredAt) > toDate(a) ? m.measuredAt : a), null);
+  const weightAge = ageDays(lastWeight);
+  if (weightAge === null || weightAge > 14) {
+    out.push({ id: 'weigh', icon: 'scale', title: weightAge === null ? 'Noch kein Körpergewicht erfasst' : `Letztes Gewicht vor ${weightAge} Tagen`, text: 'Relative Kraft und Ernährungsziele brauchen ein aktuelles Gewicht. Wiegen landet über Apple Health auch automatisch hier.', href: '#/body/new?from=home', action: 'Gewicht eintragen' });
+  } else if (!weigh.done && now.getDay() !== 1) {
     out.push({ id: 'weigh', icon: 'scale', title: `Wiegen diese Woche: ${weigh.count} von ${weigh.target}`, text: 'Für einen Wochenmittelwert braucht es mindestens zwei Messungen pro Woche.', href: '#/body/new?from=home', action: 'Gewicht eintragen' });
+  }
+  const hi = settings.healthImport;
+  if (hi && ageDays(hi.at) >= 3) {
+    out.push({ id: 'health', icon: 'food', title: `Apple Health seit ${ageDays(hi.at)} Tagen nicht übernommen`, text: 'Kurzbefehl ausführen (falls nicht automatisch), dann mit einem Tipp übernehmen.', href: '#/profile/health?from=home', action: 'Übernehmen' });
+  }
+  const records = ['swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals'].reduce((a, c) => a + (data[c]?.length || 0), 0);
+  const backupAge = ageDays(settings.lastExportAt);
+  if (mode === 'real' && records >= 3 && (backupAge === null || backupAge >= 7)) {
+    out.push({ id: 'backup', icon: 'database', title: backupAge === null ? 'Noch keine Sicherung' : `Letzte Sicherung vor ${backupAge} Tagen`, text: 'Deine Daten liegen nur auf diesem Gerät. Einmal pro Woche sichern – am besten in iCloud Drive („In Dateien sichern“).', button: 'backup', action: 'Jetzt sichern' });
   }
   return out;
 }
@@ -50,7 +65,7 @@ export function renderHome(view, { repo }) {
   const prep = competitionPreparation(data.goals, data.races, { generatedAt: now });
   const next = prep.upcoming[0] || null;
   const recs = coachRecommendations(data, lastDays(14, now)).slice(0, 2);
-  const reminders = dueReminders(data, repo.reminders(), now);
+  const reminders = dueReminders(data, repo.reminders(), now, { mode: repo.mode });
   if (reportDue(repo.setting('aiCoach'), now)) reminders.push({ id: 'aireport', icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
   const latest = (kind) => data.measurements.filter((m) => m.kind === kind).sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0] || null;
   const todayCheck = data.wellness.find((c) => dayKey(c.date) === dayKey(now));
@@ -72,7 +87,7 @@ export function renderHome(view, { repo }) {
         <div class="btn-row"><a class="btn primary" href="#/profile/edit">Profil einrichten</a><a class="btn" href="#/profile/whoop">WHOOP verbinden</a><a class="btn" href="#/profile/import">Daten importieren</a></div>
       </section>` : ''}
     ${liveBanner(repo)}
-    ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p><a class="btn small primary" href="${r.href}">${r.action}</a></div></div>`)}
+    ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p>${r.button ? html`<button class="btn small primary" type="button" data-rem="${r.button}">${r.action}</button>` : html`<a class="btn small primary" href="${r.href}">${r.action}</a>`}</div></div>`)}
 
     ${todaySection(rd, todaySessions, activePlan)}
     <section class="section"><div class="card-head"><h2>Herzfrequenzzonen diese Woche</h2><a class="small" href="#/analysis/zones">Details ${icon('chevron', { size: 12 })}</a></div>
@@ -85,7 +100,7 @@ export function renderHome(view, { repo }) {
       <a class="pill" href="#/training/strength/import">${icon('upload')}Hevy-Text</a>
       <a class="pill" href="#/recovery/checkin?from=home">${icon('heart')}${todayCheck ? 'Check-in ändern' : 'Check-in'}</a>
       <a class="pill" href="#/training/swim/new?from=home">${icon('swim')}Extra-Schwimmen</a>
-      <a class="pill" href="#/nutrition/meal/new?from=home">${icon('food')}Mahlzeit</a>
+      ${data.settings?.healthImport ? html`<a class="pill" href="#/profile/health?from=home">${icon('food')}Apple Health</a>` : html`<a class="pill" href="#/nutrition/meal/new?from=home">${icon('food')}Mahlzeit</a>`}
       <a class="pill" href="#/body/new?from=home">${icon('scale')}Gewicht</a>
       <a class="pill" href="#/training/races/new?from=home">${icon('trophy')}Zeit</a>
     </div>
@@ -96,6 +111,7 @@ export function renderHome(view, { repo }) {
     ${recs.length ? html`<section class="section"><div class="card-head"><h2>Hinweise</h2><a class="small" href="#/coach">Alle</a></div>
       ${recs.map((r) => html`<div class="list-item"><div class="li-main"><div class="li-title" style="white-space:normal">${r.title}</div><div class="li-sub" style="white-space:normal">${r.observation}</div></div></div>`)}</section>` : ''}
   `);
+  view.querySelector('[data-rem="backup"]')?.addEventListener('click', () => exportBackup(repo));
 }
 
 function todaySection(rd, sessions, plan) {

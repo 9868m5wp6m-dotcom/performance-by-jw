@@ -10,11 +10,11 @@ import { parseWhoopCSV, parseMeasurementCSV, parseHevyCSV } from '../../core/imp
 import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '../../core/analytics/coach.js';
 import { lastDays } from '../../core/dates.js';
 import { IDB_VERSION } from '../../data/db.js';
-import { demoBanner } from './shared.js';
+import { demoBanner, exportBackup } from './shared.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '1.8.1';
+export const APP_VERSION = '1.9.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -35,6 +35,7 @@ export function renderProfile(view, { repo }) {
       ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Export, Wiederherstellung, CSV, lokale Sicherungen')}
       ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/hevy', 'strength', 'Hevy', hevyState().lastSyncAt && !hevyState().lastError ? `aktiv · zuletzt ${formatDateTime(hevyState().lastSyncAt)}` : hevyConfigured() && hevyState().lastError ? 'Fehler – bitte prüfen' : 'automatischer Import (Hevy Pro) – einrichten')}
+      ${item('#/profile/health', 'food', 'Apple Health', repo.setting('healthImport') ? `Ernährung & Gewicht · zuletzt ${formatDateTime(repo.setting('healthImport').at)}` : 'Ernährung (z. B. Foodvisor) & Gewicht per Kurzbefehl')}
       ${item('#/profile/import', 'upload', 'Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
       ${item('#/profile/quality', 'check', 'Datenqualität', 'Vollständigkeit der letzten 30 Tage')}
       ${item('#/profile/demo', 'flask', 'Demo-Modus', repo.mode === 'demo' ? 'aktiv – Beispieldaten' : 'aus – echte Daten')}
@@ -147,9 +148,8 @@ export function renderData(view, { repo, rerender }) {
     rerender();
   });
   view.querySelector('#export-json').addEventListener('click', async () => {
-    download(`performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${stamp()}.json`, JSON.stringify(repo.backup(), null, 2));
-    if (repo.mode === 'real') await repo.saveSetting('lastExportAt', iso(new Date()));
-    toast('Sicherung heruntergeladen.');
+    await exportBackup(repo);
+    rerender();
   });
   view.querySelector('#csv-buttons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-csv]');

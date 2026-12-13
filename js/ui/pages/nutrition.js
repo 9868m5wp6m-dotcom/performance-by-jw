@@ -24,7 +24,7 @@ export function renderNutrition(view, { repo, params }) {
   const balance = ins.days.filter((d) => isNum(d.energyBalanceCalories));
 
   view.innerHTML = String(html`
-    ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn primary small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
+    ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn small" href="#/profile/health">Health</a><a class="btn primary small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
     ${demoBanner(repo)}
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="#/nutrition?day=${prevDay}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="#/nutrition?day=${nextDay}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>

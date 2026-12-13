@@ -1,0 +1,80 @@
+// Apple Health import via iOS Shortcut: nutrition day totals (e.g. from Foodvisor) and body weight.
+// Web apps cannot read Apple Health directly; the Shortcut collects the values, the user pastes them here.
+import { html, icon, topbar, toast, readFile } from '../dom.js';
+import { fmt } from '../../core/util.js';
+import { iso, formatDateTime, formatDate, fromDayKey } from '../../core/dates.js';
+import { parseHealthExport, planHealthImport } from '../../core/import/health.js';
+import { demoBanner, backTo } from './shared.js';
+
+export const EXAMPLE = 'Nahrungsenergie;2026-12-12T12:30:00+01:00;640;kcal\nProtein;2026-12-12T12:30:00+01:00;42,5;g\nGewicht;2026-12-12T07:10:00+01:00;78,4;kg';
+
+/** Imports the Shortcut text into the repo. Returns a summary for the UI. */
+export async function importHealthText(repo, text) {
+  const parsed = parseHealthExport(text);
+  if (!parsed.report.used) throw new Error(parsed.report.lines ? `Keine passenden Werte gefunden. ${parsed.report.problems[0] || ''}` : 'Kein Text gefunden – zuerst den Kurzbefehl ausführen.');
+  const plan = planHealthImport(parsed, repo.data);
+  const meals = plan.meals.map(({ manualSameDay, dayTotal, ...m }) => m);
+  if (meals.length) await repo.saveMany('meals', meals);
+  if (plan.measurements.length) await repo.saveMany('measurements', plan.measurements);
+  const result = { at: iso(new Date()), days: meals.length, weights: plan.measurements.length, skipped: plan.skipped, ignored: parsed.report.ignored, problems: parsed.report.problems, mixedDays: plan.meals.filter((m) => m.manualSameDay).map((m) => m.externalID.slice(-10)) };
+  await repo.saveSetting('healthImport', result);
+  return result;
+}
+
+export function renderHealth(view, { repo, params, rerender }) {
+  const last = repo.setting('healthImport');
+  view.innerHTML = String(html`
+    ${topbar('Apple Health', { back: backTo(params, '#/profile') })}
+    ${demoBanner(repo)}
+    <section class="section"><div class="card-head"><h2>${icon('food')} Ernährung & Gewicht übernehmen</h2>${last ? html`<span class="badge good">eingerichtet</span>` : ''}</div>
+      <p class="muted small">Kalorien, Protein, Kohlenhydrate, Fett und Körpergewicht aus Apple Health – z. B. aus Foodvisor. Ein Apple-Kurzbefehl sammelt die Werte, hier übernimmst du sie mit einem Tipp.</p>
+      ${last ? html`<p class="small">Zuletzt: ${formatDateTime(last.at)} · ${fmt(last.days)} Tage Ernährung, ${fmt(last.weights)} Gewichtswerte${last.ignored ? ` · ${fmt(last.ignored)} Zeilen ignoriert` : ''}</p>` : ''}
+      ${last?.mixedDays?.length ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">An ${fmt(last.mixedDays.length)} Tag(en) gibt es zusätzlich manuell erfasste Mahlzeiten (${last.mixedDays.map((d) => formatDate(fromDayKey(d))).join(', ')}). Sie werden zur Tagessumme addiert – bitte doppelte Einträge löschen.</div></div>` : ''}
+      ${last?.skipped?.length ? html`<p class="note">Übersprungen: ${last.skipped.join(' · ')}</p>` : ''}
+      <div class="btn-row">
+        <button class="btn primary" id="ah-paste" ${repo.mode === 'demo' ? 'disabled' : ''}>${icon('download')}Aus Zwischenablage übernehmen</button>
+        <label class="btn" for="ah-file">${icon('upload')}Datei wählen</label><input type="file" id="ah-file" accept=".txt,.csv,text/plain" hidden>
+      </div>
+      <details><summary>Text selbst einfügen</summary>
+        <textarea class="input" id="ah-text" rows="5" placeholder="${EXAMPLE}" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:.75rem"></textarea>
+        <div class="btn-row"><button class="btn small" id="ah-go" ${repo.mode === 'demo' ? 'disabled' : ''}>Übernehmen</button></div></details>
+      ${repo.mode === 'demo' ? html`<p class="note">Im Demo-Modus wird nichts übernommen.</p>` : ''}
+      <p class="note">Pro Tag entsteht ein Eintrag „Tagessumme Apple Health“. Erneutes Übernehmen aktualisiert ihn, statt ihn doppelt zu zählen. Gewicht landet unter Körper. Alles bleibt auf diesem Gerät.</p>
+    </section>
+
+    <section class="section"><details ${last ? '' : 'open'}><summary><h2 style="display:inline">Kurzbefehl einrichten (einmalig, ca. 10 Min.)</h2></summary>
+      <p class="small muted">Voraussetzung: Foodvisor schreibt in Apple Health (Foodvisor → Einstellungen → Apple Health / Health-App → Teilen → Apps → Foodvisor: Ernährung erlauben).</p>
+      <ol class="steps small">
+        <li>App <strong>Kurzbefehle</strong> öffnen → <strong>+</strong> → Name „PBJW Health“.</li>
+        <li>Aktion <strong>„Health-Messungen suchen“</strong> hinzufügen (in der Suche „Health“ eingeben; englisch „Find Health Samples“).<br>
+          Typ: <strong>Nahrungsenergie</strong> · Filter <strong>Startdatum</strong> „in den letzten <strong>7</strong> Tagen“ · falls angeboten <strong>Gruppieren nach: Tag</strong>.</li>
+        <li>Aktion <strong>„Mit jedem wiederholen“</strong> (Repeat with Each) direkt darunter.</li>
+        <li>In die Wiederholung die Aktion <strong>„Text“</strong> legen und so füllen – die blauen Felder über „Variable auswählen → Wiederholungsobjekt“ und dann die Eigenschaft wählen:<br>
+          <code>Typ</code>;<code>Startdatum</code>;<code>Wert</code>;<code>Einheit</code><br>
+          (also: Wiederholungsobjekt → Typ, ein Semikolon, Wiederholungsobjekt → Startdatum, Semikolon, … ). Beim Startdatum am besten Datumsformat <strong>ISO 8601</strong> wählen.</li>
+        <li>Ebenfalls in die Wiederholung: <strong>„Zu Variable hinzufügen“</strong> → Variable <strong>Daten</strong>.</li>
+        <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Optional <strong>Ballaststoffe</strong>.</li>
+        <li>Einmal mehr für <strong>Gewicht</strong> (Körpergewicht), hier ohne „Gruppieren“.</li>
+        <li>Ganz am Ende: <strong>„In Zwischenablage kopieren“</strong> mit der Variable <strong>Daten</strong>.</li>
+        <li>Testen: Kurzbefehl antippen, dann hier <strong>„Aus Zwischenablage übernehmen“</strong>.</li>
+      </ol>
+      <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Danach reicht in der App ein Tipp auf „Aus Zwischenablage übernehmen“.</p>
+      <details><summary>So sieht der Text aus, den der Kurzbefehl erzeugt</summary><pre class="small" style="white-space:pre-wrap">${EXAMPLE}</pre>
+        <p class="note">Deutsche oder englische Typnamen, Komma oder Punkt, „kcal“/„kJ“/„g“/„kg“ und deutsche Datumsangaben werden erkannt. Andere Werte (Schritte, aktive Energie …) werden ignoriert.</p></details>
+    </details></section>`);
+
+  const run = async (getText) => {
+    try {
+      const text = await getText();
+      const r = await importHealthText(repo, text);
+      toast(r.days || r.weights ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte übernommen.` : 'Apple Health: alles schon aktuell.', { ms: 5000 });
+    } catch (e) { toast(e.message, { error: true, ms: 7000 }); }
+    rerender();
+  };
+  view.querySelector('#ah-paste').addEventListener('click', () => run(async () => {
+    if (!navigator.clipboard?.readText) throw new Error('Zwischenablage nicht verfügbar – bitte „Text selbst einfügen“ nutzen.');
+    try { return await navigator.clipboard.readText(); } catch { throw new Error('Zugriff auf die Zwischenablage nicht erlaubt – beim Nachfragen „Einsetzen“ tippen oder „Text selbst einfügen“ nutzen.'); }
+  }));
+  view.querySelector('#ah-go').addEventListener('click', () => run(async () => view.querySelector('#ah-text').value));
+  view.querySelector('#ah-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) run(() => readFile(f)); });
+}
