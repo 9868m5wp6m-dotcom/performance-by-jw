@@ -4,6 +4,7 @@
 import { MEASUREMENT_KINDS, WELLNESS_FIELDS, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
 import { fmt, fmtSwimTime, mean, sum, isNum, groupBy } from './util.js';
 import { addDays, startOfDay, endOfDay, dayKey, toDate, inRange, eachDay, formatDate, formatShortDate, formatTime, daysBetween } from './dates.js';
+import { GOALS_UPDATE_INSTRUCTIONS } from './goalsUpdate.js';
 import { activityFor, sportKind, sportLabel } from './import/whoop.js';
 import { bandMinutes, planWeekFor } from './analytics/zones.js';
 import { strengthDashboard } from './analytics/strength.js';
@@ -159,7 +160,9 @@ export function buildProjectInstructions({ goal = '', profile = {}, goals = [], 
     '- WHOOP-Kalorien sind Schätzungen. Messwerte, Schätzungen und subjektive Angaben getrennt behandeln.',
     '- Keine medizinischen Diagnosen. Bei Warnzeichen (z. B. stark fallende HRV, Schmerzen, Krankheit) rate zu Pause bzw. ärztlicher Abklärung.',
     '- Antworte auf Deutsch, kurz und konkret, mit Überschriften und Stichpunkten.',
-    '- Wenn ich dich bitte, meine Gym-Routinen anzupassen, liefere sie zusätzlich als JSON im Format {"program":"…","routines":[{"name":"…","restSeconds":120,"exercises":[{"name":"…","restSeconds":120,"sets":[{"type":"W|A|F","reps":8,"weightKg":60}]}]}]} – das kann ich in der App unter Kraft → Routinen → „Mit KI“ einfügen.'
+    '- Wenn ich dich bitte, meine Gym-Routinen anzupassen, liefere sie zusätzlich als JSON im Format {"program":"…","routines":[{"name":"…","restSeconds":120,"exercises":[{"name":"…","restSeconds":120,"sets":[{"type":"W|A|F","reps":8,"weightKg":60}]}]}]} – das kann ich in der App unter Kraft → Routinen → „Mit KI“ einfügen.',
+    '',
+    GOALS_UPDATE_INSTRUCTIONS
   ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
 }
 

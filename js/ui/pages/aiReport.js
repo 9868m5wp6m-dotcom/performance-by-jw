@@ -3,7 +3,8 @@
 import { html, icon, topbar, segmented, toast, download } from '../dom.js';
 import { textarea, checkbox, select, input, formValues } from '../forms.js';
 import { fmt } from '../../core/util.js';
-import { formatDateTime } from '../../core/dates.js';
+import { parseGoalsUpdate, goalsUpdateLogEntry } from '../../core/goalsUpdate.js';
+import { formatDateTime, formatDate } from '../../core/dates.js';
 import { aiCoachSettings, buildAIReport, buildRawExport, buildProjectInstructions, buildReminderICS, WEEKDAYS } from '../../core/aiReport.js';
 import { demoBanner } from './shared.js';
 import { COACH_TABS } from './coach.js';
@@ -70,6 +71,14 @@ export function renderAIReport(view, { repo }) {
       <p class="note">Tipp: „Bericht teilen“ öffnet das Teilen-Menü – dort die Claude- oder ChatGPT-App wählen und im Coach-Projekt senden. Die Rohdaten-Datei enthält alle Einzelwerte für KIs, die Dateien auswerten können.${s.lastReportAt ? ` Zuletzt erstellt: ${formatDateTime(s.lastReportAt)}.` : ''}</p>
       <details><summary class="small">Bericht ansehen</summary><textarea class="input" id="ar-preview" rows="14" readonly style="font-size:.74rem;margin-top:8px;font-family:ui-monospace,monospace"></textarea></details>
     </form>
+
+    <div class="card form" id="ar-answer">
+      <h2>${icon('upload')} 4. KI-Antwort einfügen</h2>
+      <p class="small muted" style="margin:0">Die KI beendet jede Auswertung mit einem Ziele-Block (steht in den Projekt-Anweisungen). Füge hier ihre <strong>komplette Antwort</strong> ein – die App zeigt dir vorher/nachher und ändert erst etwas, wenn du bestätigst.</p>
+      ${textarea({ label: 'Antwort der KI', name: 'answer', rows: 5, value: '', optional: false, hint: 'Lange drücken → Einsetzen. Es reicht auch nur der JSON-Block.' })}
+      <div class="btn-row"><button class="btn primary grow" type="button" id="ar-check">${icon('check')}Antwort prüfen</button></div>
+      <div id="ar-result"></div>
+    </div>
 
     <form class="card form" id="ar-rem" novalidate>
       <h2>${icon('bell')} 3. Wöchentliche Erinnerung</h2>
@@ -139,5 +148,53 @@ export function renderAIReport(view, { repo }) {
     download('wochenbericht-erinnerung.ics', ics, 'text/calendar');
     toast('Kalenderdatei erstellt – „Hinzufügen“ bzw. „Zum Kalender hinzufügen“ antippen.', { ms: 6000 });
   });
+
+  // ---- 4. AI answer → app goals (only after explicit confirmation) ----
+  const NUT = ['kcal', 'Protein', 'KH', 'Fett'];
+  const nutText = (v) => (v ? `${fmt(v[0])} kcal · ${NUT.slice(1).map((l, i) => `${l} ${fmt(v[i + 1])} g`).join(' · ')}` : 'noch keins');
+  const goalText = (v) => (v ? `${v[0]} · ${formatDate(v[1])}` : '–');
+  let parsed = null;
+  const result = view.querySelector('#ar-result');
+  function showResult() {
+    const p = parsed;
+    result.innerHTML = String(html`
+      ${p.reportUntil ? html`<p class="small muted">Auswertung bis ${formatDate(`${p.reportUntil}T12:00:00`)}</p>` : ''}
+      ${p.changes.length ? html`<ul class="list">${p.changes.map((c) => html`<li class="list-item" style="display:block">
+        <label class="check"><input type="checkbox" name="apply" value="${c.id}" checked><span><strong>${c.label}</strong></span></label>
+        <div class="small"><span class="muted">Vorher:</span> ${c.type === 'nutrition' ? nutText(c.before) : goalText(c.before)}</div>
+        <div class="small"><span class="muted">Neu:</span> <strong>${c.type === 'nutrition' ? nutText(c.after) : goalText(c.after)}</strong></div>
+        ${c.reason ? html`<div class="small muted">Begründung: ${c.reason}</div>` : ''}
+        ${c.warnings.map((w) => html`<div class="small" style="color:var(--warning)">⚠︎ ${w}</div>`)}
+      </li>`)}</ul>
+      <div class="btn-row"><button class="btn primary grow" type="button" id="ar-apply">${icon('check')}Ausgewählte übernehmen</button><button class="btn" type="button" id="ar-discard">Verwerfen</button></div>`
+      : html`<p class="small"><strong>Keine Änderungen vorgeschlagen.</strong> Deine Ziele bleiben, wie sie sind.</p>`}
+      ${p.notes.length ? html`<p class="small muted" style="margin-bottom:0">Hinweise der KI:</p><ul class="small" style="margin-top:4px;padding-left:18px">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : ''}
+      ${p.warnings.length ? html`<details><summary class="small">${p.warnings.length} Punkt(e) nicht übernehmbar</summary><ul class="small muted" style="padding-left:18px">${p.warnings.map((w) => html`<li>${w}</li>`)}</ul></details>` : ''}`);
+    result.querySelector('#ar-discard')?.addEventListener('click', () => { parsed = null; result.innerHTML = ''; });
+    result.querySelector('#ar-apply')?.addEventListener('click', applyChanges);
+  }
+  view.querySelector('#ar-check').addEventListener('click', () => {
+    const answer = view.querySelector('#ar-answer textarea[name="answer"]').value;
+    if (!answer.trim()) { toast('Bitte zuerst die Antwort der KI einfügen.', { error: true }); return; }
+    try {
+      parsed = parseGoalsUpdate(answer, { targets: repo.snapshot().targets, goals: repo.data.goals });
+      showResult();
+    } catch (e) { parsed = null; result.innerHTML = String(html`<p class="small" style="color:var(--critical)">⚠︎ ${e.message}</p>`); }
+  });
+  async function applyChanges() {
+    if (repo.mode === 'demo') { toast('Im Demo-Modus werden keine Ziele geändert.', { error: true }); return; }
+    const ids = new Set([...result.querySelectorAll('input[name="apply"]:checked')].map((x) => x.value));
+    const chosen = parsed.changes.filter((c) => ids.has(c.id));
+    if (!chosen.length) { toast('Nichts ausgewählt.', { error: true }); return; }
+    try {
+      for (const c of chosen) {
+        if (c.type === 'nutrition') await repo.saveSetting('targets', c.record);
+        else await repo.save('goals', c.record);
+      }
+      const log = [goalsUpdateLogEntry(chosen, { reportUntil: parsed.reportUntil }), ...(repo.setting('aiGoalUpdates') || [])].slice(0, 20);
+      await repo.saveSetting('aiGoalUpdates', log);
+      toast(`${chosen.length} ${chosen.length === 1 ? 'Ziel' : 'Ziele'} übernommen.`, { ms: 5000 });
+    } catch (e) { toast(`Übernehmen fehlgeschlagen: ${e.message}`, { error: true }); }
+  }
   return { keep: true };
 }

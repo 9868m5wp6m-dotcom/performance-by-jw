@@ -18,9 +18,9 @@ export function input({ label, name, value = '', type = 'text', hint = '', requi
     ${hint ? html`<div class="hint" id="${id}h">${hint}</div>` : ''}</div>`;
 }
 
-export function textarea({ label, name, value = '', hint = '', rows = 3 }) {
+export function textarea({ label, name, value = '', hint = '', rows = 3, optional = true }) {
   const id = `f${++fid}`;
-  return html`<div class="field"><label for="${id}">${label} <span class="muted tiny">(optional)</span></label>
+  return html`<div class="field"><label for="${id}">${label}${optional ? html` <span class="muted tiny">(optional)</span>` : ''}</label>
     <textarea class="input" id="${id}" name="${name}" rows="${rows}">${value || ''}</textarea>${hint ? html`<div class="hint">${hint}</div>` : ''}</div>`;
 }
 
