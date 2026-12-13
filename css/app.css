@@ -581,3 +581,13 @@ section[id] { scroll-margin-top: 12px; }
 .ill-opt small { font-size: 0.72rem; color: var(--text-secondary); line-height: 1.25; }
 .ill-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
 .ill-opt input:focus-visible + span { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+
+/* v2.15 periodization targets */
+.good-text { color: #4fd164; }
+.period-table tr.current td { background: rgba(80, 140, 255, 0.08); }
+.period-table td .tiny { white-space: nowrap; }
+.period-table { font-size: 14px; }
+.period-table th, .period-table td { padding-left: 4px; padding-right: 4px; }
+.period-table td:first-child { white-space: normal; min-width: 0; }
+.period-table th { font-size: 11px; }
+.accent-text { color: var(--accent, #3d8bff); }

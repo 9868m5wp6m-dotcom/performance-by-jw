@@ -186,6 +186,7 @@ export function validateSwimSession(s) {
     if (!optNum(s[key]) && !(Number.isInteger(s[key]) && s[key] >= 1 && s[key] <= 10)) fail('Skalen müssen zwischen 1 und 10 liegen.', key);
   }
   if (!optDuration(s.durationMinutes)) fail('Dauer: ganze Minuten zwischen 1 und 600.', 'durationMinutes');
+  if (!optNum(s.sprintMeters) && !(Number.isInteger(s.sprintMeters) && s.sprintMeters >= 0 && s.sprintMeters <= 10000)) fail('Sprintmeter: ganze Zahl zwischen 0 und 10000.', 'sprintMeters');
 }
 
 export function makeSwimRep(partial = {}) {
@@ -323,11 +324,22 @@ export function isValidVBT(v) {
 }
 
 // ---------- Plans ----------
+/** Weekly periodization targets: aerobic minutes (Z1–3), anaerobic minutes (Z4–5), sprint meters. */
+export const TARGET_KEYS = ['aerobicMin', 'anaerobicMin', 'sprintMeters'];
+/** Null when valid (or absent), otherwise the reason. */
+export function validateWeekTargets(t) {
+  if (t === null || t === undefined) return null;
+  if (typeof t !== 'object') return 'Wochenziele sind ungültig.';
+  if (TARGET_KEYS.some((k) => t[k] !== null && t[k] !== undefined && !(Number.isInteger(t[k]) && t[k] >= 0 && t[k] <= (k === 'sprintMeters' ? 20000 : 3000)))) return 'Wochenziele: ganze, nicht negative Zahlen (Minuten bis 3000, Sprintmeter bis 20000).';
+  return null;
+}
+
 export function validatePlan(p) {
   if (!nonEmpty(p.name)) fail('Bitte einen Plannamen angeben.', 'name');
   if (!isValidDate(p.startDate) || !isValidDate(p.endDate)) fail('Ungültiger Zeitraum.', 'startDate');
   if (new Date(p.startDate) > new Date(p.endDate)) fail('Das Enddatum muss nach dem Startdatum liegen.', 'endDate');
   if (!PLAN_STATUS[p.status]) fail('Ungültiger Planstatus.', 'status');
+  (p.periodization || []).forEach((w) => { const msg = validateWeekTargets(w.targets); if (msg) fail(`Woche ${w.weekNumber}: ${msg}`, 'targets'); });
   const start = new Date(p.startDate); start.setHours(0, 0, 0, 0);
   const end = new Date(p.endDate); end.setHours(23, 59, 59, 999);
   p.sessions.forEach((s, i) => {

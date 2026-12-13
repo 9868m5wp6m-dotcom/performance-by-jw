@@ -85,7 +85,7 @@ export function renderSwimEditor(view, { repo, params }) {
         ${select({ label: 'Becken', name: 'courseMeters', value: s.courseMeters, options: [['25', '25-m-Becken'], ['50', '50-m-Becken']] })}
         ${checkbox({ label: 'Geplante Einheit', name: 'planned', checked: s.planned, hint: 'Geplante Einheiten zählen nicht als absolviertes Training und dürfen keine absolvierten Wiederholungen enthalten.' })}
         <div class="field-row">${select({ label: 'Anstrengung (1–10)', name: 'rpe', value: s.rpe ?? '', options: RPE_OPTIONS })}${input({ label: 'Dauer (min)', name: 'durationMinutes', value: s.durationMinutes ? String(s.durationMinutes) : '', type: 'integer', placeholder: whoopMin ? `WHOOP: ${whoopMin}` : 'optional' })}</div>
-        ${select({ label: 'Ermüdung danach', name: 'perceivedFatigue', value: s.perceivedFatigue ?? '', options: scaleOpts })}
+        <div class="field-row">${select({ label: 'Ermüdung danach', name: 'perceivedFatigue', value: s.perceivedFatigue ?? '', options: scaleOpts })}${input({ label: 'Sprintmeter', name: 'sprintMeters', value: isNum(s.sprintMeters) ? String(s.sprintMeters) : '', type: 'integer', placeholder: 'z. B. 400', hint: 'Summe aller Sprints. Reicht allein, z. B. beim Trainertermin.' })}</div>
         <p class="note">Anstrengung der ganzen Einheit, etwa 30 min danach. Anstrengung × Dauer ergibt die Trainingslast (Session-RPE). Ohne Dauer nimmt die App die passende WHOOP-Aufzeichnung.</p>
         ${textarea({ label: 'Technik-Notiz', name: 'technique', value: s.technique || '' })}
         ${textarea({ label: 'Notizen', name: 'notes', value: s.notes || '' })}
@@ -260,11 +260,12 @@ export function renderSwimEditor(view, { repo, params }) {
         rpe: v.rpe ? Number(v.rpe) : null,
         durationMinutes: readNumber(v.durationMinutes, { field: 'durationMinutes', label: 'Dauer', integer: true, min: 1, max: 600 }),
         perceivedFatigue: v.perceivedFatigue ? Number(v.perceivedFatigue) : null,
+        sprintMeters: v.planned ? null : readNumber(v.sprintMeters, { field: 'sprintMeters', label: 'Sprintmeter', integer: true, min: 0, max: 10000 }),
         technique: v.technique, notes: v.notes,
         reps: readReps(true).map(({ splitsText, ...r }) => r),
         starts: v.planned ? [] : readStarts(true)
       };
-      if (!record.reps.length && !record.starts.length) fail('Bitte mindestens eine Wiederholung oder einen Startsprung erfassen.', 'bCount');
+      if (!record.reps.length && !record.starts.length && !(record.sprintMeters > 0)) fail('Bitte Sprintmeter, mindestens eine Wiederholung oder einen Startsprung erfassen.', 'bCount');
       const saved = await repo.save('swims', record);
       toast('Schwimmeinheit gespeichert.');
       location.hash = backTo(params, `#/training/swim${saved.planned ? '?planned=1' : ''}`);
