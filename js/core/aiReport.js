@@ -365,8 +365,8 @@ export const EXPORT_SETTINGS = ['profile', 'targets', 'supplementDoses', 'supple
  * the athlete settings, all data points (incl. derived ones) with explanations, and plans/goals.
  * Not limited by the report sections – every collected number is included.
  */
-export function buildRawExport(data, { now = new Date(), weeks = 1 } = {}) {
-  const r = reportRange(now, weeks);
+export function buildRawExport(data, { now = new Date(), weeks = 1, from = null } = {}) {
+  const r = from ? { start: startOfDay(from), end: endOfDay(now) } : reportRange(now, weeks);
   const within = (list, key) => (list || []).filter((x) => inRange(x[key], r));
   const strip = (x) => { const { id, ...rest } = x; return rest; };
   const overlaps = (p) => toDate(p.startDate) <= r.end && toDate(p.endDate) >= r.start;

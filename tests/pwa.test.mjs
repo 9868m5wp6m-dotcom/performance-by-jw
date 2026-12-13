@@ -35,6 +35,8 @@ test('no external URLs, CDNs, trackers or API keys in app code', () => {
     let s = readFileSync(join(root, f), 'utf8');
     if (WHOOP_FILES.includes(f)) s = s.replace(/https:\/\/api\.prod\.whoop\.com|https:\/\/9868m5wp6m-dotcom\.github\.io/g, '');
     if (f === 'whoop/worker.js') s = s.replace(/https:\/\/api\.hevyapp\.com/g, '');
+    // The GitHub data backup talks only to the GitHub API (the user's own private repository).
+    if (f === 'js/data/githubSync.js' || f === 'index.html') s = s.replace(/https:\/\/api\.github\.com/g, '');
     assert.ok(!/https?:\/\/(?!localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i.test(s.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')), `external URL in ${f}`);
     if (!WHOOP_FILES.includes(f)) assert.ok(!/fetch\(\s*['"`]http/i.test(s), `remote fetch in ${f}`);
     assert.ok(!/(api[_-]?key|secret|bearer\s+[a-z0-9])/i.test(s.replace(/apiKey-free/g, '')) || f.endsWith('profile.js') || f.endsWith('coach.js') || WHOOP_FILES.includes(f) || HEVY_FILES.includes(f) || f.endsWith('pages/whoop.js'), `possible secret in ${f}`);
@@ -44,7 +46,7 @@ test('no external URLs, CDNs, trackers or API keys in app code', () => {
 test('index.html loads only local resources under a strict CSP', () => {
   const html = readFileSync(join(root, 'index.html'), 'utf8');
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /connect-src 'self' https:\/\/\*\.workers\.dev;/);
+  assert.match(html, /connect-src 'self' https:\/\/\*\.workers\.dev https:\/\/api\.github\.com;/);
   assert.ok(!/<script(?![^>]*src="js\/app\.js")[^>]*>/.test(html), 'only the module entry script');
 });
 

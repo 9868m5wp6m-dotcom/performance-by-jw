@@ -15,6 +15,7 @@ import { renderCoach } from './pages/coach.js';
 import { renderAIReport } from './pages/aiReport.js';
 import { renderWhoop } from './pages/whoop.js';
 import { renderHevy } from './pages/hevy.js';
+import { renderGithub } from './pages/github.js';
 import { renderHealth } from './pages/health.js';
 import { renderGlossary } from './pages/glossary.js';
 import { renderLive } from './pages/live.js';
@@ -85,6 +86,7 @@ export const routes = [
   r('/profile/import', 'profile', 'Import', renderImport),
   r('/profile/whoop', 'profile', 'WHOOP', renderWhoop),
   r('/profile/hevy', 'profile', 'Hevy', renderHevy),
+  r('/profile/github', 'profile', 'GitHub-Datensicherung', renderGithub),
   r('/profile/health', 'profile', 'Apple Health', renderHealth),
   r('/profile/glossary', 'profile', 'Kennzahlen-Lexikon', renderGlossary),
   r('/profile/quality', 'profile', 'Datenqualität', renderQuality),

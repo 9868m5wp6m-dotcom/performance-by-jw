@@ -1,0 +1,136 @@
+// Private GitHub data backup: uploads report, raw data and a full backup into the user's OWN private repository.
+// The access token (fine-grained, only this repository, Contents read/write) is stored ONLY in localStorage on this
+// device – never in settings, backups or exports. Demo data is never uploaded. One commit per upload, unchanged files skipped.
+import { syncFiles, gitBlobSha, parseRepo } from '../core/dataSync.js';
+import { buildBackup } from '../core/backup.js';
+import { dayKey } from '../core/dates.js';
+
+const KEY = 'pbjw-github';
+const API = 'https://api.github.com';
+const AUTO_INTERVAL_MS = 15 * 60_000;
+const CHANGE_DELAY_MS = 60_000;
+
+export function githubState() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }
+function save(patch) { const next = { ...githubState(), ...patch }; localStorage.setItem(KEY, JSON.stringify(next)); return next; }
+export const isConfigured = () => { const s = githubState(); return Boolean(s.owner && s.repo && s.token); };
+export const repoName = () => { const s = githubState(); return s.owner && s.repo ? `${s.owner}/${s.repo}` : ''; };
+
+export function setRepo(value) {
+  const r = parseRepo(value);
+  if (!r) throw new Error('Bitte im Format „name/repository“ eingeben, z. B. „maxmuster/performance-daten“.');
+  return save({ ...r, fingerprint: null });
+}
+export function setToken(value) {
+  const t = String(value || '').trim();
+  if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) throw new Error('Das sieht nicht wie ein GitHub-Zugangsschlüssel aus (beginnt mit „github_pat_“).');
+  return save({ token: t, fingerprint: null, lastError: null });
+}
+export function disconnect() { const { owner, repo } = githubState(); localStorage.setItem(KEY, JSON.stringify({ owner, repo })); }
+
+async function gh(path, { method = 'GET', body } = {}) {
+  const { owner, repo, token } = githubState();
+  if (!owner || !repo) throw new Error('Kein Repository eingetragen.');
+  if (!token) throw new Error('Kein Zugangsschlüssel eingetragen.');
+  let res;
+  try {
+    res = await fetch(`${API}/repos/${owner}/${repo}${path}`, {
+      method, cache: 'no-store',
+      headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  } catch { throw new Error('GitHub nicht erreichbar. Internetverbindung prüfen.'); }
+  if (res.ok) return res.status === 204 ? null : res.json();
+  const err = (msg) => Object.assign(new Error(msg), { status: res.status });
+  if (res.status === 401) throw err('GitHub lehnt den Zugangsschlüssel ab (abgelaufen oder falsch kopiert). Bitte neu erstellen und eintragen.');
+  if (res.status === 403 || res.status === 429) {
+    if (res.headers.get('x-ratelimit-remaining') === '0') throw err('GitHub: zu viele Anfragen – es geht später automatisch weiter.');
+    throw err('Der Schlüssel darf nicht schreiben. Bei GitHub für dieses Repository „Contents: Read and write“ erlauben.');
+  }
+  if (res.status === 404) throw err(`Repository „${owner}/${repo}“ nicht gefunden – Name prüfen und ob der Schlüssel für genau dieses Repository gilt.`);
+  if (res.status === 409) throw err('empty');
+  throw err(`GitHub antwortet mit Fehler ${res.status}.`);
+}
+
+/** Checks access and that the repository is private. */
+export async function testGithub() {
+  const info = await gh('');
+  if (!info.private) throw new Error('Das Repository ist öffentlich! Bitte bei GitHub unter Settings → „Change visibility“ auf privat stellen – vorher wird nichts hochgeladen.');
+  if (info.permissions && !info.permissions.push) throw new Error('Der Schlüssel darf nicht schreiben. Bei GitHub „Contents: Read and write“ erlauben.');
+  return { name: info.full_name, branch: info.default_branch || 'main' };
+}
+
+async function fingerprint(data) {
+  const { exportedAt, ...rest } = buildBackup(data, new Date(0));
+  return gitBlobSha(`${dayKey(new Date())}\n${JSON.stringify(rest)}`);
+}
+
+let running = null;
+
+/** Uploads all files as one commit. Skips the upload when nothing changed since the last one (unless `force`). */
+export function syncGithub(store, opts = {}) {
+  if (!running) running = doSync(store, opts).finally(() => { running = null; });
+  return running;
+}
+
+async function doSync(store, { force = false, appVersion = '' } = {}) {
+  if (store.mode !== 'real') throw new Error('Im Demo-Modus wird nichts hochgeladen.');
+  if (!isConfigured()) throw new Error('GitHub-Sicherung ist noch nicht eingerichtet.');
+  const data = store.snapshot();
+  const fp = await fingerprint(data);
+  const at = new Date().toISOString();
+  if (!force && fp === githubState().fingerprint) { save({ lastCheckAt: at }); return { changed: 0, skipped: true }; }
+  try {
+    const { branch } = await testGithub();
+    let head;
+    try { head = await gh(`/git/ref/heads/${branch}`); } catch (e) {
+      if (e.status !== 409 && e.status !== 404) throw e;
+      // Empty repository: the Git Data API needs a first commit – create the README through the Contents API.
+      await gh('/contents/README.md', { method: 'PUT', body: { message: 'Datensicherung eingerichtet', content: btoa('# Performance by JW - Datensicherung\n'), branch } });
+      head = await gh(`/git/ref/heads/${branch}`);
+    }
+    const parent = head.object.sha;
+    const commit = await gh(`/git/commits/${parent}`);
+    const tree = await gh(`/git/trees/${commit.tree.sha}?recursive=1`);
+    const existing = new Map((tree.tree || []).filter((t) => t.type === 'blob').map((t) => [t.path, t.sha]));
+    const files = syncFiles(data, { appVersion });
+    const changed = [];
+    for (const f of files) if (existing.get(f.path) !== await gitBlobSha(f.content)) changed.push(f);
+    let commitSha = null;
+    if (changed.length) {
+      const entries = [];
+      for (const f of changed) {
+        const blob = await gh('/git/blobs', { method: 'POST', body: { content: f.content, encoding: 'utf-8' } });
+        entries.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha });
+      }
+      const newTree = await gh('/git/trees', { method: 'POST', body: { base_tree: commit.tree.sha, tree: entries } });
+      const c = await gh('/git/commits', { method: 'POST', body: { message: `Daten vom ${new Date().toLocaleString('de-DE')}`, tree: newTree.sha, parents: [parent] } });
+      await gh(`/git/refs/heads/${branch}`, { method: 'PATCH', body: { sha: c.sha } });
+      commitSha = c.sha;
+    }
+    const result = { changed: changed.length, files: files.length, commit: commitSha, at };
+    save({ fingerprint: fp, lastSyncAt: at, lastCheckAt: at, lastResult: result, lastError: null });
+    return result;
+  } catch (e) {
+    save({ lastError: e.message === 'empty' ? 'Repository konnte nicht vorbereitet werden.' : e.message, lastCheckAt: at });
+    throw e;
+  }
+}
+
+/** On app start / when visible: at most every 15 minutes. After data changes: 1 minute after the last change. */
+export function startAutoGithub(store, { appVersion = '', onError = () => {} } = {}) {
+  const run = () => {
+    if (!isConfigured() || store.mode !== 'real') return;
+    syncGithub(store, { appVersion }).catch((e) => { console.warn('GitHub-Sicherung', e); onError(e); });
+  };
+  const maybe = () => {
+    const last = githubState().lastCheckAt ? new Date(githubState().lastCheckAt).getTime() : 0;
+    if (Date.now() - last >= AUTO_INTERVAL_MS) run();
+  };
+  let timer = null;
+  store.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(run, CHANGE_DELAY_MS); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') maybe();
+    else if (timer) { clearTimeout(timer); timer = null; run(); } // leaving the app: upload pending changes now
+  });
+  maybe();
+}

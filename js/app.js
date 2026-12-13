@@ -6,6 +6,8 @@ import { routes } from './ui/routes.js';
 import { captureView, isTabSwitch, navDirection, markEnter, glideSegment, enableSwipeBack, reducedMotion } from './ui/motion.js';
 import { handleRedirect, autoSync } from './data/whoop.js';
 import { autoSyncHevy } from './data/hevy.js';
+import { startAutoGithub } from './data/githubSync.js';
+import { APP_VERSION } from './ui/pages/profile.js';
 import { loadSession } from './ui/pages/live.js';
 
 const NAV = [
@@ -156,6 +158,8 @@ async function boot() {
   }
   hevySync();
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hevySync(); });
+  let ghWarned = false;
+  startAutoGithub(repo, { appVersion: APP_VERSION, onError: (e) => { if (e.status && !ghWarned) { ghWarned = true; toast(`GitHub-Sicherung: ${e.message}`, { error: true, ms: 6000 }); } } });
   autoSync(repo).then((r) => {
     if (r && location.hash.startsWith('#/profile')) render({ scroll: false });
     if (r?.approved) toast(`WHOOP: ${r.approved} neue Werte übernommen.`);
