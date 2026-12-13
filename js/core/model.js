@@ -130,11 +130,46 @@ export function makeMeasurement({ kind, value, measuredAt, origin = 'manual', ex
 }
 
 // ---------- Swimming ----------
+/** Start types for start/dive tracking inside a swim session. */
+export const START_TYPES = { track: 'Track-Start', grab: 'Grab-Start', backstroke: 'Rückenstart', relay: 'Staffelwechsel', water: 'Wasserstart' };
+
+/**
+ * One start: time to 15 m (head passes the 15 m mark) is the main value; reaction time (only with a
+ * timing system), breakout distance and dolphin kicks are optional.
+ */
+export function makeSwimStart(partial = {}) {
+  return {
+    id: partial.id || uuid(),
+    type: START_TYPES[partial.type] ? partial.type : 'track',
+    stroke: STROKES[partial.stroke] ? partial.stroke : 'freestyle',
+    time15Seconds: partial.time15Seconds ?? null,
+    reactionSeconds: partial.reactionSeconds ?? null,
+    breakoutMeters: partial.breakoutMeters ?? null,
+    dolphinKicks: partial.dolphinKicks ?? null,
+    notes: partial.notes || ''
+  };
+}
+
+export function validateSwimStart(st, n = 1) {
+  if (!START_TYPES[st.type]) fail(`Start ${n}: unbekannte Startart.`, 'type');
+  if (!STROKES[st.stroke]) fail(`Start ${n}: unbekannte Lage.`, 'stroke');
+  if (!optNum(st.time15Seconds) && !(isNum(st.time15Seconds) && st.time15Seconds >= 3 && st.time15Seconds <= 30)) fail(`Start ${n}: Zeit bis 15 m bitte zwischen 3 und 30 Sekunden.`, 'time15Seconds');
+  if (!optNum(st.reactionSeconds) && !(isNum(st.reactionSeconds) && st.reactionSeconds > 0 && st.reactionSeconds <= 2)) fail(`Start ${n}: Reaktionszeit bitte zwischen 0 und 2 Sekunden.`, 'reactionSeconds');
+  if (!optNum(st.breakoutMeters) && !(isNum(st.breakoutMeters) && st.breakoutMeters >= 0 && st.breakoutMeters <= 15)) fail(`Start ${n}: Auftauchweite bitte zwischen 0 und 15 m.`, 'breakoutMeters');
+  if (!optNum(st.dolphinKicks) && !(Number.isInteger(st.dolphinKicks) && st.dolphinKicks >= 0 && st.dolphinKicks <= 30)) fail(`Start ${n}: Delfinkicks bitte als ganze Zahl (0–30).`, 'dolphinKicks');
+  if ([st.time15Seconds, st.reactionSeconds, st.breakoutMeters, st.dolphinKicks].every(optNum)) fail(`Start ${n}: Bitte mindestens einen Wert eintragen (z. B. Zeit bis 15 m).`, 'time15Seconds');
+}
+
 export function validateSwimSession(s) {
   if (!isValidDate(s.date)) fail('Ungültiges Datum.', 'date');
   if (![25, 50].includes(Number(s.courseMeters))) fail('Beckenlänge muss 25 m oder 50 m sein.', 'courseMeters');
   if (!nonEmpty(s.title)) fail('Bitte einen Titel angeben.', 'title');
   if (!Array.isArray(s.reps)) fail('Wiederholungen fehlen.', 'reps');
+  if (s.starts !== undefined && s.starts !== null) {
+    if (!Array.isArray(s.starts)) fail('Startsprünge sind ungültig.', 'starts');
+    if (s.planned && s.starts.length) fail('Geplante Einheiten können keine absolvierten Startsprünge enthalten.', 'starts');
+    s.starts.forEach((st, i) => validateSwimStart(st, i + 1));
+  }
   s.reps.forEach((r, i) => {
     const n = i + 1;
     if (!Number.isInteger(r.distanceMeters) || r.distanceMeters <= 0 || r.distanceMeters > 10000) fail(`Wiederholung ${n}: Distanz muss eine positive ganze Zahl sein.`, 'distanceMeters');

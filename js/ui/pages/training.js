@@ -14,6 +14,7 @@ import { routinesSection, bindRoutineStarts } from './routines.js';
 import { activityFor, sportKind, sportLabel } from '../../core/import/whoop.js';
 import { formatTime } from '../../core/dates.js';
 import { liveButton } from './live.js';
+import { startsCard } from '../startsView.js';
 
 export const TRAINING_TABS = [
   ['#/training', 'Woche'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
@@ -97,7 +98,8 @@ export function renderSwimList(view, { repo, params }) {
         <div class="kpi"><span class="kpi-label">Strain Schwimmen</span><span class="kpi-value">${fmt(cur.strain, 1)}</span><span class="kpi-sub">${weekMeters ? `${fmt(weekMeters)} m dokumentiert` : 'Meter optional'}</span></div>
       </div></div>
       <div class="card"><h2>Zeit pro Intensität und Woche</h2>${whoopSwims.length ? weeklyBandBars(weeks) : emptyState('Noch keine WHOOP-Schwimmeinheiten. Stell bei WHOOP die Aktivität „Schwimmen“ ein – dann erscheinen sie hier automatisch.')}
-        ${dist ? html`<h3>Verteilung der letzten 4 Wochen</h3>${distributionBlock(dist)}` : ''}</div>`}
+        ${dist ? html`<h3>Verteilung der letzten 4 Wochen</h3>${distributionBlock(dist)}` : ''}</div>
+      ${startsCard(data.swims)}`}
     <div class="chips" style="margin-bottom:12px">
       <a class="chip" href="#/training/swim" aria-pressed="${!showPlanned}">Absolviert</a>
       <a class="chip" href="#/training/swim?planned=1" aria-pressed="${showPlanned}">Geplant</a>
@@ -108,7 +110,7 @@ export function renderSwimList(view, { repo, params }) {
         <div class="li-value">${a.distanceMeters ? `${fmt(a.distanceMeters)} m` : '—'}</div><span class="chev">${icon('chevron')}</span></a></li>`;
       const timed = s.reps.filter((r) => r.completed && isNum(r.actualSeconds)).length;
       return html`<li><a class="list-item" href="#/training/swim/${s.id}"><div class="li-main"><div class="li-title">${s.title}${showPlanned ? '' : hrBadge(activityFor(s, 'swim', data.activities))}</div>
-        <div class="li-sub">${formatWeekdayDate(s.date)} · ${s.courseMeters}-m-Becken · ${s.reps.length} Wdh.${timed ? ` · ${timed} getimt` : ''}${isNum(s.rpe) ? ` · RPE ${s.rpe}` : ''}</div></div>
+        <div class="li-sub">${formatWeekdayDate(s.date)} · ${s.courseMeters}-m-Becken · ${s.reps.length} Wdh.${timed ? ` · ${timed} getimt` : ''}${s.starts?.length ? ` · ${s.starts.length} ${s.starts.length === 1 ? 'Start' : 'Starts'}` : ''}${isNum(s.rpe) ? ` · RPE ${s.rpe}` : ''}</div></div>
         <div class="li-value">${fmt(showPlanned ? plannedMeters(s) : completedMeters(s))} m</div><span class="chev">${icon('chevron')}</span></a></li>`;
     })}</ul>` : emptyState(showPlanned ? 'Keine geplanten Schwimmeinheiten.' : 'Noch keine Schwimmeinheit – weder dokumentiert noch von WHOOP.', { href: '#/training/swim/new', label: 'Einheit erfassen' })}</div>
   `);

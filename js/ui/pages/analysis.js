@@ -11,6 +11,7 @@ import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
 import { dashboard, strengthTab, zonesTab, recoveryTab, cssCard } from './analysisTabs.js';
 import { bodyTab } from './bodyTab.js';
+import { startsCard } from '../startsView.js';
 import { energyTab } from './energyTab.js';
 import { patternsTab, profileTab, forecastTab, anomalyCard } from './patternsView.js';
 
@@ -55,7 +56,7 @@ function overviewTab(ctx) {
 
 function swimTab(ctx) {
   const a = swimProgress(ctx); const b = races(ctx); const c = cssCard(ctx);
-  return { html: html`${c.html}${b.html}${a.html}`, bind(view) { a.bind(view); b.bind(view); c.bind(view); } };
+  return { html: html`${c.html}${b.html}${startsCard(ctx.repo.snapshot().swims)}${a.html}`, bind(view) { a.bind(view); b.bind(view); c.bind(view); } };
 }
 
 function swimProgress({ repo, params }) {

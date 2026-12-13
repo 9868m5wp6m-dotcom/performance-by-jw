@@ -1,7 +1,7 @@
 // Deterministic demo data for the separate demo database. Never written to real user data.
 import { uuid } from './util.js';
 import { startOfDay, addDays, iso, startOfWeek } from './dates.js';
-import { makeSwimRep, makeStrengthSet } from './model.js';
+import { makeSwimRep, makeStrengthSet, makeSwimStart } from './model.js';
 import { emptyData } from './backup.js';
 import { evaluateTest } from './analytics/diagnostics.js';
 
@@ -95,7 +95,9 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
         push(1, 400, 'freestyle', 'recovery', null, 0);
       }
       data.swims.push({ id: uuid(), date: iso(at(day, dow === 0 ? 10 : 18, 30)), courseMeters: course, title: dow === 2 ? 'Technik & Delfin' : dow === 4 ? 'Sprint Donnerstag' : 'Sonntag Langbahn',
-        planned: false, reps, notes: '', rpe: clampInt(jitter(dow === 2 ? 5 : 7, 1)), perceivedFatigue: clampInt(jitter(5, 1.5)), technique: rand() > 0.8 ? 'Wenden sauberer, Unterwasserphase 12 m' : '' });
+        planned: false, reps, notes: '', rpe: clampInt(jitter(dow === 2 ? 5 : 7, 1)), perceivedFatigue: clampInt(jitter(5, 1.5)), technique: rand() > 0.8 ? 'Wenden sauberer, Unterwasserphase 12 m' : '',
+        // Thursday sprint: 4 track starts, slowly getting faster over the weeks.
+        starts: dow === 4 ? Array.from({ length: 4 }, () => { const prog = (day - start) / (today - start || 1); return makeSwimStart({ type: 'track', stroke: 'freestyle', time15Seconds: Math.round(jitter(7.45 - 0.25 * prog, 0.08) * 100) / 100, breakoutMeters: Math.round(jitter(10.5 + prog, 0.6) * 10) / 10, dolphinKicks: Math.round(jitter(5, 1)) }); }) : [] });
     }
 
     // Strength: Monday / Wednesday / Friday

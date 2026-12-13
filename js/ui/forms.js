@@ -7,13 +7,13 @@ const attrs = (o) => raw(Object.entries(o).filter(([, v]) => v !== null && v !==
   .map(([k, v]) => (v === true ? k : `${k}="${String(v).replace(/"/g, '&quot;')}"`)).join(' '));
 
 /** Text/number/date input with label. type 'decimal' renders a text input with decimal keyboard (accepts comma). */
-export function input({ label, name, value = '', type = 'text', hint = '', required = false, placeholder = '', min = null, max = null, step = null, inputmode = null, autocomplete = 'off', list = null, extra = {} }) {
+export function input({ label, name, value = '', type = 'text', hint = '', required = false, placeholder = '', min = null, max = null, step = null, inputmode = null, autocomplete = 'off', list = null, extra = {}, optional = true }) {
   const id = `f${++fid}`;
   let t = type; let mode = inputmode;
   if (type === 'decimal') { t = 'text'; mode = 'decimal'; }
   if (type === 'integer') { t = 'text'; mode = 'numeric'; }
   const v = value === null || value === undefined ? '' : value;
-  return html`<div class="field"><label for="${id}">${label}${required ? '' : html` <span class="muted tiny">(optional)</span>`}</label>
+  return html`<div class="field"><label for="${id}">${label}${required || !optional ? '' : html` <span class="muted tiny">(optional)</span>`}</label>
     <input class="input" ${attrs({ id, name, type: t, value: v, placeholder, min, max, step, inputmode: mode, required, autocomplete, list, 'aria-describedby': hint ? `${id}h` : null, ...extra })}>
     ${hint ? html`<div class="hint" id="${id}h">${hint}</div>` : ''}</div>`;
 }

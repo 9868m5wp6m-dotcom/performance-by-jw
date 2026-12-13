@@ -1,7 +1,7 @@
 // "Wochenbericht für deine KI": turns the local data of a period into one readable Markdown text
 // that the user copies or shares into an AI chat/project of their choice (Claude, ChatGPT, …).
 // Pure functions only – nothing is sent anywhere by this module.
-import { MEASUREMENT_KINDS, WELLNESS_FIELDS, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
+import { MEASUREMENT_KINDS, WELLNESS_FIELDS, START_TYPES, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
 import { fmt, fmtSwimTime, mean, sum, isNum, groupBy } from './util.js';
 import { addDays, startOfDay, endOfDay, dayKey, toDate, inRange, eachDay, formatDate, formatShortDate, formatTime, daysBetween } from './dates.js';
 import { GOALS_UPDATE_INSTRUCTIONS } from './goalsUpdate.js';
@@ -113,6 +113,10 @@ function swimBlock(s, activities) {
   for (const [label, reps] of groups) {
     const target = reps.find((r) => isNum(r.targetSeconds))?.targetSeconds;
     lines.push(`- Zeiten ${label}: ${reps.slice(0, 16).map((r) => fmtSwimTime(r.actualSeconds)).join(' / ')}${isNum(target) ? ` (Ziel ${fmtSwimTime(target)})` : ''}`);
+  }
+  for (const st of s.starts || []) {
+    const parts = [isNum(st.time15Seconds) ? `15 m in ${fmtSwimTime(st.time15Seconds)} s` : '', isNum(st.reactionSeconds) ? `Reaktion ${n(st.reactionSeconds, 2)} s` : '', isNum(st.breakoutMeters) ? `aufgetaucht bei ${n(st.breakoutMeters, 1)} m` : '', isNum(st.dolphinKicks) ? `${st.dolphinKicks} Delfinkicks` : '', st.notes ? `„${st.notes}“` : ''].filter(Boolean);
+    lines.push(`- Startsprung ${START_TYPES[st.type] || st.type}, ${STROKES[st.stroke] || st.stroke}: ${parts.join(', ')}`);
   }
   if (s.technique) lines.push(`- Technik: ${short(s.technique)}`);
   if (s.notes) lines.push(`- Notiz: ${short(s.notes)}`);

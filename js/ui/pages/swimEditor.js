@@ -3,7 +3,7 @@ import { html, icon, topbar, toast, metric, $$ } from '../dom.js';
 import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail } from '../forms.js';
 import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
 import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
-import { STROKES, INTENSITIES, INTENSITY_ORDER, makeSwimRep } from '../../core/model.js';
+import { STROKES, INTENSITIES, INTENSITY_ORDER, START_TYPES, makeSwimRep, makeSwimStart } from '../../core/model.js';
 import { bindDelete, backTo, activityCard } from './shared.js';
 import { activityFor } from '../../core/import/whoop.js';
 
@@ -38,6 +38,26 @@ function repCard(r, i) {
     </div></div>`;
 }
 
+const startTypeOpts = Object.entries(START_TYPES);
+const startStrokeOpts = Object.entries(STROKES).filter(([k]) => k !== 'kick' && k !== 'individualMedley');
+const numText = (v) => (isNum(v) ? String(v).replace('.', ',') : '');
+
+function startCard(st, i) {
+  return html`<div class="subcard" data-start="${st.id}" data-skip>
+    <div class="subcard-head"><span>Start ${i + 1}</span><span class="row">
+      <button type="button" class="icon-btn" data-sact="dup" aria-label="Start ${i + 1} duplizieren">${icon('copy')}</button>
+      <button type="button" class="icon-btn" data-sact="del" aria-label="Start ${i + 1} entfernen">${icon('trash')}</button></span></div>
+    <div class="form">
+      <div class="field-row">${select({ label: 'Startart', name: 'type', value: st.type, options: startTypeOpts })}${select({ label: 'Lage', name: 'stroke', value: st.stroke, options: startStrokeOpts })}</div>
+      <div class="field-row three">
+        ${input({ label: 'Zeit 15 m (s)', name: 'time15Seconds', value: timeText(st.time15Seconds), placeholder: '6,85', inputmode: 'decimal', optional: false })}
+        ${input({ label: 'Auftauchen (m)', name: 'breakoutMeters', value: numText(st.breakoutMeters), placeholder: '11', inputmode: 'decimal', optional: false })}
+        ${input({ label: 'Delfinkicks', name: 'dolphinKicks', value: st.dolphinKicks ?? '', placeholder: '5', inputmode: 'numeric', optional: false })}
+      </div>
+      <div class="field-row">${input({ label: 'Reaktion (s)', name: 'reactionSeconds', value: numText(st.reactionSeconds), placeholder: 'optional', inputmode: 'decimal', optional: false })}${input({ label: 'Notiz', name: 'notes', value: st.notes || '', placeholder: 'z. B. Eintauchen zu flach', optional: false })}</div>
+    </div></div>`;
+}
+
 export function renderSwimEditor(view, { repo, params }) {
   const existing = params.id ? repo.get('swims', params.id) : null;
   if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/swim' })}<div class="card">Diese Einheit existiert nicht (mehr).</div>`); return; }
@@ -48,6 +68,7 @@ export function renderSwimEditor(view, { repo, params }) {
     id: null, date: iso(fromWhoop ? fromWhoop.start : new Date()), courseMeters: profile.preferredPoolMeters || 25, title: fromWhoop ? 'Schwimmen' : '', planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
   };
   let reps = s.reps.map((r) => makeSwimRep(r));
+  let starts = (s.starts || []).map((x) => makeSwimStart(x));
   const d = new Date(s.date);
   const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
@@ -89,6 +110,13 @@ export function renderSwimEditor(view, { repo, params }) {
         </div>
       </div>
 
+      <div class="card" id="starts-card" ${s.planned ? html`hidden` : ''}>
+        <div class="card-head"><h2>${icon('swim')} Startsprünge</h2><span class="badge" id="start-count"></span></div>
+        <p class="muted small" style="margin:0 0 10px">Zeit bis 15 m = vom Startsignal, bis der Kopf die 15-m-Marke passiert (Stoppuhr oder Video). Alles außer Startart und Lage ist optional.</p>
+        <div class="stack" id="starts"></div>
+        <div class="btn-row" style="margin-top:10px"><button type="button" class="btn" id="add-start">${icon('plus')}Start hinzufügen</button></div>
+      </div>
+
       <div class="sticky-actions btn-row">
         <button class="btn primary grow" type="submit">${icon('check')}Speichern</button>
         ${existing ? html`<button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}
@@ -118,6 +146,46 @@ export function renderSwimEditor(view, { repo, params }) {
       strokeRate: readNumber(v.strokeRate, { field: 'strokeRate', label: `Wdh. ${n} Zugfrequenz`, min: 1, max: 200 }),
       notes: v.notes, completed: v.completed
     };
+  });
+
+  const startsEl = view.querySelector('#starts');
+  const readStarts = (strict) => $$('[data-start]', startsEl).map((card, i) => {
+    const v = {};
+    for (const el of card.querySelectorAll('[name]')) v[el.name] = el.value.trim();
+    const n = i + 1;
+    const base = starts.find((x) => x.id === card.dataset.start) || makeSwimStart();
+    if (!strict) {
+      const num = (x) => { const t = Number(String(x).replace(',', '.')); return String(x).trim() && Number.isFinite(t) ? t : null; };
+      return { ...base, type: v.type, stroke: v.stroke, time15Seconds: readTimeSafe(v.time15Seconds), breakoutMeters: num(v.breakoutMeters), dolphinKicks: num(v.dolphinKicks), reactionSeconds: num(v.reactionSeconds), notes: v.notes };
+    }
+    return {
+      ...base, type: v.type, stroke: v.stroke,
+      time15Seconds: readTime(v.time15Seconds, { field: 'time15Seconds', label: `Start ${n} Zeit 15 m` }),
+      breakoutMeters: readNumber(v.breakoutMeters, { field: 'breakoutMeters', label: `Start ${n} Auftauchen`, min: 0, max: 15 }),
+      dolphinKicks: readNumber(v.dolphinKicks, { field: 'dolphinKicks', label: `Start ${n} Delfinkicks`, integer: true, min: 0, max: 30 }),
+      reactionSeconds: readNumber(v.reactionSeconds, { field: 'reactionSeconds', label: `Start ${n} Reaktion`, min: 0.01, max: 2 }),
+      notes: v.notes
+    };
+  });
+  function drawStarts() {
+    startsEl.innerHTML = starts.length ? String(html`${starts.map((x, i) => startCard(x, i))}`) : '<p class="muted small" style="margin:0">Noch keine Starts in dieser Einheit.</p>';
+    view.querySelector('#start-count').textContent = `${starts.length} ${starts.length === 1 ? 'Start' : 'Starts'}`;
+  }
+  view.querySelector('#add-start').addEventListener('click', () => {
+    starts = readStarts(false);
+    const last = starts.at(-1);
+    starts.push(makeSwimStart({ type: last?.type, stroke: last?.stroke }));
+    drawStarts();
+    startsEl.querySelector('[data-start]:last-child input[name="time15Seconds"]')?.focus();
+  });
+  startsEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-sact]');
+    if (!btn) return;
+    starts = readStarts(false);
+    const idx = starts.findIndex((x) => x.id === btn.closest('[data-start]').dataset.start);
+    if (btn.dataset.sact === 'del') starts.splice(idx, 1);
+    else starts.splice(idx + 1, 0, makeSwimStart({ type: starts[idx].type, stroke: starts[idx].stroke }));
+    drawStarts();
   });
 
   function readTimeSafe(t) { try { return readTime(t, { field: 'x', label: 'x' }); } catch { return null; } }
@@ -172,7 +240,7 @@ export function renderSwimEditor(view, { repo, params }) {
     } catch (e) { showError(form, e); }
   });
 
-  form.planned.addEventListener('change', () => { form.bDone.checked = !form.planned.checked; });
+  form.planned.addEventListener('change', () => { form.bDone.checked = !form.planned.checked; view.querySelector('#starts-card').hidden = form.planned.checked; });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -188,9 +256,10 @@ export function renderSwimEditor(view, { repo, params }) {
         rpe: v.rpe ? Number(v.rpe) : null,
         perceivedFatigue: v.perceivedFatigue ? Number(v.perceivedFatigue) : null,
         technique: v.technique, notes: v.notes,
-        reps: readReps(true).map(({ splitsText, ...r }) => r)
+        reps: readReps(true).map(({ splitsText, ...r }) => r),
+        starts: v.planned ? [] : readStarts(true)
       };
-      if (!record.reps.length) fail('Bitte mindestens eine Wiederholung erfassen.', 'bCount');
+      if (!record.reps.length && !record.starts.length) fail('Bitte mindestens eine Wiederholung oder einen Startsprung erfassen.', 'bCount');
       const saved = await repo.save('swims', record);
       toast('Schwimmeinheit gespeichert.');
       location.hash = backTo(params, `#/training/swim${saved.planned ? '?planned=1' : ''}`);
@@ -199,5 +268,6 @@ export function renderSwimEditor(view, { repo, params }) {
 
   bindDelete(view, '#delete', { repo, collection: 'swims', id: s.id, what: 'Schwimmeinheit', back: '#/training/swim' });
   drawReps();
+  drawStarts();
   return { keep: true };
 }
