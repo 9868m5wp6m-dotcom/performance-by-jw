@@ -13,6 +13,7 @@ import { demoBanner, hrBadge } from './shared.js';
 import { routinesSection, bindRoutineStarts } from './routines.js';
 import { activityFor, sportKind, sportLabel } from '../../core/import/whoop.js';
 import { formatTime } from '../../core/dates.js';
+import { liveButton } from './live.js';
 
 export const TRAINING_TABS = [
   ['#/training', 'Woche'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
@@ -45,7 +46,7 @@ export function renderTrainingOverview(view, { repo }) {
   ].sort((x, y) => y.at - x.at);
   const ico = { swim: 'swim', strength: 'strength', cardio: 'heart', other: 'heart' };
   view.innerHTML = String(html`
-    ${topbar('Training', { actions: html`<a class="btn primary small" href="#/live">${icon('strength')}Training starten</a>` })}
+    ${topbar('Training', { actions: liveButton(repo) })}
     ${demoBanner(repo)}
     ${segmented(TRAINING_TABS, '#/training')}
     <div class="card"><div class="card-head"><h2>Diese Woche</h2><span class="muted small">ab ${formatDate(weekStart)}</span></div>
@@ -122,7 +123,7 @@ export function renderStrengthList(view, { repo }) {
   const orphans = data.activities.filter((a) => sportKind(a.sport) === 'strength' && !used.has(a.id));
   const items = [...data.strength.map((w) => ({ at: toDate(w.date), w })), ...orphans.map((a) => ({ at: toDate(a.start), a }))].sort((x, y) => y.at - x.at);
   view.innerHTML = String(html`
-    ${topbar('Kraft', { actions: html`<a class="btn small" href="#/training/strength/import">${icon('upload')}Import</a><a class="btn primary small" href="#/live">${icon('plus')}Starten</a>` })}
+    ${topbar('Kraft', { actions: html`<a class="btn small" href="#/training/strength/import">${icon('upload')}Import</a>${liveButton(repo, 'Starten', 'plus')}` })}
     ${segmented(TRAINING_TABS, '#/training/strength')}
     ${routinesSection(repo)}
     <div class="card"><h2>Trainings</h2>${items.length ? html`<ul class="list">${items.map(({ w, a }) => w

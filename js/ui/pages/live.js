@@ -11,6 +11,13 @@ const key = (repo) => `pbjw-live-${repo.mode}`;
 export function loadSession(repo) {
   try { return JSON.parse(localStorage.getItem(key(repo))); } catch { return null; }
 }
+/** Topbar button for training pages: "Läuft · 12 min" while a session is running, else the start button. */
+export function liveButton(repo, startLabel = 'Training starten', startIcon = 'strength') {
+  const live = loadSession(repo);
+  if (!live) return html`<a class="btn primary small" href="#/live">${icon(startIcon)}${startLabel}</a>`;
+  const min = Math.max(0, Math.round((Date.now() - toDate(live.startedAt)) / 60000));
+  return html`<a class="btn primary small live-btn" href="#/live" aria-label="Laufendes Training fortsetzen, seit ${min} Minuten"><i class="live-dot" aria-hidden="true"></i>Läuft · ${min} min</a>`;
+}
 const storeSession = (repo, s) => (s ? localStorage.setItem(key(repo), JSON.stringify(s)) : localStorage.removeItem(key(repo)));
 
 const num = (v) => {

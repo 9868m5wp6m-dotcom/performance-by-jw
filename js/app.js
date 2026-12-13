@@ -6,6 +6,7 @@ import { routes } from './ui/routes.js';
 import { captureView, isTabSwitch, navDirection, markEnter, glideSegment, enableSwipeBack, reducedMotion } from './ui/motion.js';
 import { handleRedirect, autoSync } from './data/whoop.js';
 import { autoSyncHevy } from './data/hevy.js';
+import { loadSession } from './ui/pages/live.js';
 
 const NAV = [
   ['home', 'Home', '#/home'],
@@ -27,9 +28,10 @@ let navVia = null; // 'swipe' when the edge gesture triggered the navigation
 let activeTransition = null;
 
 function renderNav(section) {
+  const live = section !== undefined && loadSession(repo);
   nav.innerHTML = String(html`
     <div class="brand-side"><div class="brand-mark"><div class="brand-logo">JW</div><div><div class="brand-name">Performance <span>by JW</span></div><div class="brand-sub tiny">Your Personal Athlete OS</div></div></div></div>
-    ${NAV.map(([key, label, href]) => html`<a href="${href}" ${key === section ? html`aria-current="page"` : ''}>${icon(key)}<span>${label}</span></a>`)}`);
+    ${NAV.map(([key, label, href]) => html`<a href="${href}" ${key === section ? html`aria-current="page"` : ''}>${key === 'training' && live ? html`<span class="nav-ic">${icon(key)}<i class="live-dot" aria-hidden="true"></i></span><span>${label}<span class="sr-only"> – Training läuft</span></span>` : html`${icon(key)}<span>${label}</span>`}</a>`)}`);
 }
 
 function match(hash) {

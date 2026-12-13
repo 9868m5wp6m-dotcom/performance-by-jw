@@ -71,6 +71,21 @@ export function bodyWeightAt(measurements, date) {
   return (found || bw[0]).v;
 }
 
+/**
+ * Weigh-in closest in time to `date` (before or after), for own max values entered without a
+ * body weight. Returns { kg, at } or null.
+ */
+export function nearestBodyWeight(measurements, date) {
+  const t = toDate(date).getTime();
+  let best = null;
+  for (const m of measurements || []) {
+    if (m.kind !== 'bodyWeight' || !isNum(m.value)) continue;
+    const d = Math.abs(toDate(m.measuredAt).getTime() - t);
+    if (!best || d < best.d || (d === best.d && toDate(m.measuredAt) < toDate(best.at))) best = { d, kg: m.value, at: m.measuredAt };
+  }
+  return best ? { kg: best.kg, at: best.at } : null;
+}
+
 /** Estimated 1RM of a set. Body-weight lifts: (body mass + added load). Sets > 12 reps are ignored. */
 export function setE1RM(set, key, bodyWeight) {
   if (!(set.reps > 0) || set.reps > 12) return null;
@@ -104,28 +119,57 @@ export const RATIO_TIERS = {
 };
 const tierOf = (key, ratio) => (RATIO_TIERS[key] || []).find(([max]) => ratio < max)?.[1] || null;
 
-export const KEY_FIGURES = [
-  { id: 'relSquat', label: 'Kniebeuge ÷ Körpergewicht', unit: '×KG', lift: 'squat', why: 'Unterkörperkraft – hängt mit Start- und Abstoßleistung zusammen.' },
-  { id: 'relTrap', label: 'Kreuzheben ÷ Körpergewicht', unit: '×KG', lift: ['deadlift', 'trapBar'], why: 'Hüftstreckung und Gesamtkraft der hinteren Kette.' },
-  { id: 'relPull', label: 'Klimmzug ÷ Körpergewicht', unit: '×KG', lift: 'pullup', why: '(Körpergewicht + Zusatzlast) ÷ Körpergewicht. Zugkraft – mit Sprintzeiten von Schwimmern verknüpft.' },
-  { id: 'relBench', label: 'Bankdrücken ÷ Körpergewicht', unit: '×KG', lift: 'bench', why: 'Druckkraft Oberkörper; Kraft und Leistung hängen mit Kurzstrecken zusammen.' },
-  { id: 'relOhp', label: 'Schulterdrücken ÷ Körpergewicht', unit: '×KG', lift: 'ohp', why: 'Überkopfkraft der Schulter.' },
-  { id: 'pullPush', label: 'Zug : Druck (Klimmzug ÷ Bank)', unit: '', why: 'Balance für die Schulter. Ab etwa 1,0 ist der Zug mindestens so stark wie der Druck.' },
-  { id: 'lowerUpper', label: 'Unter- : Oberkörper (Kniebeuge ÷ Bank)', unit: '', why: 'Typisch etwa 1,2–1,5. Deutlich darunter: Unterkörper hinkt hinterher.' }
-];
+// Exercise slots behind the key figures. Each slot can be swapped for a similar exercise
+// (setting "strengthSlots"); "a+b" means: the better of both lifts.
+export const FIGURE_SLOTS = {
+  lower: { label: 'Unterkörper', def: 'squat', options: ['squat', 'frontSquat', 'legPress', 'lunge', 'hipThrust'], why: 'Unterkörperkraft – hängt mit Start- und Abstoßleistung zusammen.' },
+  hinge: { label: 'Hüfte / hintere Kette', def: 'deadlift+trapBar', options: ['deadlift+trapBar', 'deadlift', 'trapBar', 'rdl', 'hipThrust', 'clean'], why: 'Hüftstreckung und Gesamtkraft der hinteren Kette.' },
+  pull: { label: 'Oberkörper Zug', def: 'pullup', options: ['pullup', 'latPull', 'row'], why: 'Zugkraft – mit Sprintzeiten von Schwimmern verknüpft.' },
+  push: { label: 'Oberkörper Druck', def: 'bench', options: ['bench', 'inclineBench', 'dip'], why: 'Druckkraft Oberkörper; Kraft und Leistung hängen mit Kurzstrecken zusammen.' },
+  overhead: { label: 'Überkopf', def: 'ohp', options: ['ohp', 'inclineBench'], why: 'Überkopfkraft der Schulter.' }
+};
+export const slotLifts = (v) => String(v).split('+');
+export const slotLabel = (v) => (v === 'deadlift+trapBar' ? 'Kreuzheben inkl. Trap-Bar' : slotLifts(v).map((k) => LIFTS[k].label).join(' / '));
 
-function ratioFigures(best, bwNow) {
+/** The chosen exercise per slot (invalid or missing choices fall back to the default). */
+export function figureSlots(settings) {
+  const chosen = settings?.strengthSlots || {};
+  return Object.fromEntries(Object.entries(FIGURE_SLOTS).map(([k, sl]) => [k, sl.options.includes(chosen[k]) ? chosen[k] : sl.def]));
+}
+
+/** Key figure definitions for the chosen slots (ids stay stable). */
+export function keyFigures(slots = figureSlots()) {
+  const lifts = (k) => { const l = slotLifts(slots[k]); return l.length > 1 ? l : l[0]; };
+  const bwNote = (k) => (slotLifts(slots[k]).some((x) => LIFTS[x].bodyweight) ? ' (Körpergewicht + Zusatzlast) ÷ Körpergewicht.' : '');
+  const rel = (id, k) => ({ id, slot: k, label: `${slotLabel(slots[k])} ÷ Körpergewicht`, unit: '×KG', lift: lifts(k), why: FIGURE_SLOTS[k].why + bwNote(k) });
+  const isDefault = (k) => slots[k] === FIGURE_SLOTS[k].def;
+  return [
+    rel('relSquat', 'lower'), rel('relTrap', 'hinge'), rel('relPull', 'pull'), rel('relBench', 'push'), rel('relOhp', 'overhead'),
+    { id: 'pullPush', label: `Zug : Druck (${slotLabel(slots.pull)} ÷ ${slotLabel(slots.push)})`, unit: '', pair: ['pull', 'push'],
+      why: `Balance für die Schulter.${isDefault('pull') && isDefault('push') ? ' Ab etwa 1,0 ist der Zug mindestens so stark wie der Druck.' : ' Der Richtwert ≈ 1,0 gilt nur für Klimmzug ÷ Bankdrücken – hier zählt dein eigener Verlauf.'}` },
+    { id: 'lowerUpper', label: `Unter- : Oberkörper (${slotLabel(slots.lower)} ÷ ${slotLabel(slots.push)})`, unit: '', pair: ['lower', 'push'],
+      why: isDefault('lower') && isDefault('push') ? 'Typisch etwa 1,2–1,5. Deutlich darunter: Unterkörper hinkt hinterher.' : 'Der Richtwert 1,2–1,5 gilt nur für Kniebeuge ÷ Bankdrücken – hier zählt dein eigener Verlauf.' }
+  ];
+}
+/** Default key figures (kept for callers that do not know the user's slot choice). */
+export const KEY_FIGURES = keyFigures(figureSlots());
+
+function ratioFigures(best, bwNow, figs = KEY_FIGURES) {
   const pick = (k) => (Array.isArray(k) ? k.map((x) => best[x]).filter(Boolean).sort((a, b) => b.e1rm - a.e1rm)[0] : best[k]);
   const out = {};
-  for (const f of KEY_FIGURES) {
-    if (f.lift) {
-      const b = pick(f.lift);
-      const bw = b?.bodyWeight ?? bwNow;
-      if (b && isNum(bw)) out[f.id] = { value: b.e1rm / bw, tier: tierOf(Array.isArray(f.lift) ? b.key : f.lift, b.e1rm / bw), source: b };
-    }
+  const bySlot = {};
+  for (const f of figs) {
+    if (!f.lift) continue;
+    const b = pick(f.lift);
+    if (f.slot) bySlot[f.slot] = b;
+    const bw = b?.bodyWeight ?? bwNow;
+    if (b && isNum(bw)) out[f.id] = { value: b.e1rm / bw, tier: tierOf(b.key, b.e1rm / bw), source: b };
   }
-  if (best.pullup && best.bench) out.pullPush = { value: best.pullup.e1rm / best.bench.e1rm };
-  if (best.squat && best.bench) out.lowerUpper = { value: best.squat.e1rm / best.bench.e1rm };
+  for (const f of figs) {
+    if (!f.pair) continue;
+    const [x, y] = f.pair.map((k) => bySlot[k]);
+    if (x && y) out[f.id] = { value: x.e1rm / y.e1rm };
+  }
   return out;
 }
 
@@ -190,20 +234,28 @@ export function liftTrend(data, key, { weeks = 26, now = new Date() } = {}) {
 }
 
 /** Lifts that can be entered as own max values (tested or from elsewhere). */
-export const MANUAL_LIFTS = ['squat', 'frontSquat', 'deadlift', 'trapBar', 'bench', 'inclineBench', 'ohp', 'pullup', 'dip', 'row', 'hipThrust', 'legPress', 'clean'];
+export const MANUAL_LIFTS = ['squat', 'frontSquat', 'deadlift', 'trapBar', 'rdl', 'bench', 'inclineBench', 'ohp', 'pullup', 'latPull', 'dip', 'row', 'hipThrust', 'legPress', 'lunge', 'clean'];
 export const STRENGTH_PERIODS = [[30, '30 Tage'], [90, '90 Tage'], [365, '12 Monate']];
 
-/** Valid manual max entries ({ id, lift, weightKg, reps, date, note }) from settings. */
+/** Valid manual max entries ({ id, lift, weightKg, reps, date, bodyWeightKg?, note }) from settings. */
 export function manualMaxEntries(data) {
   const list = Array.isArray(data?.settings?.manualMaxes) ? data.settings.manualMaxes : [];
-  return list.filter((e) => e && LIFTS[e.lift] && isNum(e.weightKg) && e.weightKg >= 0 && e.weightKg <= 1000 && Number.isInteger(e.reps) && e.reps >= 1 && e.reps <= 12 && !Number.isNaN(toDate(e.date).getTime()));
+  return list.filter((e) => e && LIFTS[e.lift] && isNum(e.weightKg) && e.weightKg >= 0 && e.weightKg <= 1000 && Number.isInteger(e.reps) && e.reps >= 1 && e.reps <= 12 && !Number.isNaN(toDate(e.date).getTime())
+    && (e.bodyWeightKg == null || (isNum(e.bodyWeightKg) && e.bodyWeightKg >= 20 && e.bodyWeightKg <= 400)));
+}
+
+/** Body weight used for an own max value: the entered one, else the weigh-in closest to its date. */
+export function manualBodyWeight(data, e) {
+  if (isNum(e.bodyWeightKg)) return { kg: e.bodyWeightKg, at: null, entered: true };
+  const n = nearestBodyWeight(data.measurements, e.date);
+  return n ? { ...n, entered: false } : null;
 }
 
 /** Best own (manually entered) value per lift, same shape as bestLifts(). */
 export function manualBest(data) {
   const out = {};
   for (const e of manualMaxEntries(data)) {
-    const bw = bodyWeightAt(data.measurements, e.date);
+    const bw = manualBodyWeight(data, e)?.kg ?? null;
     const v = setE1RM({ reps: e.reps, weightKg: e.weightKg }, e.lift, bw); if (!isNum(v)) continue;
     if (!out[e.lift] || v > out[e.lift].e1rm) out[e.lift] = { key: e.lift, e1rm: v, set: { weightKg: e.weightKg, reps: e.reps }, date: e.date, bodyWeight: bw, exercise: `eigener Wert (${formatDateShort(e.date)})`, manual: true, entry: e };
   }
@@ -217,6 +269,7 @@ export function strengthDashboard(data, now = new Date(), { days = 90 } = {}) {
   const prev = { start: addDays(now, -2 * days), end: addDays(now, -days - 1) };
   const best = bestLifts(data, r); const bestPrev = bestLifts(data, prev); const bestAll = bestLifts(data, null); const own = manualBest(data);
   const bwNow = bodyWeightAt(data.measurements, now);
+  const slots = figureSlots(data.settings); const figs = keyFigures(slots);
   const relOf = (b) => (b && isNum(b.bodyWeight ?? bwNow) ? b.e1rm / (b.bodyWeight ?? bwNow) : null);
   const keys = ORDER.filter((k) => best[k] || bestAll[k] || own[k]);
   const lifts = keys.map((k) => ({ key: k, label: LIFTS[k].label, period: best[k] || null, previous: bestPrev[k]?.e1rm ?? null, all: bestAll[k] || null, own: own[k] || null,
@@ -225,8 +278,8 @@ export function strengthDashboard(data, now = new Date(), { days = 90 } = {}) {
     ...(best[k] ? { e1rm: best[k].e1rm, set: best[k].set, date: best[k].date, exercise: best[k].exercise } : {}) }));
   const unknown = [...new Set((data.strength || []).filter((w) => inRange(w.date, r)).flatMap((w) => w.sets.filter(working).map((s) => s.exercise)).filter((e) => !classifyExercise(e)))];
   return {
-    days, bodyWeight: bwNow, lifts, unknownExercises: unknown,
-    figures: ratioFigures(best, bwNow), figuresPrev: ratioFigures(bestPrev, bwNow), figuresAll: ratioFigures(bestAll, bwNow), figuresOwn: ratioFigures(own, bwNow),
+    days, bodyWeight: bwNow, lifts, unknownExercises: unknown, slots, keyFigures: figs,
+    figures: ratioFigures(best, bwNow, figs), figuresPrev: ratioFigures(bestPrev, bwNow, figs), figuresAll: ratioFigures(bestAll, bwNow, figs), figuresOwn: ratioFigures(own, bwNow, figs),
     manualEntries: manualMaxEntries(data),
     muscleGroups: setsPerMuscleGroup(data, { start: addDays(now, -27), end: now }),
     workload: workloadRatio(data, now),

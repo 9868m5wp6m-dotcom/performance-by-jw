@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyWeightAt, strengthDashboard } from '../js/core/analytics/strength.js';
+import { bodyWeightAt, strengthDashboard, nearestBodyWeight, manualBest, figureSlots, keyFigures } from '../js/core/analytics/strength.js';
 import { weightOverview, dailyWeights } from '../js/core/analytics/body.js';
 
 const bw = (value, measuredAt) => ({ kind: 'bodyWeight', value, measuredAt, origin: 'manual' });
@@ -67,4 +67,41 @@ test('weightOverview without data', () => {
   assert.equal(w.avg7, null);
   assert.equal(w.perWeek, null);
   assert.deepEqual(w.series, []);
+});
+
+test('nearestBodyWeight picks the weigh-in closest in time (before or after)', () => {
+  const m = [bw(80, '2026-11-01T07:00:00'), bw(83, '2026-11-10T07:00:00')];
+  assert.equal(nearestBodyWeight(m, '2026-11-08T12:00:00').kg, 83);
+  assert.equal(nearestBodyWeight(m, '2026-11-03T12:00:00').kg, 80);
+  assert.equal(nearestBodyWeight([], '2026-11-03'), null);
+});
+
+test('own max values: entered body weight wins, else the nearest weigh-in', () => {
+  const measurements = [bw(80, '2026-11-01T07:00:00'), bw(90, '2026-11-20T07:00:00')];
+  const settings = { manualMaxes: [
+    { id: 'a', lift: 'pullup', weightKg: 20, reps: 1, date: '2026-11-18T12:00:00', bodyWeightKg: 85 },
+    { id: 'b', lift: 'dip', weightKg: 10, reps: 1, date: '2026-11-18T12:00:00' }
+  ] };
+  const own = manualBest({ measurements, settings });
+  assert.equal(own.pullup.e1rm, 105);
+  assert.equal(own.pullup.bodyWeight, 85);
+  assert.equal(own.dip.e1rm, 100, 'nearest weigh-in (20 Nov, 90 kg) is used');
+});
+
+test('key figure exercises can be swapped; invalid choices fall back to the default', () => {
+  assert.deepEqual(figureSlots({}), { lower: 'squat', hinge: 'deadlift+trapBar', pull: 'pullup', push: 'bench', overhead: 'ohp' });
+  const slots = figureSlots({ strengthSlots: { push: 'dip', pull: 'nonsense' } });
+  assert.equal(slots.push, 'dip'); assert.equal(slots.pull, 'pullup');
+  const figs = keyFigures(slots);
+  assert.equal(figs.find((f) => f.id === 'relBench').label, 'Dips ÷ Körpergewicht');
+  assert.match(figs.find((f) => f.id === 'pullPush').label, /Klimmzug ÷ Dips/);
+  const data = { measurements: [bw(80, '2026-11-01T07:00:00')], activities: [], settings: { strengthSlots: { push: 'inclineBench' } },
+    strength: [{ id: 'w', date: '2026-11-02T18:00:00', sets: [
+      { exercise: 'Bankdrücken', setNumber: 1, reps: 1, weightKg: 100, completed: true },
+      { exercise: 'Schrägbankdrücken', setNumber: 2, reps: 1, weightKg: 80, completed: true },
+      { exercise: 'Klimmzug', setNumber: 3, reps: 1, weightKg: 0, completed: true }] }] };
+  const sd = strengthDashboard(data, new Date('2026-11-05T12:00:00'));
+  assert.equal(sd.figures.relBench.value, 1);
+  assert.equal(sd.figures.pullPush.value, 1, 'pull 80 ÷ incline 80');
+  assert.equal(strengthDashboard({ ...data, settings: {} }, new Date('2026-11-05T12:00:00')).figures.relBench.value, 1.25);
 });

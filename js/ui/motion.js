@@ -54,7 +54,7 @@ export function markEnter(view, kind) {
   delete view.dataset.enter;
   void view.offsetWidth; // restart CSS animations
   view.dataset.enter = kind;
-  enterTimer = setTimeout(() => { delete view.dataset.enter; }, 1100);
+  enterTimer = setTimeout(() => { delete view.dataset.enter; }, 1700);
 }
 
 /** Lets the selection marker of a segmented control glide from the old tab to the new one. */
@@ -73,7 +73,7 @@ export function glideSegment(view, before) {
   const anim = ind.animate?.([
     { transform: `translateX(${before.seg.left - cur.offsetLeft}px)`, width: `${before.seg.width}px` },
     { transform: 'translateX(0)', width: `${cur.offsetWidth}px` }
-  ], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
+  ], { duration: 400, easing: 'cubic-bezier(.2,.8,.2,1)' });
   if (anim) anim.finished.then(done, done); else done();
 }
 
@@ -118,9 +118,9 @@ export function enableSwipeBack(view, { canGoBack, goBack, edge = 24, threshold 
     if (!locked) return;
     const v = dx / Math.max(1, performance.now() - t); // px per ms
     if (dx > window.innerWidth * threshold || (v > 0.5 && dx > 40)) {
-      view.style.transition = reducedMotion() ? 'none' : 'transform .16s ease-out';
+      view.style.transition = reducedMotion() ? 'none' : 'transform .22s ease-out';
       view.style.transform = 'translateX(100%)';
-      setTimeout(() => goBack(href), reducedMotion() ? 0 : 150);
+      setTimeout(() => goBack(href), reducedMotion() ? 0 : 220);
     } else reset(true);
   };
   document.addEventListener('touchend', end, { passive: true });

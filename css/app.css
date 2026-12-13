@@ -187,7 +187,7 @@ details[open] > summary::before { content: "▾ "; }
 
 /* ---------- Forms ---------- */
 .form { display: grid; gap: 14px; }
-.field { display: grid; gap: 6px; min-width: 0; }
+.field { display: grid; gap: 6px; min-width: 0; align-content: start; }
 .field > label, .field-label { font-size: 0.82rem; color: var(--text-secondary); font-weight: 650; }
 .field .hint { font-size: 0.75rem; color: var(--text-muted); }
 .input, select.input, textarea.input { width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 16px; }
@@ -387,17 +387,17 @@ ul.plain { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 @keyframes pbjw-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
 @keyframes pbjw-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes pbjw-fade { from { opacity: 0; } to { opacity: 1; } }
-#view[data-enter="fade"] > * { animation: pbjw-in .2s ease both; }
-#view[data-enter="tab"] > *:not(.topbar):not(.segmented) { animation: pbjw-fade .18s ease both; }
-#view[data-enter="forward"] > * { animation: pbjw-in-right .26s var(--ease-out) both; }
-#view[data-enter="back"] > *, #view[data-enter="swipe"] > * { animation: pbjw-in-left .26s var(--ease-out) both; }
+#view[data-enter="fade"] > * { animation: pbjw-in .34s ease both; }
+#view[data-enter="tab"] > *:not(.topbar):not(.segmented) { animation: pbjw-fade .3s ease both; }
+#view[data-enter="forward"] > * { animation: pbjw-in-right .42s var(--ease-out) both; }
+#view[data-enter="back"] > *, #view[data-enter="swipe"] > * { animation: pbjw-in-left .42s var(--ease-out) both; }
 /* View Transitions (Safari 18+): the whole screen slides, the tab bar stays put. */
 .nav { view-transition-name: nav; }
 ::view-transition { background: var(--bg); }
 ::view-transition-group(nav) { animation: none; }
 ::view-transition-old(nav) { display: none; }
 ::view-transition-new(nav) { animation: none; }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .44s; animation-timing-function: var(--ease-out); }
 @keyframes vt-out-left { to { transform: translateX(-22%); opacity: 0; } }
 @keyframes vt-in-right { from { transform: translateX(40%); opacity: 0; } }
 @keyframes vt-out-right { to { transform: translateX(40%); opacity: 0; } }
@@ -408,19 +408,19 @@ html[data-nav="forward"]::view-transition-old(root) { animation-name: vt-out-lef
 html[data-nav="forward"]::view-transition-new(root) { animation-name: vt-in-right; }
 html[data-nav="back"]::view-transition-old(root) { animation-name: vt-out-right; }
 html[data-nav="back"]::view-transition-new(root) { animation-name: vt-in-left; }
-html[data-nav="fade"]::view-transition-old(root) { animation: vt-fade-out .14s ease both; }
-html[data-nav="fade"]::view-transition-new(root) { animation: vt-fade-in .22s var(--ease-out) both; }
-html[data-nav="forward"]::view-transition-old(root), html[data-nav="back"]::view-transition-old(root) { animation-duration: .17s; animation-timing-function: ease-in; }
+html[data-nav="fade"]::view-transition-old(root) { animation: vt-fade-out .2s ease both; }
+html[data-nav="fade"]::view-transition-new(root) { animation: vt-fade-in .36s var(--ease-out) both; }
+html[data-nav="forward"]::view-transition-old(root), html[data-nav="back"]::view-transition-old(root) { animation-duration: .26s; animation-timing-function: ease-in; }
 html[data-nav="none"]::view-transition-old(root), html[data-nav="none"]::view-transition-new(root) { animation: none; }
 /* Charts build up when a page opens */
 @keyframes pbjw-draw { to { stroke-dashoffset: 0; } }
 @keyframes pbjw-grow-y { from { transform: scaleY(0); } }
 @keyframes pbjw-grow-x { from { transform: scaleX(0); } }
-#view[data-enter] .chart path.line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pbjw-draw .7s var(--ease-out) .08s forwards; }
-#view[data-enter] .chart path.line-dashed, #view[data-enter] .chart circle.pt { animation: pbjw-fade .35s ease .35s both; }
-#view[data-enter] .chart path.bar { transform-box: fill-box; transform-origin: 50% 100%; animation: pbjw-grow-y .45s var(--ease-out) both; }
+#view[data-enter] .chart path.line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pbjw-draw 1s var(--ease-out) .1s forwards; }
+#view[data-enter] .chart path.line-dashed, #view[data-enter] .chart circle.pt { animation: pbjw-fade .45s ease .5s both; }
+#view[data-enter] .chart path.bar { transform-box: fill-box; transform-origin: 50% 100%; animation: pbjw-grow-y .65s var(--ease-out) both; }
 #view[data-enter] .chart path.bar.neg { transform-origin: 50% 0; }
-#view[data-enter] .bar-inline > span { transform-origin: 0 50%; animation: pbjw-grow-x .5s var(--ease-out) .05s both; }
+#view[data-enter] .bar-inline > span { transform-origin: 0 50%; animation: pbjw-grow-x .7s var(--ease-out) .05s both; }
 /* Tap feedback */
 html { -webkit-tap-highlight-color: transparent; }
 .btn, .chip, .test-tile, .segmented a, .nav a, .back { transition: transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
@@ -434,12 +434,12 @@ a.list-item:active, button.list-item:active { background: var(--surface-2); }
 .seg-ind { position: absolute; z-index: 0; border-radius: 9px; background: var(--surface-3); pointer-events: none; }
 .segmented.seg-anim [aria-current="page"] { background: transparent; }
 /* Toast & dialogs */
-.toast { opacity: 0; transform: translate(-50%, 14px); transition: opacity .2s ease, transform .26s var(--ease-out); }
+.toast { opacity: 0; transform: translate(-50%, 14px); transition: opacity .28s ease, transform .38s var(--ease-out); }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
-.modal-backdrop { opacity: 0; transition: opacity .22s ease; }
+.modal-backdrop { opacity: 0; transition: opacity .3s ease; }
 .modal-backdrop.open { opacity: 1; }
 .modal-backdrop.closing { pointer-events: none; }
-.modal { transform: translateY(100%); transition: transform .3s var(--ease-out); }
+.modal { transform: translateY(100%); transition: transform .42s var(--ease-out); }
 .modal-backdrop.open .modal { transform: none; }
 @media (min-width: 700px) { .modal { transform: translateY(12px) scale(.97); } }
 /* Edge swipe back */
@@ -509,3 +509,17 @@ ul.highlights li.warn::before { background: #fbc24a; }
 .ms-bar[hidden] { display: none; }
 .ms-bar > span { flex: 1; font-weight: 650; font-size: 0.9rem; white-space: nowrap; }
 @media (min-width: 900px) { .ms-bar { bottom: 16px; } }
+
+/* Inline exercise picker (key figures): looks like a tappable word, opens the native picker. */
+.pick-wrap { position: relative; display: inline-flex; align-items: center; gap: 2px; color: var(--accent-strong); border-bottom: 1px dashed currentColor; }
+.pick-wrap .ic { width: 12px; height: 12px; transform: rotate(90deg); pointer-events: none; }
+select.pick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; appearance: none; -webkit-appearance: none; border: 0; padding: 0; margin: 0; font-size: 16px; cursor: pointer; }
+.pick-wrap:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Running live training: pulsing dot on the Training tab and the "Läuft" button. */
+.live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34d27b; box-shadow: 0 0 0 0 rgba(52, 210, 123, .6); animation: pbjw-pulse 1.8s ease-out infinite; flex: none; }
+.nav-ic { position: relative; display: inline-flex; }
+.nav-ic .live-dot { position: absolute; top: -2px; right: -5px; width: 9px; height: 9px; border: 2px solid #0d0f15; box-sizing: content-box; }
+.live-btn { gap: 8px; }
+@keyframes pbjw-pulse { 0% { box-shadow: 0 0 0 0 rgba(52, 210, 123, .55); } 70% { box-shadow: 0 0 0 7px rgba(52, 210, 123, 0); } 100% { box-shadow: 0 0 0 0 rgba(52, 210, 123, 0); } }
+@media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

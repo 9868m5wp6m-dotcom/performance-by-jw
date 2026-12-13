@@ -5,7 +5,7 @@ import { iso, startOfWeek, addDays, toDate, formatDate, dayKey, startOfDay } fro
 import { validatePlan, PLANNED_KIND, COURSES } from './model.js';
 import { PHASE_TITLES } from './analytics/training.js';
 import { weeklyZones } from './analytics/zones.js';
-import { strengthDashboard, KEY_FIGURES } from './analytics/strength.js';
+import { strengthDashboard } from './analytics/strength.js';
 import { fmtSwimTime } from './util.js';
 
 const DAYS = { mo: 0, montag: 0, mon: 0, monday: 0, di: 1, dienstag: 1, tue: 1, tuesday: 1, mi: 2, mittwoch: 2, wed: 2, wednesday: 2, do: 3, donnerstag: 3, thu: 3, thursday: 3, fr: 4, freitag: 4, fri: 4, friday: 4, sa: 5, samstag: 5, sat: 5, saturday: 5, so: 6, sonntag: 6, sun: 6, sunday: 6 };
@@ -58,7 +58,7 @@ export function buildPlanPrompt(opts, data, now = new Date()) {
   if (includeHistory) {
     out.push('', '## Meine letzten 8 Wochen (WHOOP + App)', loadSummary(data, now));
     const sd = strengthDashboard(data, now);
-    const figs = KEY_FIGURES.filter((f) => sd.figures[f.id]).map((f) => `${f.label} ${fmt(sd.figures[f.id].value, 2)}`);
+    const figs = sd.keyFigures.filter((f) => sd.figures[f.id]).map((f) => `${f.label} ${fmt(sd.figures[f.id].value, 2)}`);
     if (figs.length) out.push(`Kraftwerte der letzten 90 Tage (geschätztes 1RM ÷ Körpergewicht): ${figs.join(', ')}`);
     const lifts = sd.lifts.filter((l) => l.period || l.own).slice(0, 10).map((l) => `${l.label}: ${l.period ? `${fmt(l.period.e1rm, 1)} kg (90 T)` : ''}${l.all && (!l.period || l.all.e1rm > l.period.e1rm) ? `, Allzeit ${fmt(l.all.e1rm, 1)} kg` : ''}${l.own ? `, eigener Maximalwert ${fmt(l.own.e1rm, 1)} kg` : ''}`.replace(': , ', ': '));
     if (lifts.length) out.push(`Maximalkraft (1RM): ${lifts.join('; ')}${isNum(sd.bodyWeight) ? ` · Körpergewicht ${fmt(sd.bodyWeight, 1)} kg` : ''}`);

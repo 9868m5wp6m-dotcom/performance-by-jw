@@ -47,7 +47,7 @@ export function toast(message, { error = false, ms = 3200 } = {}) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.classList.remove('show');
-    toastTimer = setTimeout(() => { el.hidden = true; }, 260);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 380);
   }, ms);
 }
 
@@ -69,7 +69,7 @@ export function modal(content, { onMount, label = 'Dialog' } = {}) {
       backdrop.classList.remove('open');
       backdrop.classList.add('closing');
       const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      setTimeout(() => backdrop.remove(), reduce ? 0 : 240);
+      setTimeout(() => backdrop.remove(), reduce ? 0 : 420);
       document.removeEventListener('keydown', onKey);
       prevFocus?.focus?.();
       resolve(result);

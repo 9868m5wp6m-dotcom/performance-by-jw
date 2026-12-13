@@ -4,7 +4,7 @@ import { chart } from '../charts.js';
 import { fmt, isNum, mean, uuid, fmtSwimTime, parseSwimTime } from '../../core/util.js';
 import { lastDays, toDate, addDays, dayKey, formatShortDate, inRange, iso, fromDateInput } from '../../core/dates.js';
 import { MEASUREMENT_KINDS, epley } from '../../core/model.js';
-import { strengthDashboard, bodyWeightAt, liftTrend, KEY_FIGURES, LIFTS, MANUAL_LIFTS, STRENGTH_PERIODS } from '../../core/analytics/strength.js';
+import { strengthDashboard, liftTrend, LIFTS, MANUAL_LIFTS, STRENGTH_PERIODS, FIGURE_SLOTS, slotLabel, manualBodyWeight } from '../../core/analytics/strength.js';
 import { weeklyZones, intensityDistribution, zonesBySport, planWeekFor, zoneTargetCheck, KIND_LABELS, ZONES } from '../../core/analytics/zones.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
 import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin, recommendationBlock, zoneGuideBlock } from '../zonesView.js';
@@ -63,7 +63,7 @@ export function dashboard({ repo }) {
         </div></div>
       <div class="card"><div class="card-head"><h2>${icon('strength')} Kraft · beste Werte 12 Wochen</h2><a class="small" href="#/analysis/strength">Details ${icon('chevron', { size: 12 })}</a></div>
         <div class="kpi-grid">
-          ${['relSquat', 'relTrap', 'relPull', 'relBench', 'pullPush', 'lowerUpper'].map((id) => { const f = KEY_FIGURES.find((x) => x.id === id); const v = sd.figures[id]; return kpi(f.label, ratio(v?.value), v?.tier ? v.tier : arrow(v?.value, sd.figuresPrev[id]?.value)); })}
+          ${['relSquat', 'relTrap', 'relPull', 'relBench', 'pullPush', 'lowerUpper'].map((id) => { const f = sd.keyFigures.find((x) => x.id === id); const v = sd.figures[id]; return kpi(f.label, ratio(v?.value), v?.tier ? v.tier : arrow(v?.value, sd.figuresPrev[id]?.value)); })}
           ${kpi('Belastung 7 : 28 Tage', ratio(sd.workload.ratio), isNum(sd.workload.ratio) ? (sd.workload.ratio > 1.3 ? 'deutlich mehr als üblich' : sd.workload.ratio < 0.8 ? 'deutlich weniger als üblich' : 'im üblichen Bereich') : 'zu wenig Daten')}
         </div>${!isNum(latestBW) ? html`<p class="note">Für die Werte relativ zum Körpergewicht fehlt eine Gewichtsmessung – unter Körper eintragen.</p>` : ''}</div>
       <div class="card"><div class="card-head"><h2>${icon('swim')} Schwimmen · diese Woche</h2><a class="small" href="#/analysis/races">Details ${icon('chevron', { size: 12 })}</a></div>
@@ -78,6 +78,7 @@ export function dashboard({ repo }) {
 
 // ---------- Strength ----------
 const kg = (b) => (b ? `${fmt(b.e1rm, 1)} kg` : '—');
+const bwText = (b) => (!b ? ' · ohne Körpergewicht' : ` · KG ${fmt(b.kg, 1)} kg${b.entered ? '' : ` (Wiegung ${formatShortDate(b.at)})`}`);
 const setTxt = (b) => (b ? `${fmt(b.set.weightKg, 1)} kg × ${b.set.reps}${b.date ? ` · ${formatShortDate(b.date)}` : ''}` : '');
 
 export function strengthTab({ repo, params }) {
@@ -91,18 +92,20 @@ export function strengthTab({ repo, params }) {
   const ints = sd.intensity; const totalI = Object.values(ints.buckets).reduce((a, b) => a + b, 0);
   const q = (k, v) => { const o = { days: String(days), ...(params.query.lift ? { lift: params.query.lift } : {}), [k]: String(v) }; return `#/analysis/strength?${new URLSearchParams(o)}`; };
   const entries = sd.manualEntries.slice().sort((x, y) => toDate(y.date) - toDate(x.date));
+  const has = new Set(sd.lifts.map((l) => l.key));
   const today = dayKey(now);
   return {
     html: html`
       <div class="chips" style="margin-bottom:12px;align-items:center" role="group" aria-label="Zeitraum für Bestwerte"><span class="small muted">Bestwerte aus:</span>${STRENGTH_PERIODS.map(([d, l]) => html`<a class="chip" href="${q('days', d)}" aria-pressed="${d === days}">${l}</a>`)}</div>
       <div class="card"><h2>Kraft-Kennzahlen</h2>
-        <ul class="list">${KEY_FIGURES.map((f) => { const v = sd.figures[f.id]; const p = sd.figuresPrev[f.id]; const all = sd.figuresAll[f.id]; const own = sd.figuresOwn[f.id];
+        <ul class="list">${sd.keyFigures.map((f) => { const v = sd.figures[f.id]; const p = sd.figuresPrev[f.id]; const all = sd.figuresAll[f.id]; const own = sd.figuresOwn[f.id];
           const extra = [isNum(all?.value) ? `Allzeit ${ratio(all.value)}` : '', isNum(own?.value) ? `eigener Wert ${ratio(own.value)}` : ''].filter(Boolean).join(' · ');
-          return html`<li class="list-item" style="align-items:flex-start"><div class="li-main"><div class="li-title" style="white-space:normal">${f.label} ${v?.tier ? html`<span class="tier">${v.tier}</span>` : ''}</div>
+          const title = f.slot ? html`<span class="pick-wrap"><span class="pick-now">${slotLabel(sd.slots[f.slot])}</span><select class="pick" data-slot="${f.slot}" aria-label="Übung für ${FIGURE_SLOTS[f.slot].label} wählen">${FIGURE_SLOTS[f.slot].options.map((o) => html`<option value="${o}" ${o === sd.slots[f.slot] ? html`selected` : ''}>${slotLabel(o)}${o.split('+').some((k) => has.has(k)) ? '' : ' (keine Daten)'}</option>`)}</select>${icon('chevron', { size: 12 })}</span> ÷ Körpergewicht` : f.label;
+          return html`<li class="list-item" style="align-items:flex-start"><div class="li-main"><div class="li-title" style="white-space:normal">${title} ${v?.tier ? html`<span class="tier">${v.tier}</span>` : ''}</div>
             <div class="li-sub" style="white-space:normal">${f.why}${v?.source ? ` Aus ${v.source.exercise}: ${fmt(v.source.set.weightKg, 1)} kg × ${v.source.set.reps}.` : ''}</div>
             ${extra ? html`<div class="small" style="margin-top:4px">${extra}</div>` : ''}</div>
             <div class="li-value" style="text-align:right">${ratio(v?.value)}<div class="muted tiny">${isNum(p?.value) ? `davor ${ratio(p.value)}` : v ? 'neu' : `keine Daten`}</div></div></li>`; })}</ul>
-        <p class="note">Große Zahl = bester Wert aus deinem Training der letzten ${pLabel}; „davor“ = die ${pLabel} davor. Berechnet als geschätztes 1RM (Epley, Sätze ≤ 12 Wdh.) ÷ Körpergewicht am Trainingstag${isNum(sd.bodyWeight) ? ` (aktuell ${fmt(sd.bodyWeight, 1)} kg)` : ' – noch keine Gewichtsmessung'}. Beim Klimmzug und bei Dips zählt Körpergewicht + Zusatzlast. Die Einordnung ist eine grobe Orientierung für trainierte Erwachsene, kein Grenzwert aus Studien.</p></div>
+        <p class="note">Große Zahl = bester Wert aus deinem Training der letzten ${pLabel}; „davor“ = die ${pLabel} davor. Berechnet als geschätztes 1RM (Epley, Sätze ≤ 12 Wdh.) ÷ Körpergewicht am Trainingstag${isNum(sd.bodyWeight) ? ` (aktuell ${fmt(sd.bodyWeight, 1)} kg)` : ' – noch keine Gewichtsmessung'}. Beim Klimmzug und bei Dips zählt Körpergewicht + Zusatzlast. Die Einordnung ist eine grobe Orientierung für trainierte Erwachsene, kein Grenzwert aus Studien. Übungsnamen mit Pfeil antippen, um die Übung zu tauschen – die Wahl gilt in der ganzen App.</p></div>
       <div class="card"><h2>Maximalkraft je Übung</h2>
         ${sd.lifts.length ? html`<ul class="list">${sd.lifts.map((l) => html`<li class="list-item" style="display:block">
             <div class="li-title"><a href="${q('lift', l.key)}">${l.label}</a>${isNum(l.rel) ? html` <span class="muted small">${ratio(l.rel)} × KG</span>` : ''}</div>
@@ -121,10 +124,13 @@ export function strengthTab({ repo, params }) {
             <div class="field"><label for="mm-kg">Gewicht (kg)</label><input class="input" id="mm-kg" name="weightKg" inputmode="decimal" placeholder="z. B. 140" autocomplete="off"><div class="hint">Klimmzug/Dips: nur Zusatzlast</div></div>
             <div class="field"><label for="mm-reps">Wdh.</label><input class="input" id="mm-reps" name="reps" inputmode="numeric" value="1" autocomplete="off"><div class="hint">1 = echtes Maximum</div></div>
           </div>
-          <div class="field"><label for="mm-date">Datum</label><input class="input" id="mm-date" name="date" type="date" value="${today}" max="${today}"></div>
+          <div class="field-row">
+            <div class="field"><label for="mm-date">Datum</label><input class="input" id="mm-date" name="date" type="date" value="${today}" max="${today}"></div>
+            <div class="field"><label for="mm-bw">Körpergewicht</label><input class="input" id="mm-bw" name="bodyWeightKg" inputmode="decimal" placeholder="optional, kg" autocomplete="off"><div class="hint">leer = nächstgelegene Wiegung</div></div>
+          </div>
           <button class="btn primary block" type="submit">${icon('plus')} Wert eintragen</button>
         </form>
-        ${entries.length ? html`<ul class="list" style="margin-top:12px">${entries.map((e) => html`<li class="list-item"><div class="li-main"><div class="li-title">${LIFTS[e.lift].label}</div><div class="li-sub">${formatShortDate(e.date)}${e.reps > 1 ? ` · ${e.reps} Wdh. → ≈ ${fmt(epley(e.weightKg + (LIFTS[e.lift].bodyweight ? (bodyWeightAt(data.measurements, e.date) ?? 0) : 0), e.reps), 1)} kg 1RM` : ''}</div></div>
+        ${entries.length ? html`<ul class="list" style="margin-top:12px">${entries.map((e) => html`<li class="list-item"><div class="li-main"><div class="li-title">${LIFTS[e.lift].label}</div><div class="li-sub">${formatShortDate(e.date)}${e.reps > 1 ? ` · ${e.reps} Wdh. → ≈ ${fmt(epley(e.weightKg + (LIFTS[e.lift].bodyweight ? (manualBodyWeight(data, e)?.kg ?? 0) : 0), e.reps), 1)} kg 1RM` : ''}${bwText(manualBodyWeight(data, e))}</div></div>
           <div class="li-value">${LIFTS[e.lift].bodyweight ? '+' : ''}${fmt(e.weightKg, 1)} kg${e.reps > 1 ? ` × ${e.reps}` : ''}</div><button class="icon-btn" data-mm-del="${e.id}" aria-label="Wert löschen">${icon('trash')}</button></li>`)}</ul>` : html`<p class="muted small" style="margin-top:8px">Noch keine eigenen Werte.</p>`}
       </div>
       ${sel ? html`<div class="card"><h2>Verlauf: ${LIFTS[sel].label}</h2>
@@ -152,6 +158,10 @@ export function strengthTab({ repo, params }) {
         <p class="note">Bei gleicher Last zeigt eine höhere Geschwindigkeit als üblich gute Tagesform, eine deutlich niedrigere Ermüdung.</p></div>
       <div class="card">${noteList(['Belege: Relative Unterkörperkraft hängt mit Start- und Abstoßleistung zusammen (Keiner et al. 2021). Relative Klimmzugkraft war bei Schwimmerinnen mit Sprintzeiten verknüpft (Kao, ASU). Bankdrück-Leistung korrelierte mit Kurz- und Wiederholungssprints (2023). Meta-Analysen: Wassertraining + Landtraining verbessert Schwimmleistung stärker als Wassertraining allein.', 'Das sind Zusammenhänge, keine festen Zielwerte – entscheidend ist dein eigener Verlauf.'], 'Hintergrund')}</div>`,
     bind(view) {
+      view.querySelectorAll('select.pick[data-slot]').forEach((sel) => sel.addEventListener('change', async () => {
+        await repo.saveSetting('strengthSlots', { ...(repo.setting('strengthSlots') || {}), [sel.dataset.slot]: sel.value });
+        toast(`${FIGURE_SLOTS[sel.dataset.slot].label}: ${slotLabel(sel.value)}`);
+      }));
       view.querySelector('#lift-sel')?.addEventListener('change', (e) => { location.hash = q('lift', e.target.value); });
       view.querySelector('#mm-form')?.addEventListener('submit', async (ev) => {
         ev.preventDefault(); const f = ev.target;
@@ -159,7 +169,9 @@ export function strengthTab({ repo, params }) {
         if (!(f.weightKg.value.trim() !== '' && Number.isFinite(w) && w >= 0 && w <= 1000)) return toast('Bitte ein Gewicht zwischen 0 und 1000 kg eingeben.', { error: true });
         if (!(Number.isInteger(reps) && reps >= 1 && reps <= 12)) return toast('Wiederholungen: 1 bis 12.', { error: true });
         if (!f.date.value) return toast('Bitte ein Datum wählen.', { error: true });
-        const list = [...(repo.setting('manualMaxes') || []), { id: uuid(), lift: f.lift.value, weightKg: w, reps, date: iso(fromDateInput(f.date.value)), createdAt: iso(new Date()) }];
+        const bwRaw = String(f.bodyWeightKg.value).trim(); const bw = Number(bwRaw.replace(',', '.'));
+        if (bwRaw && !(Number.isFinite(bw) && bw >= 20 && bw <= 400)) return toast('Körpergewicht: 20 bis 400 kg oder leer lassen.', { error: true });
+        const list = [...(repo.setting('manualMaxes') || []), { id: uuid(), lift: f.lift.value, weightKg: w, reps, date: iso(fromDateInput(f.date.value)), ...(bwRaw ? { bodyWeightKg: bw } : {}), createdAt: iso(new Date()) }];
         await repo.saveSetting('manualMaxes', list); toast('Wert gespeichert.');
       });
       view.querySelectorAll('[data-mm-del]').forEach((b) => b.addEventListener('click', async () => {
