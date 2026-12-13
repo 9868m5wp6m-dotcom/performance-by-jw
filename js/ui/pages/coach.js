@@ -2,8 +2,9 @@
 import { html, icon, topbar, metric, segmented, subTabs, emptyState, noteList, severityBadge, changeText, toast } from '../dom.js';
 import { fmt, isNum } from '../../core/util.js';
 import { formatDate, formatTime, lastDays } from '../../core/dates.js';
-import { coachRecommendations, CATEGORY_LABELS, PRIORITY_LABELS, weeklyReport, monthlyReport, longitudinalReport, athleteReview, adaptiveTrainingReview, coachAnswer } from '../../core/analytics/coach.js';
+import { coachRecommendations, CATEGORY_LABELS, PRIORITY_LABELS, longitudinalReport, athleteReview, adaptiveTrainingReview, coachAnswer } from '../../core/analytics/coach.js';
 import { demoBanner } from './shared.js';
+import { periodReport, PERIODS } from '../../core/analytics/reports.js';
 
 export const COACH_TABS = [['#/coach/ai', 'KI-Bericht'], ['#/coach', 'Hinweise der App']];
 const HINT_SUB = [['#/coach', 'Hinweise'], ['#/coach/chat', 'Schnellfragen'], ['#/coach/reports', 'Berichte']];
@@ -90,26 +91,36 @@ function chat({ repo, rerender }) {
   };
 }
 
-function reports({ repo }) {
+function reports({ repo, params }) {
   const data = repo.snapshot();
-  const w = weeklyReport(data);
-  const m = monthlyReport(data);
+  const kind = PERIODS[params.query.p] ? params.query.p : 'week';
+  const offset = Math.min(0, Number.parseInt(params.query.o || '0', 10) || 0);
+  const rep = periodReport(data, { kind, offset });
   const l = longitudinalReport(data);
   const a = athleteReview(data);
-  const row = (label, cur, prev, digits = 0) => html`<tr><td>${label}</td><td class="num">${fmt(prev, digits)}</td><td class="num">${fmt(cur, digits)}</td></tr>`;
+  const link = (p, o) => `#/coach/reports?p=${p}&o=${o}`;
+  const val = (r, v) => (isNum(v) ? fmt(v, r.decimals > 1 ? 1 : r.decimals) : '—');
+  const verdictBadge = (r) => (r.verdict === 'better' ? html`<span class="badge good">▲</span>` : r.verdict === 'worse' ? html`<span class="badge warn">▼</span>` : '');
   return {
     html: html`
-      <div class="card"><h2>Wochenbericht</h2><p class="muted small">${w.headline}</p>
-        <div class="metrics">${metric('Schwimmmeter', fmt(w.currentWeek.completedMeters), { unit: 'm', sub: html`${changeText(w.swimMeterChangePercent)} vs. Vorwoche` })}${metric('Einheiten', fmt(w.currentWeek.sessionCount))}${metric('Krafteinheiten', fmt(w.currentWeek.strengthWorkoutCount))}${metric('Ernährungstage', fmt(w.currentWeekLoggedNutritionDays))}</div>
-        ${noteList(w.observations)}<details><summary>Grenzen</summary>${noteList(w.limitations)}</details></div>
-      <div class="card"><h2>30-Tage-Bericht</h2>
-        <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Vorherige 30 T</th><th class="num">Letzte 30 T</th></tr></thead><tbody>
-          ${row('Schwimmeinheiten', m.current.swimSessions, m.previous.swimSessions)}${row('Schwimmmeter', m.current.swimMeters, m.previous.swimMeters)}${row('Sprintmeter', m.current.sprintMeters, m.previous.sprintMeters)}${row('Krafteinheiten', m.current.strengthWorkouts, m.previous.strengthWorkouts)}${row('Kraftsätze', m.current.strengthSets, m.previous.strengthSets)}${row('Ernährungstage', m.current.nutritionDays, m.previous.nutritionDays)}${row('Check-ins', m.current.wellnessCheckIns, m.previous.wellnessCheckIns)}${row('Wettkampfergebnisse', m.current.raceResults, m.previous.raceResults)}${row('Gewichtsänderung (kg)', m.current.bodyWeightChangeKg, m.previous.bodyWeightChangeKg, 1)}
-        </tbody></table></div>${noteList(m.observations)}<details><summary>Grenzen</summary>${noteList(m.limitations)}</details></div>
-      <div class="card"><h2>8-Wochen-Verlauf</h2>${noteList(l.observations)}${l.recommendations?.length ? noteList(l.recommendations, 'Hinweise') : ''}<details><summary>Grenzen</summary>${noteList(l.limitations)}</details></div>
-      <div class="card"><h2>Athletenbericht (Gesamtbild)</h2>
-        <div class="metrics">${metric('Schwimmeinheiten', fmt(a.dataCoverage.swimSessions), { sub: '30 Tage' })}${metric('Krafteinheiten', fmt(a.dataCoverage.strengthWorkouts))}${metric('Mahlzeiten', fmt(a.dataCoverage.meals))}${metric('Messwerte', fmt(a.dataCoverage.measurements))}</div>
-        ${noteList(a.observations)}<details><summary>Grenzen</summary>${noteList(a.limitations)}</details></div>`
+      <div class="chips" style="margin-bottom:10px" role="group" aria-label="Berichtszeitraum">${Object.entries(PERIODS).map(([k, label]) => html`<a class="chip" href="${link(k, 0)}" aria-pressed="${k === kind}">${label}</a>`)}</div>
+      <div class="card"><div class="card-head period-nav"><a class="btn small ghost" href="${link(kind, offset - 1)}" aria-label="Zeitraum davor">${icon('back')}</a><h2 style="text-align:center">${rep.range.label}${rep.range.partial ? html` <span class="muted small">(läuft)</span>` : ''}</h2>${offset < 0 ? html`<a class="btn small ghost" href="${link(kind, offset + 1)}" aria-label="Zeitraum danach" style="transform:scaleX(-1)">${icon('back')}</a>` : html`<span style="width:40px"></span>`}</div>
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-label">Trainingstage</span><span class="kpi-value">${fmt(rep.counts.trainingDays)}</span></div>
+          <div class="kpi"><span class="kpi-label">Schwimmen / Kraft</span><span class="kpi-value">${fmt(rep.counts.swims)} / ${fmt(rep.counts.strength)}</span></div>
+          <div class="kpi"><span class="kpi-label">Wettkämpfe</span><span class="kpi-value">${fmt(rep.counts.races)}</span></div>
+          <div class="kpi"><span class="kpi-label">Tests</span><span class="kpi-value">${fmt(rep.counts.tests)}</span></div>
+        </div>
+        ${rep.highlights.length ? html`<h3>Das Wichtigste</h3><ul class="small highlights">${rep.highlights.map((h) => html`<li class="${h.tone}">${h.text}</li>`)}</ul>` : html`<p class="muted small">In diesem Zeitraum gibt es noch kaum Daten.</p>`}
+      </div>
+      ${rep.sections.map((sec) => html`<div class="card"><h2>${sec.title}</h2><div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">davor</th><th class="num">jetzt</th><th class="num"></th></tr></thead>
+        <tbody>${sec.rows.map((r) => html`<tr><td style="min-width:0">${r.label}<div class="muted tiny">${r.agg === 'sum' ? 'Summe' : r.agg === 'last' ? 'letzter Wert' : 'Ø'}${r.unit ? ` · ${r.unit}` : ''}</div></td><td class="num">${val(r, r.previous)}</td><td class="num">${val(r, r.current)}</td><td class="num">${verdictBadge(r)}${isNum(r.pct) && r.verdict !== 'same' ? html`<div class="muted tiny">${r.pct > 0 ? '+' : '−'}${fmt(Math.abs(r.pct))} %</div>` : ''}</td></tr>`)}</tbody></table></div></div>`)}
+      ${rep.races.length ? html`<div class="card"><h2>Wettkämpfe</h2><ul class="list">${rep.races.map((r) => html`<li class="list-item"><div class="li-main"><div class="li-title">${r.event}</div><div class="li-sub">${formatDate(r.date)}${r.competition ? ` · ${r.competition}` : ''}</div></div><div class="li-value">${fmt(r.timeSeconds, 2)} s${r.isPB ? html` <span class="badge good">PB</span>` : r.isSB ? html` <span class="badge accent">SB</span>` : ''}</div></li>`)}</ul></div>` : ''}
+      <div class="card">${noteList(rep.notes)}<a class="btn small" href="#/coach/ai">Bericht für deine KI erstellen</a></div>
+      <div class="card"><details><summary>Weitere Berichte: 8-Wochen-Verlauf & Gesamtbild</summary>
+        <h3>8-Wochen-Verlauf</h3>${noteList(l.observations)}${l.recommendations?.length ? noteList(l.recommendations.map((x) => x.title), 'Hinweise') : ''}
+        <h3>Gesamtbild (30 Tage)</h3><div class="metrics">${metric('Schwimmeinheiten', fmt(a.dataCoverage.swimSessions))}${metric('Krafteinheiten', fmt(a.dataCoverage.strengthWorkouts))}${metric('Mahlzeiten', fmt(a.dataCoverage.meals))}${metric('Messwerte', fmt(a.dataCoverage.measurements))}</div>
+        ${noteList(a.observations)}</details></div>`
   };
 }
 

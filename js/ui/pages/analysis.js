@@ -5,21 +5,22 @@ import { fmt, fmtSwimTime, isNum, groupBy, localeCompare, normalizeEvent } from 
 import { formatDate, lastDays, toDate } from '../../core/dates.js';
 import { STROKES, INTENSITIES, RESULT_TYPES } from '../../core/model.js';
 import { trainingPeriodComparison, trainingPerformance, swimTrainingQuality } from '../../core/analytics/training.js';
-import { performanceInsights, strengthLabel, EXPLORER_METRICS, performanceExplorer, pairSeries } from '../../core/analytics/insights.js';
+import { strengthLabel, EXPLORER_METRICS, performanceExplorer, pairSeries } from '../../core/analytics/insights.js';
 import { racePerformance, sprintPerformance, competitionPreparation } from '../../core/analytics/race.js';
 import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
 import { dashboard, strengthTab, zonesTab, recoveryTab, cssCard } from './analysisTabs.js';
 import { energyTab } from './energyTab.js';
+import { patternsTab, profileTab, forecastTab, anomalyCard } from './patternsView.js';
 
 const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/energy', 'Energie']];
 // Second level inside a tab; the tab stays highlighted.
 const SUB = {
   zones: [['#/analysis/zones', 'Herzfrequenzzonen'], ['#/analysis/races', 'Schwimmzeiten']],
   energy: [['#/analysis/energy', 'Energiebilanz'], ['#/analysis/nutrition', 'Ernährung & Leistung']],
-  more: [['#/analysis/explorer', 'Explorer'], ['#/analysis/correlations', 'Zusammenhänge']]
+  more: [['#/analysis/profile', 'Dein Profil'], ['#/analysis/correlations', 'Zusammenhänge'], ['#/analysis/forecast', 'Prognose'], ['#/analysis/explorer', 'Explorer']]
 };
-const PARENT = { races: 'zones', nutrition: 'energy', explorer: '', correlations: '' };
+const PARENT = { races: 'zones', nutrition: 'energy', explorer: '', correlations: '', profile: '', forecast: '' };
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 
 function rangeChips(base, days, extra = '') {
@@ -28,11 +29,11 @@ function rangeChips(base, days, extra = '') {
 
 export function renderAnalysis(view, ctx) {
   const tab = ctx.params.tab || '';
-  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations, races: swimTab, nutrition, energy: energyTab }[tab] || overviewTab;
+  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab, races: swimTab, nutrition, energy: energyTab }[tab] || overviewTab;
   const body = fn(ctx);
   const parent = tab in PARENT ? PARENT[tab] : tab;
   const current = `#/analysis${parent ? `/${parent}` : ''}`;
-  const sub = SUB[parent] || (tab === 'explorer' || tab === 'correlations' ? SUB.more : null);
+  const sub = SUB[parent] || (['explorer', 'correlations', 'profile', 'forecast'].includes(tab) ? SUB.more : null);
   view.innerHTML = String(html`${topbar('Analyse')}${demoBanner(ctx.repo)}${segmented(TABS, current)}${sub ? subTabs(sub, `#/analysis/${tab}`) : ''}${body.html}`);
   body.bind?.(view);
 }
@@ -47,7 +48,8 @@ function overviewTab(ctx) {
       <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
       ${noteList(cmp.notes)}
     </div>
-    <div class="card"><h2>Mehr Auswertungen</h2><div class="btn-row"><a class="btn small" href="#/analysis/explorer">Explorer (eigene Kennzahlen)</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a><a class="btn small" href="#/coach/reports">Wochen- & Monatsberichte</a></div></div>` };
+    ${anomalyCard(ctx.repo.snapshot())}
+    <div class="card"><h2>Mehr Auswertungen</h2><div class="btn-row"><a class="btn small" href="#/analysis/profile">Dein Profil</a><a class="btn small" href="#/analysis/correlations">Zusammenhänge</a><a class="btn small" href="#/analysis/forecast">Prognose</a><a class="btn small" href="#/coach/reports">Berichte</a><a class="btn small" href="#/analysis/explorer">Explorer</a></div></div>` };
 }
 
 function swimTab(ctx) {
@@ -120,24 +122,6 @@ function explorer({ repo, params }) {
 }
 
 // ---------- Correlations ----------
-function correlations({ repo, params }) {
-  const days = Number(params.query.days || 90);
-  const ins = performanceInsights(repo.snapshot(), lastDays(days));
-  return {
-    html: html`
-      ${rangeChips('#/analysis/correlations', days)}
-      <div class="banner-strip">${icon('info')}<div class="grow small"><strong>Korrelation ≠ Kausalität.</strong> Die Zusammenhänge sind explorativ: Sie zeigen, ob sich zwei Größen an denselben Tagen gemeinsam verändert haben – nicht, dass eine die andere verursacht. Angezeigt wird nur, was mindestens 5 Wertepaare hat.</div></div>
-      <div class="card"><h2>${ins.headline}</h2><p class="muted small">${ins.dataCoverageDays} Tage mit Daten, davon ${ins.trainingDays} Trainingstage.</p></div>
-      ${ins.correlations.map((c) => html`<div class="card"><div class="card-head"><h2>${c.title}</h2><span class="badge ${c.direction === 'neutral' ? '' : 'accent'}">r = ${fmt(c.coefficient, 2)} · n = ${c.sampleCount}</span></div>
-        <p class="small muted">${c.explanation}</p>
-        <p class="small">${c.direction === 'positive' ? 'Gleichläufig' : c.direction === 'negative' ? 'Gegenläufig' : 'Kein klarer gemeinsamer Verlauf'} · Stärke: ${strengthLabel(c.coefficient)}</p>
-        ${chart({ type: 'scatter', trend: true, series: [{ name: c.title, slot: 0, points: c.pairs.map((p) => ({ x: p[0], y: p[1] })) }], xLabel: c.axes[0], yLabel: c.axes[1], pointLabel: 'Tag', height: 200 })}
-      </div>`)}
-      ${ins.suppressed.length ? html`<div class="card"><h2>Zu wenige Daten</h2><ul class="list">${ins.suppressed.map((s) => html`<li class="list-item"><div class="li-main"><div class="li-title">${s.title}</div><div class="li-sub">${s.sampleCount} von mindestens 5 Wertepaaren</div></div></li>`)}</ul></div>` : ''}
-      <div class="card">${noteList(ins.limitations, 'Grenzen')}</div>`
-  };
-}
-
 // ---------- Races ----------
 function races({ repo, params }) {
   const data = repo.snapshot();

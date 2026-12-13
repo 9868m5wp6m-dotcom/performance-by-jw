@@ -152,7 +152,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- Segmented / tabs / chips ---------- */
 .segmented { display: flex; gap: 4px; padding: 4px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; overflow-x: auto; scrollbar-width: none; margin-bottom: 14px; }
 .segmented::-webkit-scrollbar { display: none; }
-.segmented a, .segmented button { flex: 1 0 auto; padding: 8px 8px; border-radius: 9px; color: var(--text-secondary); font-weight: 650; font-size: 0.88rem; text-align: center; background: none; border: 0; cursor: pointer; min-height: 38px; white-space: nowrap; letter-spacing: -0.01em; }
+.segmented a, .segmented button { flex: 1 0 auto; padding: 8px 6px; border-radius: 9px; color: var(--text-secondary); font-weight: 650; font-size: 0.84rem; text-align: center; background: none; border: 0; cursor: pointer; min-height: 38px; white-space: nowrap; letter-spacing: -0.01em; }
 .segmented [aria-current="page"], .segmented [aria-pressed="true"] { background: var(--surface-3); color: var(--text-primary); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 12px; min-height: 38px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
@@ -403,3 +403,19 @@ ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
 
 details.lifestyle { display: grid; gap: 12px; }
 details.lifestyle[open] { padding-bottom: 4px; }
+
+/* ---------- Zusammenhänge ---------- */
+details.finding { border-top: 1px solid var(--border); }
+details.finding:first-of-type { border-top: 0; }
+details.finding > summary { display: grid; gap: 6px; padding: 12px 0; color: var(--text-primary); font-weight: 500; font-size: 0.9rem; line-height: 1.4; }
+details.finding > summary::before { display: none; }
+.finding-meta { display: flex; align-items: center; gap: 8px; }
+.finding-body { padding-bottom: 12px; }
+
+.period-nav { align-items: center; }
+.period-nav h2 { flex: 1; margin: 0; font-size: 1rem; }
+ul.highlights { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+ul.highlights li { padding-left: 14px; position: relative; }
+ul.highlights li::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary, #888); }
+ul.highlights li.good::before { background: #4fd164; }
+ul.highlights li.warn::before { background: #fbc24a; }
