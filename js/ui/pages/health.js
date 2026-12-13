@@ -43,10 +43,10 @@ export function renderHealth(view, { repo, params, rerender }) {
     </section>
 
     <section class="section"><details ${last ? '' : 'open'}><summary><h2 style="display:inline">Kurzbefehl einrichten (einmalig, ca. 10 Min.)</h2></summary>
-      <p class="small muted">Voraussetzung: Foodvisor schreibt in Apple Health (Foodvisor → Einstellungen → Apple Health / Health-App → Teilen → Apps → Foodvisor: Ernährung erlauben).</p>
+      <p class="small muted">Voraussetzung: Foodvisor schreibt in Apple Health. Prüfen: Health-App → oben rechts auf dein <strong>Profilbild</strong> → <strong>Apps</strong> (unter Datenschutz) → <strong>Foodvisor</strong> → Schreibrechte für Energie, Protein, Kohlenhydrate, Fett an. Alternativ: Einstellungen → Apps → Health → Datenzugriff & Geräte → Foodvisor. Ob Daten ankommen, siehst du unter Health → <strong>Entdecken</strong> → Ernährung → Protein.</p>
       <ol class="steps small">
         <li>App <strong>Kurzbefehle</strong> öffnen → <strong>+</strong> → Name „PBJW Health“.</li>
-        <li>Aktion <strong>„Health-Messungen suchen“</strong> hinzufügen (in der Suche „Health“ eingeben; englisch „Find Health Samples“).<br>
+        <li>Aktion zum <strong>Suchen von Health-Daten</strong> hinzufügen: in der Aktionssuche „Health“ eingeben und die Aktion mit „… suchen“ wählen (englisch „Find Health Samples“; der deutsche Name hängt von der iOS-Version ab).<br>
           Typ: <strong>Nahrungsenergie</strong> · Filter <strong>Startdatum</strong> „in den letzten <strong>7</strong> Tagen“ · falls angeboten <strong>Gruppieren nach: Tag</strong>.</li>
         <li>Aktion <strong>„Mit jedem wiederholen“</strong> (Repeat with Each) direkt darunter.</li>
         <li>In die Wiederholung die Aktion <strong>„Text“</strong> legen und so füllen – die blauen Felder über „Variable auswählen → Wiederholungsobjekt“ und dann die Eigenschaft wählen:<br>
