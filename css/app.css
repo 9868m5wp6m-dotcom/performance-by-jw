@@ -490,3 +490,22 @@ ul.highlights li { padding-left: 14px; position: relative; }
 ul.highlights li::before { content: ''; position: absolute; left: 0; top: 0.5em; width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary, #888); }
 ul.highlights li.good::before { background: #4fd164; }
 ul.highlights li.warn::before { background: #fbc24a; }
+
+/* ---------- Körper & Messwerte (v2.9) ---------- */
+.weight-hero { display: flex; align-items: baseline; gap: 6px; margin: 4px 0 2px; }
+.weight-now { font-size: 3rem; font-weight: 780; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.weight-unit { font-size: 1.1rem; font-weight: 650; color: var(--text-secondary); }
+.ms-day { padding-top: 10px; padding-bottom: 4px; }
+.ms-day-head { margin: 0 0 2px; font-size: 0.82rem; color: var(--text-secondary); font-weight: 650; }
+.ms-row { display: flex; align-items: center; }
+.ms-row > .list-item { flex: 1; min-width: 0; }
+.ms-row:not(:last-child) > .list-item { border-bottom: 1px solid var(--border); }
+.ms-row:last-child > .list-item { border-bottom: 0; }
+.ms-pick { display: none; padding: 0 10px 0 2px; }
+.ms-pick input { width: 22px; height: 22px; accent-color: var(--accent); }
+.ms-selecting .ms-pick { display: flex; }
+.ms-selecting .ms-row .ic:last-child { visibility: hidden; }
+.ms-bar { position: sticky; bottom: calc(var(--nav-h) + var(--safe-b) + 10px); z-index: 5; display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+.ms-bar[hidden] { display: none; }
+.ms-bar > span { flex: 1; font-weight: 650; font-size: 0.9rem; white-space: nowrap; }
+@media (min-width: 900px) { .ms-bar { bottom: 16px; } }

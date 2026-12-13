@@ -10,10 +10,11 @@ import { racePerformance, sprintPerformance, competitionPreparation } from '../.
 import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
 import { dashboard, strengthTab, zonesTab, recoveryTab, cssCard } from './analysisTabs.js';
+import { bodyTab } from './bodyTab.js';
 import { energyTab } from './energyTab.js';
 import { patternsTab, profileTab, forecastTab, anomalyCard } from './patternsView.js';
 
-const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/energy', 'Energie']];
+const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/energy', 'Energie'], ['#/analysis/body', 'Körper']];
 // Second level inside a tab; the tab stays highlighted.
 const SUB = {
   zones: [['#/analysis/zones', 'Herzfrequenzzonen'], ['#/analysis/races', 'Schwimmzeiten']],
@@ -29,7 +30,7 @@ function rangeChips(base, days, extra = '') {
 
 export function renderAnalysis(view, ctx) {
   const tab = ctx.params.tab || '';
-  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab, races: swimTab, nutrition, energy: energyTab }[tab] || overviewTab;
+  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab, races: swimTab, nutrition, energy: energyTab, body: bodyTab }[tab] || overviewTab;
   const body = fn(ctx);
   const parent = tab in PARENT ? PARENT[tab] : tab;
   const current = `#/analysis${parent ? `/${parent}` : ''}`;

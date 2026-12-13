@@ -37,7 +37,7 @@ export function renderRecovery(view, { repo, params }) {
         { name: 'Schlafqualität', points: checks.map((c) => ({ x: c.date, y: c.sleepQuality })) }
       ], yUnit: '/10', ariaLabel: 'Verlauf subjektiver Check-in-Werte' })}
     </div>` : ''}
-    <div class="card"><h2>Messwerte</h2>
+    <div class="card"><div class="card-head"><h2>Messwerte</h2><a class="small" href="#/measurements?group=recovery&back=%23%2Frecovery">Bearbeiten ${icon('chevron', { size: 12 })}</a></div>
       ${kinds.length ? html`<div class="metrics">${kinds.map((k) => { const m = latest(k); return metric(MEASUREMENT_KINDS[k].label, fmt(m.value, k === 'sleepDuration' || k === 'respiratoryRate' ? 1 : 0), { unit: MEASUREMENT_KINDS[k].unit, est: m.isEstimate, sub: `${formatDate(m.measuredAt)} · ${ORIGIN_LABELS[m.origin] || m.origin}` }); })}</div>`
         : html`<p class="muted small">Keine HRV-, Recovery-, Ruhepuls- oder Schlafwerte im Zeitraum. Du kannst sie manuell eintragen oder einen WHOOP-CSV-Export importieren.</p><div class="btn-row"><a class="btn small" href="#/measurement/new?kind=hrv">Manuell eintragen</a><a class="btn small" href="#/profile/import">CSV importieren</a></div>`}
     </div>
@@ -98,12 +98,13 @@ export function renderMeasurementEditor(view, { repo, params }) {
   if (params.id && !existing) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/home' })}<div class="card">Messwert nicht gefunden.</div>`); return; }
   const kind = existing?.kind || params.query.kind || 'hrv';
   const m = existing ? structuredClone(existing) : { id: null, kind, value: null, unit: MEASUREMENT_KINDS[kind]?.unit || '', measuredAt: iso(new Date()), origin: 'manual', externalID: null, isEstimate: false };
-  const back = MEASUREMENT_KINDS[m.kind]?.group === 'body' ? '#/body' : '#/recovery';
+  const groupHome = (k) => (MEASUREMENT_KINDS[k]?.group === 'body' ? '#/analysis/body' : '#/recovery');
+  const back = backTo(params, groupHome(m.kind));
   const d = toDate(m.measuredAt);
   view.innerHTML = String(html`
     ${topbar(existing ? MEASUREMENT_KINDS[m.kind].label : 'Messwert erfassen', { back })}
     <form class="card form" id="m-form" novalidate>
-      ${existing && m.origin !== 'manual' ? html`<div class="banner-strip">${icon('info')}<div class="grow small">Importiert aus ${ORIGIN_LABELS[m.origin] || m.origin}${m.isEstimate ? ' (von der Quelle geschätzt)' : ''}. Änderungen markieren den Wert nicht als manuell.</div></div>` : ''}
+      ${existing && m.origin !== 'manual' ? html`<div class="banner-strip">${icon('info')}<div class="grow small">Importiert aus ${ORIGIN_LABELS[m.origin] || m.origin}${m.isEstimate ? ' (von der Quelle geschätzt)' : ''}. Deine Korrektur bleibt erhalten und wird bei späteren Synchronisationen nicht überschrieben.</div></div>` : ''}
       ${select({ label: 'Messwert', name: 'kind', value: m.kind, options: Object.entries(MEASUREMENT_KINDS).map(([k, x]) => [k, `${x.label}${x.unit ? ` (${x.unit})` : ''}`]) })}
       ${input({ label: 'Wert', name: 'value', value: isNum(m.value) ? String(m.value).replace('.', ',') : '', type: 'decimal', required: true })}
       <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(m.measuredAt), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, required: true })}</div>
@@ -115,9 +116,11 @@ export function renderMeasurementEditor(view, { repo, params }) {
     try {
       const v = formValues(form);
       const rec = { ...m, id: m.id || undefined, kind: v.kind, unit: MEASUREMENT_KINDS[v.kind].unit, value: readNumber(v.value, { field: 'value', label: 'Wert', required: true }), measuredAt: iso(readDate(v.date, v.time)) };
+      // A corrected imported value is protected from being overwritten by a later sync.
+      if (existing && m.origin !== 'manual') rec.editedByUser = true;
       await repo.save('measurements', rec);
       toast('Messwert gespeichert.');
-      location.hash = MEASUREMENT_KINDS[rec.kind].group === 'body' ? '#/body' : '#/recovery';
+      location.hash = backTo(params, groupHome(rec.kind));
     } catch (err) { showError(form, err); }
   });
   bindDelete(view, '#delete', { repo, collection: 'measurements', id: m.id, what: 'Messwert', back });

@@ -157,7 +157,7 @@ export async function syncWhoop(repo, { days } = {}) {
     if (pending.length) approved = (await repo.approveImports(pending)).approved;
     // Values of days that were still running at the last sync (e.g. today's strain) are refreshed.
     const byExt = new Map(repo.data.measurements.filter((m) => m.origin === 'whoop' && m.externalID).map((m) => [m.externalID, m]));
-    const changed = samples.map((x) => { const old = byExt.get(x.externalID); return old && old.value !== x.value ? { ...old, value: x.value, measuredAt: x.measuredAt } : null; }).filter(Boolean);
+    const changed = samples.map((x) => { const old = byExt.get(x.externalID); return old && !old.editedByUser && old.value !== x.value ? { ...old, value: x.value, measuredAt: x.measuredAt } : null; }).filter(Boolean);
     if (changed.length) { await repo.saveMany('measurements', changed); updated = changed.length; }
   }
   save({ lastSyncAt: iso(end), ...(backfill || days >= 90 ? { backfillVersion: BACKFILL_VERSION } : {}), lastResult: { at: iso(end), workouts: activities, workoutsMissing: !workouts, fetched: samples.length, queued: auto ? 0 : staged.queuedForReview, approved, updated, duplicates: staged.duplicates, errors: errors.length, days: span || null } });

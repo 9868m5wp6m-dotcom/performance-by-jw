@@ -4,7 +4,7 @@ import { chart } from '../charts.js';
 import { fmt, isNum, mean, uuid, fmtSwimTime, parseSwimTime } from '../../core/util.js';
 import { lastDays, toDate, addDays, dayKey, formatShortDate, inRange, iso, fromDateInput } from '../../core/dates.js';
 import { MEASUREMENT_KINDS, epley } from '../../core/model.js';
-import { strengthDashboard, liftTrend, KEY_FIGURES, LIFTS, MANUAL_LIFTS, STRENGTH_PERIODS } from '../../core/analytics/strength.js';
+import { strengthDashboard, bodyWeightAt, liftTrend, KEY_FIGURES, LIFTS, MANUAL_LIFTS, STRENGTH_PERIODS } from '../../core/analytics/strength.js';
 import { weeklyZones, intensityDistribution, zonesBySport, planWeekFor, zoneTargetCheck, KIND_LABELS, ZONES } from '../../core/analytics/zones.js';
 import { vbtPerformance } from '../../core/analytics/vbt.js';
 import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin, recommendationBlock, zoneGuideBlock } from '../zonesView.js';
@@ -124,7 +124,7 @@ export function strengthTab({ repo, params }) {
           <div class="field"><label for="mm-date">Datum</label><input class="input" id="mm-date" name="date" type="date" value="${today}" max="${today}"></div>
           <button class="btn primary block" type="submit">${icon('plus')} Wert eintragen</button>
         </form>
-        ${entries.length ? html`<ul class="list" style="margin-top:12px">${entries.map((e) => html`<li class="list-item"><div class="li-main"><div class="li-title">${LIFTS[e.lift].label}</div><div class="li-sub">${formatShortDate(e.date)}${e.reps > 1 ? ` · ${e.reps} Wdh. → ≈ ${fmt(epley(e.weightKg + (LIFTS[e.lift].bodyweight ? (isNum(sd.bodyWeight) ? sd.bodyWeight : 0) : 0), e.reps), 1)} kg 1RM` : ''}</div></div>
+        ${entries.length ? html`<ul class="list" style="margin-top:12px">${entries.map((e) => html`<li class="list-item"><div class="li-main"><div class="li-title">${LIFTS[e.lift].label}</div><div class="li-sub">${formatShortDate(e.date)}${e.reps > 1 ? ` · ${e.reps} Wdh. → ≈ ${fmt(epley(e.weightKg + (LIFTS[e.lift].bodyweight ? (bodyWeightAt(data.measurements, e.date) ?? 0) : 0), e.reps), 1)} kg 1RM` : ''}</div></div>
           <div class="li-value">${LIFTS[e.lift].bodyweight ? '+' : ''}${fmt(e.weightKg, 1)} kg${e.reps > 1 ? ` × ${e.reps}` : ''}</div><button class="icon-btn" data-mm-del="${e.id}" aria-label="Wert löschen">${icon('trash')}</button></li>`)}</ul>` : html`<p class="muted small" style="margin-top:8px">Noch keine eigenen Werte.</p>`}
       </div>
       ${sel ? html`<div class="card"><h2>Verlauf: ${LIFTS[sel].label}</h2>
@@ -247,7 +247,7 @@ export function recoveryTab({ repo, params }) {
   const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now });
   return {
     html: html`
-      <div class="chips" style="margin-bottom:12px">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>
+      <div class="chips" style="margin-bottom:12px">${[30, 90, 180].map((d) => html`<a class="chip" href="#/analysis/recovery?days=${d}" aria-pressed="${d === days}">${d} Tage</a>`)}<a class="chip" href="#/measurements?group=recovery&back=${encodeURIComponent(`#/analysis/recovery${days !== 30 ? `?days=${days}` : ''}`)}">${icon('edit')}Werte bearbeiten</a></div>
       <div class="card"><h2>HRV im Verhältnis zu deinem Normalbereich</h2>
         ${hv.enough ? html`<p class="state"><i class="band-dot ${hv.status === 'below' ? 'band-high' : 'band-low'}"></i>Ø 7 Tage ${fmt(hv.rolling)} ms – ${hv.label}</p>
           <p class="small muted" style="margin:4px 0 0">Normalbereich ${fmt(hv.low)}–${fmt(hv.high)} ms (deine letzten ${hv.days} Messtage) · Schwankung (CV) ${fmt(hv.cv, 1)} %</p>

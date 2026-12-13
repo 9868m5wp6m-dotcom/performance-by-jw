@@ -10,7 +10,7 @@
 // - Acute:chronic workload ratio (7 d vs. 28 d) as a load-change flag (0.8–1.3 often used; debated).
 // Benchmarks shown in the app are rough orientation ranges for trained adults, not study cut-offs.
 import { sum, mean, isNum, groupBy } from '../util.js';
-import { toDate, addDays, startOfDay, inRange, startOfWeek } from '../dates.js';
+import { toDate, addDays, startOfDay, inRange, startOfWeek, endOfDay } from '../dates.js';
 import { epley } from '../model.js';
 
 // ---------- Exercise catalogue ----------
@@ -56,14 +56,19 @@ export function classifyExercise(name) {
 // ---------- Helpers ----------
 const working = (s) => s.completed && s.setType !== 'warmup';
 
-/** Body weight closest in time (±21 days) to a date, from measurements; fallback = latest. */
+/**
+ * Body weight valid on a given day: the last weight entered up to the end of that day.
+ * A later weigh-in never changes earlier days. Before the very first weigh-in the first known
+ * weight is used (otherwise old workouts would have no relative values at all).
+ */
 export function bodyWeightAt(measurements, date) {
-  const t = toDate(date).getTime();
-  const bw = (measurements || []).filter((m) => m.kind === 'bodyWeight' && isNum(m.value));
+  const end = endOfDay(toDate(date)).getTime();
+  const bw = (measurements || []).filter((m) => m.kind === 'bodyWeight' && isNum(m.value))
+    .map((m) => ({ t: toDate(m.measuredAt).getTime(), v: m.value })).sort((a, b) => a.t - b.t);
   if (!bw.length) return null;
-  let best = null; let gap = Infinity;
-  for (const m of bw) { const g = Math.abs(toDate(m.measuredAt).getTime() - t); if (g < gap) { gap = g; best = m; } }
-  return gap <= 21 * 86_400_000 ? best.value : bw.sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0].value;
+  let found = null;
+  for (const w of bw) { if (w.t <= end) found = w; else break; }
+  return (found || bw[0]).v;
 }
 
 /** Estimated 1RM of a set. Body-weight lifts: (body mass + added load). Sets > 12 reps are ignored. */

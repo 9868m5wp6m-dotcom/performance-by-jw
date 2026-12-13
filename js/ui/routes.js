@@ -8,7 +8,8 @@ import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.j
 import { renderTests, renderTestEditor } from './pages/diagnostics.js';
 import { renderRecovery, renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
 import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrition.js';
-import { renderBody, renderBodyEntry } from './pages/body.js';
+import { renderBodyEntry } from './pages/body.js';
+import { renderMeasurements } from './pages/measurements.js';
 import { renderAnalysis } from './pages/analysis.js';
 import { renderCoach } from './pages/coach.js';
 import { renderAIReport } from './pages/aiReport.js';
@@ -66,10 +67,11 @@ export const routes = [
   r('/nutrition/meal/new', 'home', 'Mahlzeit', renderMealEditor),
   r(`/nutrition/meal/${ID}`, 'home', 'Mahlzeit', renderMealEditor),
   r('/nutrition/targets', 'home', 'Ernährungsziel', renderTargets),
-  r('/body', 'home', 'Körper', renderBody),
+  r('/body', 'analysis', 'Körper', (view, ctx) => renderAnalysis(view, { ...ctx, params: { ...ctx.params, tab: 'body' } })),
+  r('/measurements', 'profile', 'Messwerte', renderMeasurements),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
-  r('/analysis/(?<tab>explorer|correlations|profile|forecast|races|nutrition|strength|zones|recovery|energy)', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>explorer|correlations|profile|forecast|races|nutrition|strength|zones|recovery|energy|body)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
   r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),

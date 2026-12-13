@@ -15,7 +15,7 @@ import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '2.8.0';
+export const APP_VERSION = '2.9.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -122,7 +122,7 @@ export function renderData(view, { repo, rerender }) {
       <div class="table-wrap"><table><tbody>${counts.map(([c, n]) => html`<tr><td>${COLLECTION_LABELS[c]}</td><td class="num">${fmt(n)}</td></tr>`)}</tbody></table></div>
       <dl class="kv" id="storage" style="margin-top:12px"><dt>Speicher</dt><dd>wird ermittelt …</dd></dl>
       <p class="note">Die Daten liegen in IndexedDB dieses Browsers auf diesem Gerät. Ein anderer Browser oder ein anderes Gerät sieht sie nicht. Löschen der Websitedaten entfernt sie.</p>
-      <button class="btn small" id="persist" type="button">Dauerhaften Speicher anfragen</button>
+      <div class="btn-row"><a class="btn small" href="#/measurements">${icon('edit')}Messwerte ansehen & korrigieren</a><button class="btn small" id="persist" type="button">Dauerhaften Speicher anfragen</button></div>
     </div>
     <div class="card"><h2>${icon('download')} Sicherung exportieren</h2>
       <p class="muted small">Eine JSON-Datei mit allen Daten und Einstellungen. Bewahre sie z. B. in deinem Cloud-Ordner oder auf einem anderen Gerät auf.${last ? ` Letzte Sicherungsdatei: ${formatDateTime(last)}.` : ''}</p>

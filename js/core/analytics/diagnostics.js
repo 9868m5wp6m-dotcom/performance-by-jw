@@ -4,7 +4,7 @@
 import { isNum, parseNumber, parseSwimTime } from '../util.js';
 import { toDate } from '../dates.js';
 import { PARAMETERS } from '../catalog.js';
-import { LIFTS, MANUAL_LIFTS } from './strength.js';
+import { LIFTS, MANUAL_LIFTS, bodyWeightAt as strengthBodyWeightAt } from './strength.js';
 
 const f = (key, label, extra = {}) => ({ key, label, kind: 'number', ...extra });
 
@@ -273,12 +273,9 @@ export function lactateResults(steps, mode = 'swim') {
   return out;
 }
 
-/** Latest body weight on or before a date. */
+/** Body weight valid on that day (same rule as relative strength: last weight up to that day). */
 export function bodyWeightAt(data, date) {
-  const t = toDate(date);
-  const w = (data.measurements || []).filter((m) => m.kind === 'bodyWeight' && isNum(m.value) && toDate(m.measuredAt) <= t)
-    .sort((a, b) => toDate(a.measuredAt) - toDate(b.measuredAt)).pop();
-  return w ? w.value : null;
+  return strengthBodyWeightAt(data.measurements, date);
 }
 
 /** Builds the stored values of a test: entered values (mapped to parameters) + computed ones. */

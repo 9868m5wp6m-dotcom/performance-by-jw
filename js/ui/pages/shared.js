@@ -7,7 +7,8 @@ import { daysBetween } from '../../core/dates.js';
 import { sportLabel } from '../../core/import/whoop.js';
 
 /** Back/after-save target: pages opened from the home screen's quick actions return home. */
-export const backTo = (params, fallback) => (params?.query?.from === 'home' ? '#/home' : fallback);
+/** Where "back" leads: an explicit ?back=#/… wins, ?from=home → Home, else the fallback. */
+export const backTo = (params, fallback) => (String(params?.query?.back || '').startsWith('#/') ? params.query.back : params?.query?.from === 'home' ? '#/home' : fallback);
 
 export function demoBanner(repo) {
   if (repo.mode !== 'demo') return '';
