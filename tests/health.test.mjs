@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseHealthExport, planHealthImport, classify, dayTotalMeal } from '../js/core/import/health.js';
+import { parseHealthExport, planHealthImport, classify, dayTotalMeal, mergeWithBuffer } from '../js/core/import/health.js';
 import { validateMeal, validateMeasurement } from '../js/core/model.js';
 import { dueReminders } from '../js/ui/pages/home.js';
 
@@ -94,6 +94,19 @@ test('values as Shortcuts prints them: thousands dots, value with unit, comma de
   assert.equal(p.nutrition[0].energy, 2140);
   assert.equal(p.nutrition[0].protein, 142.5);
   assert.equal(p.nutrition[1].energy, 1234.5);
+});
+
+test('separate pastes (calories, then protein) are merged into one day', () => {
+  const now = new Date('2026-12-13T12:00:00');
+  const a = mergeWithBuffer(parseHealthExport('Nahrungsenergie;12.12.2026;2140;kcal\nNahrungsenergie;13.12.2026;800;kcal'), {}, now);
+  assert.equal(planHealthImport(a.parsed, { meals: [] }, { cutOldest: false }).meals.length, 0);
+  const b = mergeWithBuffer(parseHealthExport('Protein;12.12.2026;140;g\nProtein;13.12.2026;50;g'), a.buffer, now);
+  const plan = planHealthImport(b.parsed, { meals: [] }, { cutOldest: false });
+  assert.deepEqual(plan.meals.map((m) => [m.externalID.slice(-10), m.calories, m.proteinGrams]), [['2026-12-12', 2140, 140], ['2026-12-13', 800, 50]]);
+  // Later calories paste: today grew, oldest (cut-off) day keeps its full value
+  const c = mergeWithBuffer(parseHealthExport('Nahrungsenergie;12.12.2026;300;kcal\nNahrungsenergie;13.12.2026;1900;kcal'), b.buffer, now);
+  assert.equal(c.buffer['2026-12-12'].energy, 2140);
+  assert.equal(c.buffer['2026-12-13'].energy, 1900);
 });
 
 test('reminders: backup weekly, stale weight, Health import', () => {

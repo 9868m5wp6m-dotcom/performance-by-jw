@@ -92,6 +92,32 @@ export function parseHealthExport(text) {
   return { nutrition, weights: weights.sort((a, b) => a.at - b.at), report };
 }
 
+const KINDS = ['energy', 'protein', 'carbs', 'fat', 'fiber'];
+
+/**
+ * Merges a paste with values from earlier pastes (per day and quantity), so several separate Shortcuts
+ * (e.g. one for calories, one for protein) add up to one complete day. Each paste carries the full day sum
+ * of its quantities, so a newer value replaces an older one. The oldest day of a multi-day paste is usually
+ * cut off mid-day: it only fills quantities that are still missing.
+ * Returns the merged days of this paste and the new buffer (last 21 days).
+ */
+export function mergeWithBuffer(parsed, buffer = {}, now = new Date()) {
+  const buf = JSON.parse(JSON.stringify(buffer || {}));
+  const multi = parsed.nutrition.length > 1;
+  parsed.nutrition.forEach((d, i) => {
+    const b = buf[d.day] || {};
+    for (const k of KINDS) if (d.has.has(k) && !(i === 0 && multi && Number.isFinite(b[k]))) b[k] = d[k];
+    buf[d.day] = b;
+  });
+  const keep = dayKey(new Date(now.getTime() - 21 * 86_400_000));
+  for (const k of Object.keys(buf)) if (k < keep) delete buf[k];
+  const nutrition = parsed.nutrition.map((d) => {
+    const b = buf[d.day]; const has = new Set(KINDS.filter((k) => Number.isFinite(b[k])));
+    return { day: d.day, energy: b.energy || 0, protein: b.protein || 0, carbs: b.carbs || 0, fat: b.fat || 0, fiber: b.fiber || 0, has };
+  });
+  return { parsed: { ...parsed, nutrition }, buffer: buf };
+}
+
 const round1 = (v) => Math.round(v * 10) / 10;
 
 /** One meal record per day ("Tagessumme Apple Health"), so the nutrition page and analytics work unchanged. */
@@ -114,17 +140,17 @@ export function dayTotalMeal(d) {
  *   written if that day has no total yet.
  * - Weight readings are de-duplicated by timestamp; readings within 2 min of an existing one are skipped.
  */
-export function planHealthImport(parsed, existing) {
+export function planHealthImport(parsed, existing, { cutOldest = true } = {}) {
   const meals = []; const measurements = []; const skipped = [];
   const prevMeals = new Map((existing.meals || []).filter((m) => m.origin === HEALTH_ORIGIN && m.externalID).map((m) => [m.externalID, m]));
   const manualDays = new Set((existing.meals || []).filter((m) => m.origin !== HEALTH_ORIGIN).map((m) => dayKey(m.date)));
   const days = parsed.nutrition;
   days.forEach((d, i) => {
-    if (!d.has.has('energy') || !d.has.has('protein')) { skipped.push(`${d.day}: Kalorien oder Protein fehlen`); return; }
+    if (!d.has.has('energy') || !d.has.has('protein')) { skipped.push(`${d.day}: wartet noch auf ${[!d.has.has('energy') && 'Kalorien', !d.has.has('protein') && 'Protein'].filter(Boolean).join(' und ')}`); return; }
     if (d.energy <= 0) return; // "Fehlende ausfüllen" in Kurzbefehle liefert 0 für Tage ohne Einträge – leerer Tag ≠ 0 kcal
     const meal = dayTotalMeal(d);
     const prev = prevMeals.get(meal.externalID);
-    if (i === 0 && days.length > 1 && prev) return;
+    if (cutOldest && i === 0 && days.length > 1 && prev) return;
     if (prev && prev.calories === meal.calories && prev.proteinGrams === meal.proteinGrams && prev.carbohydrateGrams === meal.carbohydrateGrams && prev.fatGrams === meal.fatGrams) return;
     meals.push({ ...meal, id: prev?.id || meal.id, manualSameDay: manualDays.has(d.day) });
   });

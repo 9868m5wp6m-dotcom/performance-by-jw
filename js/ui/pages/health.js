@@ -3,7 +3,7 @@
 import { html, icon, topbar, toast, readFile } from '../dom.js';
 import { fmt } from '../../core/util.js';
 import { iso, formatDateTime, formatDate, fromDayKey } from '../../core/dates.js';
-import { parseHealthExport, planHealthImport } from '../../core/import/health.js';
+import { parseHealthExport, planHealthImport, mergeWithBuffer } from '../../core/import/health.js';
 import { demoBanner, backTo } from './shared.js';
 
 export const EXAMPLE = 'Nahrungsenergie;2026-12-12T12:30:00+01:00;640;kcal\nProtein;2026-12-12T12:30:00+01:00;42,5;g\nGewicht;2026-12-12T07:10:00+01:00;78,4;kg';
@@ -12,11 +12,13 @@ export const EXAMPLE = 'Nahrungsenergie;2026-12-12T12:30:00+01:00;640;kcal\nProt
 export async function importHealthText(repo, text) {
   const parsed = parseHealthExport(text);
   if (!parsed.report.used) throw new Error(parsed.report.lines ? `Keine passenden Werte gefunden. ${parsed.report.problems[0] || ''}` : 'Kein Text gefunden – zuerst den Kurzbefehl ausführen.');
-  const plan = planHealthImport(parsed, repo.data);
+  const merged = mergeWithBuffer(parsed, repo.setting('healthBuffer'));
+  const plan = planHealthImport(merged.parsed, repo.data, { cutOldest: false });
+  await repo.saveSetting('healthBuffer', merged.buffer);
   const meals = plan.meals.map(({ manualSameDay, dayTotal, ...m }) => m);
   if (meals.length) await repo.saveMany('meals', meals);
   if (plan.measurements.length) await repo.saveMany('measurements', plan.measurements);
-  const result = { at: iso(new Date()), days: meals.length, weights: plan.measurements.length, skipped: plan.skipped, ignored: parsed.report.ignored, problems: parsed.report.problems, mixedDays: plan.meals.filter((m) => m.manualSameDay).map((m) => m.externalID.slice(-10)) };
+  const result = { at: iso(new Date()), days: meals.length, weights: plan.measurements.length, skipped: plan.skipped, kinds: [...new Set(parsed.nutrition.flatMap((d) => [...d.has]))], ignored: parsed.report.ignored, problems: parsed.report.problems, mixedDays: plan.meals.filter((m) => m.manualSameDay).map((m) => m.externalID.slice(-10)) };
   await repo.saveSetting('healthImport', result);
   return result;
 }
@@ -67,7 +69,9 @@ export function renderHealth(view, { repo, params, rerender }) {
     try {
       const text = await getText();
       const r = await importHealthText(repo, text);
-      toast(r.days || r.weights ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte übernommen.` : 'Apple Health: alles schon aktuell.', { ms: 5000 });
+      const got = { energy: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', fiber: 'Ballaststoffe' };
+      const recv = r.kinds.map((k) => got[k]).join(', ');
+      toast(r.days || r.weights ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte übernommen.` : r.skipped.length ? `${recv || 'Werte'} erhalten und gemerkt – ${r.skipped[0].split(': ')[1]}.` : 'Apple Health: alles schon aktuell.', { ms: 6000 });
     } catch (e) { toast(e.message, { error: true, ms: 7000 }); }
     rerender();
   };
