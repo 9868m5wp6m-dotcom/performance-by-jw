@@ -602,3 +602,7 @@ section[id] { scroll-margin-top: 12px; }
 .supp-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
 .supp-opt input:checked + span::before { content: '✓'; color: var(--accent-strong); }
 .supp-opt input:focus-visible + span { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.dose-edit { margin-top: 10px; }
+.dose-edit summary { font-size: 0.86rem; font-weight: 600; color: var(--accent-strong); cursor: pointer; }
+.dose-row + .dose-row { margin-top: 6px; }
+.dose-fields .field { min-width: 0; }

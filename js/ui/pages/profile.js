@@ -15,7 +15,7 @@ import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '2.15.0';
+export const APP_VERSION = '2.16.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -46,6 +46,7 @@ export function renderProfile(view, { repo }) {
     <h2 class="section-title">Einstellungen</h2>
     <div class="card"><ul class="list">
       ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
+      ${item('#/profile/supplements', 'list', 'Meine Nahrungsergänzung', Object.keys(repo.setting('supplementDoses') || {}).length ? `${Object.keys(repo.setting('supplementDoses')).length} Standarddosen festgelegt` : 'Übliche Mengen festlegen')}
       ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
       <li><label class="list-item toggle-row"><span class="tile-icon" style="width:34px;height:34px">${icon('info')}</span><div class="li-main"><div class="li-title">Erklärungen immer zeigen</div><div class="li-sub">Sonst hinter dem kleinen ⓘ an jeder Karte</div></div><input type="checkbox" id="show-notes" ${localStorage.getItem('pbjw.showNotes') === '1' ? html`checked` : ''}></label></li>
       ${item('#/profile/demo', 'flask', 'Demo-Modus', repo.mode === 'demo' ? 'aktiv – Beispieldaten' : 'aus – echte Daten')}

@@ -271,6 +271,8 @@ export function validateWellness(c) {
   if (c.examPhase !== undefined && c.examPhase !== null && typeof c.examPhase !== 'boolean') fail('Prüfungsphase ungültig.', 'examPhase');
   if (c.illness !== undefined && c.illness !== null && c.illness !== '' && !ILLNESS[c.illness]) fail('Krankheitsstatus ungültig.', 'illness');
   if (c.supplements !== undefined && c.supplements !== null && !(Array.isArray(c.supplements) && c.supplements.every((k) => SUPPLEMENTS[k]))) fail('Nahrungsergänzung ungültig.', 'supplements');
+  { const msg = validateDoses(c.supplementDoses); if (msg) fail(msg, 'supplementDoses'); }
+  if (c.supplementDoses && Object.keys(c.supplementDoses).some((k) => !(c.supplements || []).includes(k))) fail('Dosierung nur für genommene Mittel.', 'supplementDoses');
   for (const k of Object.keys(LIFESTYLE_FLAGS)) if (c[k] !== undefined && c[k] !== null && typeof c[k] !== 'boolean') fail(`${LIFESTYLE_FLAGS[k].label}: ungültig.`, k);
 }
 
@@ -285,6 +287,47 @@ export const SUPPLEMENTS = {
   ashwagandha: { label: 'Ashwagandha', carry: true, info: 'Kleine Studien zeigen etwas weniger Stress und etwas besseren Schlaf; die Datenlage ist dünn. Selten sind Leberprobleme beschrieben – bei Beschwerden absetzen und ärztlich abklären.' },
   melatonin: { label: 'Melatonin', carry: false, info: 'Verkürzt die Einschlafzeit etwas, hilft vor allem bei verschobenem Rhythmus (Reisen, spätes Training). Bei gelegentlicher Einnahme zeigt der Vergleich, wie deine Nächte danach aussehen.' }
 };
+/**
+ * Dose components per supplement. Several units: the first is the reference for averages
+ * (D3: 1 µg = 40 I.E.). `hint`: what the usual / upper amounts are (EFSA upper levels where they exist).
+ */
+export const SUPPLEMENT_DOSES = {
+  creatine: [{ c: 'amount', label: 'Kreatin', units: ['g'], max: 50, hint: 'Üblich 3–5 g täglich (Erhaltungsdosis).' }],
+  magnesium: [{ c: 'amount', label: 'Magnesium', units: ['mg'], max: 3000, hint: 'Zählt der reine Magnesium-Anteil („davon Magnesium“ auf der Packung). EFSA-Obergrenze für Magnesium aus Nahrungsergänzung: 250 mg pro Tag.' }],
+  vitaminD: [
+    { c: 'd3', label: 'Vitamin D3', units: ['I.E.', 'µg'], max: 100000, hint: '1 µg = 40 I.E. EFSA-Obergrenze für Erwachsene: 100 µg = 4000 I.E. pro Tag.' },
+    { c: 'k2', label: 'Vitamin K2', units: ['µg'], max: 5000, hint: 'Üblich 50–200 µg.' }
+  ],
+  ashwagandha: [{ c: 'amount', label: 'Ashwagandha', units: ['mg'], max: 10000, hint: 'In Studien meist 300–600 mg Extrakt pro Tag.' }],
+  melatonin: [{ c: 'amount', label: 'Melatonin', units: ['mg'], max: 20, hint: 'Schon 0,5–1 mg wirken; mehr hilft meist nicht mehr.' }]
+};
+export const MAGNESIUM_BASIS = { elemental: 'reines Magnesium (davon Magnesium)', compound: 'ganze Verbindung (Bisglycinat-Pulver)' };
+/** Dose value in the reference unit (first unit), e.g. D3 µg → I.E. */
+export function doseInRefUnit(supp, comp, d) {
+  if (!d || !isNum(d.value)) return null;
+  const def = SUPPLEMENT_DOSES[supp]?.find((x) => x.c === comp);
+  if (!def) return null;
+  return supp === 'vitaminD' && comp === 'd3' && d.unit === 'µg' ? d.value * 40 : d.value;
+}
+/** Null when valid, else the reason. doses = { supp: { comp: { value, unit }, basis? } }. */
+export function validateDoses(doses) {
+  if (doses === null || doses === undefined) return null;
+  if (typeof doses !== 'object' || Array.isArray(doses)) return 'Dosierung ungültig.';
+  for (const [k, comps] of Object.entries(doses)) {
+    const defs = SUPPLEMENT_DOSES[k];
+    if (!defs || typeof comps !== 'object' || !comps) return 'Dosierung: unbekanntes Mittel.';
+    for (const [c, d] of Object.entries(comps)) {
+      if (c === 'basis') { if (d !== null && d !== undefined && !MAGNESIUM_BASIS[d]) return 'Dosierung: Bezug ungültig.'; continue; }
+      const def = defs.find((x) => x.c === c);
+      if (!def) return 'Dosierung: unbekannter Bestandteil.';
+      if (d === null || d === undefined) continue;
+      if (!isNum(d.value) || d.value <= 0 || d.value > def.max) return `${def.label}: Menge zwischen 0 und ${def.max} ${def.units[0]} eingeben.`;
+      if (!def.units.includes(d.unit)) return `${def.label}: Einheit ungültig.`;
+    }
+  }
+  return null;
+}
+
 /** Extra yes/no lifestyle factors of a check-in (about yesterday). */
 export const LIFESTYLE_FLAGS = {
   lateCaffeine: { label: 'Koffein nach 14 Uhr', info: 'Koffein wirkt 5–6 h nach; selbst 6 h vor dem Schlafen verkürzt es den Schlaf messbar (Drake et al. 2013).' },

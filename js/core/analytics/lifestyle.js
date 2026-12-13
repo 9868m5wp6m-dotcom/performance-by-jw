@@ -2,7 +2,7 @@
 // plus the respiratory-rate early warning. Descriptive comparisons only – never presented as cause.
 import { mean, median, isNum } from '../util.js';
 import { dayKey, toDate, addDays, startOfDay } from '../dates.js';
-import { SUPPLEMENTS, LIFESTYLE_FLAGS } from '../model.js';
+import { SUPPLEMENTS, LIFESTYLE_FLAGS, SUPPLEMENT_DOSES, doseInRefUnit } from '../model.js';
 
 /** Respiratory rate vs. personal baseline (median of days 3–30 before today). */
 export function respiratoryStatus(measurements, now = new Date()) {
@@ -47,7 +47,14 @@ export function supplementLog(data, { days = 28, now = new Date() } = {}) {
   const list = Object.entries(SUPPLEMENTS).map(([k, x]) => {
     const taken = recent.filter((c) => c.supplements.includes(k)).length;
     const last = all.filter((c) => c.supplements.includes(k)).sort((a, b) => toDate(b.date) - toDate(a.date))[0];
-    return { key: k, ...x, taken, of: recent.length, lastDate: last ? last.date : null };
+    // doses of the recorded days (reference unit, e.g. D3 in I.E.), oldest first
+    const withDose = recent.filter((c) => c.supplements.includes(k) && c.supplementDoses?.[k]).sort((a, b) => toDate(a.date) - toDate(b.date));
+    const doses = (SUPPLEMENT_DOSES[k] || []).map((d) => {
+      const vals = withDose.map((c) => doseInRefUnit(k, d.c, c.supplementDoses[k][d.c])).filter(isNum);
+      if (!vals.length) return null;
+      return { comp: d.c, label: d.label, unit: d.units[0], n: vals.length, avg: mean(vals), min: Math.min(...vals), max: Math.max(...vals), first: vals[0], last: vals[vals.length - 1] };
+    }).filter(Boolean);
+    return { key: k, ...x, taken, of: recent.length, lastDate: last ? last.date : null, doses };
   });
   return { days, answered: recent.length, list, any: all.length > 0 };
 }

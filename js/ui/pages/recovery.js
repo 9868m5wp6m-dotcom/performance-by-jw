@@ -5,6 +5,7 @@ import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
 import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS } from '../../core/model.js';
+import { doseFields, readDoses, doseText } from './supplements.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
@@ -70,6 +71,10 @@ export function renderCheckIn(view, { repo, params }) {
   const prevSupp = !Array.isArray(c.supplements) && prevCheck && Array.isArray(prevCheck.supplements) && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000
     ? prevCheck.supplements.filter((k) => SUPPLEMENTS[k]?.carry) : null;
   const supp = Array.isArray(c.supplements) ? c.supplements : prevSupp || [];
+  const stdDoses = repo.setting('supplementDoses') || {};
+  const dayDoses = { ...stdDoses, ...(c.supplementDoses || {}) };
+  const differs = Object.entries(c.supplementDoses || {}).some(([k, d]) => doseText(k, d) !== doseText(k, stdDoses[k]));
+  const stdSummary = Object.keys(SUPPLEMENTS).filter((k) => doseText(k, stdDoses[k])).map((k) => `${SUPPLEMENTS[k].label} ${doseText(k, stdDoses[k])}`).join(' · ');
   view.innerHTML = String(html`
     ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/analysis/recovery') })}
     <form class="card form" id="ci-form" novalidate>
@@ -81,6 +86,10 @@ export function renderCheckIn(view, { repo, params }) {
       <fieldset class="field supp-field"><legend>Gestern genommen</legend>
         <div class="supp-grid">${Object.entries(SUPPLEMENTS).map(([k, x]) => html`<label class="supp-opt"><input type="checkbox" name="supp_${k}" ${supp.includes(k) ? html`checked` : ''}><span>${x.label}${x.detail ? html`<small>${x.detail}</small>` : ''}</span></label>`)}</div>
         ${prevSupp?.length ? html`<p class="small muted" style="margin:6px 0 0">Regelmäßiges vom letzten Check-in übernommen – abwählen, was du gestern nicht genommen hast.</p>` : ''}
+        <details class="dose-edit"${differs ? html` open` : ''}><summary>${stdSummary ? 'Menge gestern anders?' : 'Menge eintragen (optional)'}</summary>
+          <p class="small muted" style="margin:6px 0 8px">${stdSummary ? `Standard: ${stdSummary}. Gespeichert wird nur für angehakte Mittel.` : 'Tipp: Leg deine übliche Menge einmal fest, dann musst du hier nichts mehr eintippen.'} <a href="#/profile/supplements?back=${encodeURIComponent('#/recovery/checkin')}">Standard festlegen</a></p>
+          ${doseFields(Object.keys(SUPPLEMENTS), dayDoses)}
+        </details>
       </fieldset>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
       <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, spätes Essen, Lernen, Schritte (optional)</summary>
@@ -105,6 +114,8 @@ export function renderCheckIn(view, { repo, params }) {
       rec.examPhase = Boolean(v.examPhase);
       rec.illness = v.illness || '';
       rec.supplements = Object.keys(SUPPLEMENTS).filter((k) => v[`supp_${k}`]);
+      const doses = readDoses(form, rec.supplements, { basis: stdDoses.magnesium?.basis || null });
+      if (Object.keys(doses).length) rec.supplementDoses = doses; else delete rec.supplementDoses;
       for (const k of Object.keys(LIFESTYLE_FLAGS)) rec[k] = Boolean(v[k]);
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');

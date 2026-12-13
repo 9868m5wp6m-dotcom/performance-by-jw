@@ -22,6 +22,7 @@ import { renderRoutineEditor } from './pages/routines.js';
 import { renderRoutineAI } from './pages/routineAI.js';
 import { renderStrengthImport } from './pages/strengthImport.js';
 import { renderPlanAI } from './pages/planAI.js';
+import { renderSupplementSettings } from './pages/supplements.js';
 import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
 
 const ID = '(?<id>[A-Za-z0-9-]+)';
@@ -78,6 +79,7 @@ export const routes = [
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),
   r('/profile', 'profile', 'Profil', renderProfile),
   r('/profile/edit', 'profile', 'Profil bearbeiten', renderProfileEdit),
+  r('/profile/supplements', 'profile', 'Nahrungsergänzung', renderSupplementSettings),
   r('/profile/reminders', 'profile', 'Erinnerungen', renderReminders),
   r('/profile/data', 'profile', 'Daten & Sicherung', renderData),
   r('/profile/import', 'profile', 'Import', renderImport),

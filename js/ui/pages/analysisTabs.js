@@ -258,13 +258,16 @@ function lifestyleCard(effects) {
 function supplementCard(sl) {
   return html`<div class="card"><div class="card-head"><h2>Nahrungsergänzung</h2><span class="muted small">letzte ${sl.days} Tage</span></div>
     ${sl.any ? html`<div class="stack">${sl.list.map((x) => html`<div><div class="progress-label"><span>${x.label}${x.detail ? html` <span class="muted tiny">${x.detail}</span>` : ''}</span><span class="small muted">${x.of ? `${x.taken} von ${x.of} Tagen` : '—'}</span></div>
-      <div class="bar-inline"><span style="width:${x.of ? Math.round((x.taken / x.of) * 100) : 0}%"></span></div></div>`)}</div>
+      <div class="bar-inline"><span style="width:${x.of ? Math.round((x.taken / x.of) * 100) : 0}%"></span></div>
+      ${x.doses.length ? html`<div class="tiny muted" style="margin-top:4px">${x.doses.map((d) => `${x.doses.length > 1 ? `${d.label.replace('Vitamin ', '')} ` : ''}Ø ${fmtDose(d.avg)} ${d.unit}${d.min !== d.max ? ` (${fmtDose(d.min)}–${fmtDose(d.max)}${d.first !== d.last ? `, zuletzt ${fmtDose(d.last)}` : ''})` : ''}`).join(' · ')}</div>` : ''}</div>`)}</div>
       <p class="note">Gezählt werden Tage mit Check-in. Ob Magnesium, Melatonin oder Ashwagandha deine Nächte verändern, siehst du oben unter „Alltag und Erholung“ (ab je 3 Tagen mit und ohne) und in den Zusammenhängen.</p>`
       : html`<p class="muted small">Hak im Check-in unter „Gestern genommen“ an, was du eingenommen hast. Regelmäßiges wird vom letzten Check-in übernommen.</p>`}
+    ${sl.any && !sl.list.some((x) => x.doses.length) ? html`<p class="small" style="margin:8px 0 0"><a href="#/profile/supplements?back=${encodeURIComponent('#/analysis/recovery')}">Übliche Mengen festlegen</a> – dann zeigt die App hier auch die Dosis.</p>` : ''}
     <details class="why"><summary>Was bringt was?</summary><ul class="plain small">${sl.list.map((x) => html`<li><strong>${x.label}:</strong> ${x.info}</li>`)}
       <li><strong>Reinheit:</strong> Als Wettkampfsportler nur Produkte mit Dopingtest-Siegel kaufen (z. B. Kölner Liste) – Nahrungsergänzung ist häufiger verunreinigt, als man denkt.</li></ul></details>
-    <a class="btn small" href="#/recovery/checkin">Check-in öffnen</a></div>`;
+    <div class="btn-row"><a class="btn small" href="#/recovery/checkin">Check-in öffnen</a><a class="btn small" href="#/profile/supplements?back=${encodeURIComponent('#/analysis/recovery')}">Mengen festlegen</a></div></div>`;
 }
+const fmtDose = (v) => fmt(v, Math.abs(v - Math.round(v)) > 0.05 ? 1 : 0);
 
 const REC_CHARTS = [['recoveryScore', 0], ['hrv', 1], ['restingHeartRate', 2], ['sleepDuration', 0]];
 export function recoveryTab({ repo, params }) {

@@ -115,3 +115,27 @@ test('supplement log counts days with answers; lifestyle compares melatonin nigh
   assert.ok(mel.enough); assert.equal(mel.rows.find((r) => r.key === 'hrv').withValue, 80);
   assert.equal(eff.find((e) => e.key === 'supp_creatine'), undefined);
 });
+
+// ---- supplement doses ----
+import { validateDoses, doseInRefUnit } from '../js/core/model.js';
+
+test('doses: validation, D3 µg → I.E., only for taken supplements', () => {
+  assert.equal(validateDoses({ vitaminD: { d3: { value: 2000, unit: 'I.E.' }, k2: { value: 100, unit: 'µg' } }, magnesium: { amount: { value: 300, unit: 'mg' }, basis: 'elemental' } }), null);
+  assert.match(validateDoses({ creatine: { amount: { value: 0, unit: 'g' } } }), /Kreatin/);
+  assert.match(validateDoses({ creatine: { amount: { value: 5, unit: 'mg' } } }), /Einheit/);
+  assert.match(validateDoses({ coffee: { amount: { value: 1, unit: 'g' } } }), /unbekannt/);
+  assert.equal(doseInRefUnit('vitaminD', 'd3', { value: 50, unit: 'µg' }), 2000);
+  validateWellness(ci('2026-12-10T08:00:00', { supplements: ['creatine'], supplementDoses: { creatine: { amount: { value: 5, unit: 'g' } } } }));
+  assert.throws(() => validateWellness(ci('2026-12-10T08:00:00', { supplements: [], supplementDoses: { creatine: { amount: { value: 5, unit: 'g' } } } })), /genommene/);
+});
+
+test('supplement log: average, range and last dose', () => {
+  const now = new Date('2026-12-20T12:00:00');
+  const d = empty();
+  [3, 5, 5].forEach((g, i) => d.wellness.push(ci(`2026-12-1${5 + i}T08:00:00`, { supplements: ['creatine', 'vitaminD'], supplementDoses: { creatine: { amount: { value: g, unit: 'g' } }, vitaminD: { d3: { value: i ? 2000 : 50, unit: i ? 'I.E.' : 'µg' } } } })));
+  const log = supplementLog(d, { now });
+  const cr = log.list.find((x) => x.key === 'creatine').doses[0];
+  assert.deepEqual([cr.n, Math.round(cr.avg * 100) / 100, cr.min, cr.max, cr.first, cr.last], [3, 4.33, 3, 5, 3, 5]);
+  const d3 = log.list.find((x) => x.key === 'vitaminD').doses;
+  assert.equal(d3.length, 1); assert.equal(d3[0].avg, 2000); assert.equal(d3[0].unit, 'I.E.');
+});
