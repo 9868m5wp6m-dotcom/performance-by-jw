@@ -3,6 +3,7 @@ import { uuid } from './util.js';
 import { startOfDay, addDays, iso, startOfWeek } from './dates.js';
 import { makeSwimRep, makeStrengthSet } from './model.js';
 import { emptyData } from './backup.js';
+import { evaluateTest } from './analytics/diagnostics.js';
 
 function rng(seed) {
   let s = seed >>> 0;
@@ -191,9 +192,31 @@ export function generateSampleData(now = new Date(), weeks = 16, seed = 42) {
   }
 
   data.settings = {
-    profile: { displayName: 'JW', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25, measurementSystem: 'Metrisch', trainingFocus: 'Sprint 50/100 m Freistil & Schmetterling', onboardingCompleted: true, updatedAt: iso(now) },
+    profile: { displayName: 'JW', primarySport: 'Schwimmen', primaryEvent: '50 m Freistil', preferredPoolMeters: 25, measurementSystem: 'Metrisch', trainingFocus: 'Sprint 50/100 m Freistil & Schmetterling', onboardingCompleted: true, heightCm: 186, birthYear: now.getFullYear() - 21, sex: 'male', updatedAt: iso(now) },
+    diagnostics: sampleDiagnostics(now),
     manualMaxes: [{ id: uuid(), lift: 'squat', weightKg: 150, reps: 1, date: iso(addDays(now, -40)), createdAt: iso(now) }, { id: uuid(), lift: 'pullup', weightKg: 32.5, reps: 1, date: iso(addDays(now, -25)), createdAt: iso(now) }],
     targets: { calories: 3100, proteinGrams: 175, carbohydrateGrams: 380, fatGrams: 85, updatedAt: iso(addDays(now, -20)), approvedByUser: true }
   };
   return data;
+}
+
+function sampleDiagnostics(now) {
+  const mk = (daysAgo, protocol, inputs) => {
+    const ev = evaluateTest(protocol, inputs, { bodyWeight: 82 });
+    return { id: uuid(), date: iso(addDays(now, -daysAgo)), protocol, inputs, values: ev.values, computed: ev.computed, context: '', note: '', createdAt: iso(now) };
+  };
+  return [
+    mk(84, 'jump', { cmjHeight: 44.5, sjHeight: 40.1, dropJumpHeight: 38.0, groundContactTime: 210, boxCm: 30 }),
+    mk(42, 'jump', { cmjHeight: 46.2, sjHeight: 41.0, dropJumpHeight: 39.5, groundContactTime: 198, boxCm: 30 }),
+    mk(7, 'jump', { cmjHeight: 45.6, sjHeight: 41.8, dropJumpHeight: 41.0, groundContactTime: 190, boxCm: 30 }),
+    mk(60, 'strength', { lift: 'squat', rm3: 135 }),
+    mk(14, 'strength', { lift: 'squat', rm3: 142.5 }),
+    mk(70, 'lactate', { mode: 'swim', steps: '1:24,0; 1,2; 138\n1:19,0; 1,6; 151\n1:15,0; 2,6; 163\n1:11,5; 4,4; 174\n1:08,0; 8,1; 184' }),
+    mk(21, 'lactate', { mode: 'swim', steps: '1:24,0; 1,1; 136\n1:19,0; 1,4; 148\n1:15,0; 2,2; 160\n1:11,5; 3,7; 171\n1:08,0; 7,2; 182' }),
+    mk(50, 'sprint', { distance: '25', start: 'Block', stroke: 'Freistil', sprintTime: 10.92 }),
+    mk(10, 'sprint', { distance: '25', start: 'Block', stroke: 'Freistil', sprintTime: 10.78 }),
+    mk(30, 'economy', { distance: '50', pool: '25', stroke: 'Freistil', swimRepTime: 33.5, strokes: 36, heartRate: 150 }),
+    mk(5, 'economy', { distance: '50', pool: '25', stroke: 'Freistil', swimRepTime: 33.2, strokes: 34, heartRate: 148 }),
+    mk(35, 'mobility', { sitAndReach: 8, shoulderFlexion: 172, ankleDorsiflexion: 9.5 })
+  ];
 }

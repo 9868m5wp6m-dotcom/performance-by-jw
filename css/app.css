@@ -386,3 +386,17 @@ ul.plain { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 @media (prefers-reduced-motion: reduce) { #view > * { animation: none; } }
 ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent-strong); font: inherit; cursor: pointer; text-decoration: underline; }
+
+/* ---------- Tests & Diagnostik ---------- */
+.test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.test-tile { display: flex; align-items: center; gap: 8px; padding: 10px 12px; min-height: 48px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-weight: 600; font-size: 0.86rem; line-height: 1.2; }
+.test-tile .ic { width: 18px; height: 18px; flex: none; color: var(--accent-strong); }
+.trend-row > summary { display: flex; align-items: center; gap: 10px; padding: 10px 0; cursor: pointer; list-style: none; }
+.trend-row > summary::-webkit-details-marker { display: none; }
+.trend-row > summary::marker { content: ''; }
+.trend-row .li-main { flex: 1; min-width: 0; }
+.trend-val { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.trend-val b { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.trend-val small { font-size: 0.7rem; color: var(--text-secondary); }
+.trend-body { padding: 0 0 12px; }
+.list > li + li .trend-row { border-top: 1px solid var(--border); }

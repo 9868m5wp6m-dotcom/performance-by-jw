@@ -16,7 +16,7 @@ import { formatTime } from '../../core/dates.js';
 
 export const TRAINING_TABS = [
   ['#/training', 'Woche'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
-  ['#/training/plan', 'Plan']
+  ['#/training/plan', 'Plan'], ['#/training/tests', 'Tests']
 ];
 export const PLAN_SUBTABS = [['#/training/plan', 'Trainingspläne'], ['#/training/races', 'Wettkämpfe & Ziele']];
 

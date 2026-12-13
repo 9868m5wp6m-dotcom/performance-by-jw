@@ -5,6 +5,7 @@ import { renderSwimEditor } from './pages/swimEditor.js';
 import { renderStrengthEditor, renderWorkoutVBT } from './pages/strengthEditor.js';
 import { renderPlanList, renderPlanDetail, renderPlanEditor, renderPlanSession, renderPeriodization } from './pages/plans.js';
 import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.js';
+import { renderTests, renderTestEditor } from './pages/diagnostics.js';
 import { renderRecovery, renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
 import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrition.js';
 import { renderBody, renderBodyEntry } from './pages/body.js';
@@ -49,6 +50,9 @@ export const routes = [
   r(`/training/plan/${ID}/edit`, 'training', 'Plan bearbeiten', renderPlanEditor),
   r(`/training/plan/${ID}/session/(?<sid>[A-Za-z0-9-]+)`, 'training', 'Geplante Einheit', renderPlanSession),
   r(`/training/plan/${ID}`, 'training', 'Trainingsplan', renderPlanDetail),
+  r('/training/tests', 'training', 'Tests', renderTests),
+  r('/training/tests/new', 'training', 'Test eintragen', renderTestEditor),
+  r(`/training/tests/${ID}`, 'training', 'Test', renderTestEditor),
   r('/training/races', 'training', 'Wettkampf', renderRaces),
   r('/training/races/new', 'training', 'Zeit erfassen', renderRaceEditor),
   r(`/training/races/${ID}`, 'training', 'Ergebnis', renderRaceEditor),

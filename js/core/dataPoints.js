@@ -11,6 +11,7 @@ import { isNum, median } from './util.js';
 import { toDate, iso, dayKey, fromDayKey } from './dates.js';
 import { toCSV } from './import/csv.js';
 import { halves } from './analytics/raceDb.js';
+import { PROTOCOLS, validDiagnostics } from './analytics/diagnostics.js';
 
 const DAY = 86_400_000;
 const WELLNESS_PARAM = { sleepQuality: 'sleepQualitySubjective' };
@@ -131,8 +132,8 @@ export function allDataPoints(data, { now = new Date() } = {}) {
   const css = data.settings?.cssTest;
   if (css && isNum(css.t200) && isNum(css.t400) && css.t400 > css.t200) add('css', (css.t400 - css.t200) / 2, css.date || now, { origin: 'manual', computed: true, method: '(t400 − t200) ÷ 2 = Sekunden je 100 m' });
 
-  for (const t of data.tests || []) {
-    for (const [k, v] of Object.entries(t.values || {})) add(k, v, t.date, { origin: 'manual', session: `Test: ${t.protocolLabel || t.protocol}`, context: t.context || '', method: t.method || undefined, computed: (t.computed || []).includes(k) });
+  for (const t of validDiagnostics(data.settings?.diagnostics)) {
+    for (const [k, v] of Object.entries(t.values || {})) add(k, v, t.date, { origin: 'manual', session: `Test: ${PROTOCOLS[t.protocol].label}`, context: t.context || '', computed: (t.computed || []).includes(k) });
   }
 
   addReferences(rows);
