@@ -10,15 +10,16 @@ import { racePerformance, sprintPerformance, competitionPreparation } from '../.
 import { nutritionPerformanceReview } from '../../core/analytics/nutrition.js';
 import { demoBanner, courseLabel } from './shared.js';
 import { dashboard, strengthTab, zonesTab, recoveryTab, cssCard } from './analysisTabs.js';
+import { energyTab } from './energyTab.js';
 
-const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung']];
+const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/zones', 'Ausdauer'], ['#/analysis/recovery', 'Erholung'], ['#/analysis/energy', 'Energie']];
 // Second level inside a tab; the tab stays highlighted.
 const SUB = {
   zones: [['#/analysis/zones', 'Herzfrequenzzonen'], ['#/analysis/races', 'Schwimmzeiten']],
-  recovery: [['#/analysis/recovery', 'Erholung & Schlaf'], ['#/analysis/nutrition', 'Körper & Ernährung']],
+  energy: [['#/analysis/energy', 'Energiebilanz'], ['#/analysis/nutrition', 'Ernährung & Leistung']],
   more: [['#/analysis/explorer', 'Explorer'], ['#/analysis/correlations', 'Zusammenhänge']]
 };
-const PARENT = { races: 'zones', nutrition: 'recovery', explorer: '', correlations: '' };
+const PARENT = { races: 'zones', nutrition: 'energy', explorer: '', correlations: '' };
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 
 function rangeChips(base, days, extra = '') {
@@ -27,7 +28,7 @@ function rangeChips(base, days, extra = '') {
 
 export function renderAnalysis(view, ctx) {
   const tab = ctx.params.tab || '';
-  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations, races: swimTab, nutrition }[tab] || overviewTab;
+  const fn = { '': overviewTab, strength: strengthTab, zones: zonesTab, recovery: recoveryTab, explorer, correlations, races: swimTab, nutrition, energy: energyTab }[tab] || overviewTab;
   const body = fn(ctx);
   const parent = tab in PARENT ? PARENT[tab] : tab;
   const current = `#/analysis${parent ? `/${parent}` : ''}`;

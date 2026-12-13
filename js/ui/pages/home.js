@@ -11,6 +11,7 @@ import { loadSession } from './live.js';
 import { sessionStats } from '../../core/live.js';
 import { reportDue } from '../../core/aiReport.js';
 import { readiness } from '../../core/analytics/readiness.js';
+import { energyHome } from '../../core/analytics/energy.js';
 import { weeklyZones, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
 import { PLANNED_KIND } from '../../core/model.js';
 import { recommendationBlock } from '../zonesView.js';
@@ -95,6 +96,8 @@ export function renderHome(view, { repo }) {
       <p class="small" style="margin:8px 0 0"><a href="#/analysis/zones?guide=1">Was bedeuten die Zonen?</a></p>
     </section>
 
+    ${energySection(energyHome(data, now))}
+
     <div class="quick-row" role="group" aria-label="Schnell erfassen">
       <a class="pill" href="#/live?from=home">${icon('strength')}Kraft starten</a>
       <a class="pill" href="#/training/strength/import">${icon('upload')}Hevy-Text</a>
@@ -112,6 +115,26 @@ export function renderHome(view, { repo }) {
       ${recs.map((r) => html`<div class="list-item"><div class="li-main"><div class="li-title" style="white-space:normal">${r.title}</div><div class="li-sub" style="white-space:normal">${r.observation}</div></div></div>`)}</section>` : ''}
   `);
   view.querySelector('[data-rem="backup"]')?.addEventListener('click', () => exportBackup(repo));
+}
+
+function energySection(e) {
+  if (!e.anything) return '';
+  const y = e.yesterday; const w = e.week;
+  const k = (v) => (isNum(v) ? fmt(v) : '—');
+  const bal = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))}` : '—');
+  const parts = [];
+  if (isNum(w.avgBalance)) parts.push(`Ø Bilanz ${bal(w.avgBalance)} kcal`);
+  if (isNum(w.proteinPerKg)) parts.push(`Protein ${fmt(w.proteinPerKg, 1)} g/kg`);
+  if (isNum(w.weightChange)) parts.push(`Gewicht ${w.weightChange > 0 ? '+' : w.weightChange < 0 ? '−' : '±'}${fmt(Math.abs(w.weightChange), 1)} kg`);
+  return html`<section class="section"><div class="card-head"><h2>Energie gestern</h2><a class="small" href="#/analysis/energy">Verlauf ${icon('chevron', { size: 12 })}</a></div>
+    <a class="stat-strip" href="#/analysis/energy">
+      <span><b>${k(y.intake)}</b><small>gegessen kcal</small></span>
+      <span><b>${k(y.expenditure)}</b><small>verbrannt kcal</small></span>
+      <span><b>${bal(y.balance)}</b><small>Bilanz kcal</small></span>
+      <span><b>${isNum(y.protein) ? fmt(y.protein) : '—'}</b><small>Protein g</small></span>
+    </a>
+    ${parts.length ? html`<p class="small muted" style="margin:10px 0 0">Letzte 7 Tage: ${parts.join(' · ')}</p>` : ''}
+  </section>`;
 }
 
 function todaySection(rd, sessions, plan) {

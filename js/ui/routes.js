@@ -65,7 +65,7 @@ export const routes = [
   r('/body', 'home', 'Körper', renderBody),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
-  r('/analysis/(?<tab>explorer|correlations|races|nutrition|strength|zones|recovery)', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>explorer|correlations|races|nutrition|strength|zones|recovery|energy)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
   r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),

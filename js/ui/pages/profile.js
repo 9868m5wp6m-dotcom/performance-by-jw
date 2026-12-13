@@ -1,7 +1,7 @@
 // Profile & settings: athlete profile, reminders, data (backup/restore/CSV/snapshots), imports with review queue,
 // data quality, demo mode, privacy & AI boundary.
 import { html, icon, topbar, toast, metric, emptyState, noteList, confirmDialog, modal, download, readFile } from '../dom.js';
-import { input, select, checkbox, formValues, showError } from '../forms.js';
+import { input, select, checkbox, formValues, showError, readNumber } from '../forms.js';
 import { fmt, groupBy } from '../../core/util.js';
 import { formatDate, formatDateTime, iso, dayKey, toDate } from '../../core/dates.js';
 import { MEASUREMENT_KINDS, ORIGIN_LABELS, DATA_SCHEMA_VERSION, defaultReminders } from '../../core/model.js';
@@ -15,7 +15,7 @@ import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '2.1.0';
+export const APP_VERSION = '2.2.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -57,6 +57,10 @@ export function renderProfileEdit(view, { repo }) {
       ${input({ label: 'Hauptdisziplin', name: 'primaryEvent', value: p.primaryEvent })}
       ${select({ label: 'Bevorzugte Beckenlänge', name: 'preferredPoolMeters', value: p.preferredPoolMeters, options: [['25', '25 m'], ['50', '50 m']] })}
       ${input({ label: 'Trainingsfokus', name: 'trainingFocus', value: p.trainingFocus })}
+      <h3 style="margin:8px 0 0">Für den Grundumsatz</h3>
+      <div class="field-row">${input({ label: 'Größe (cm)', name: 'heightCm', value: p.heightCm ? String(p.heightCm) : '', type: 'integer' })}${input({ label: 'Geburtsjahr', name: 'birthYear', value: p.birthYear ? String(p.birthYear) : '', type: 'integer' })}</div>
+      ${select({ label: 'Geschlecht (für die Formel)', name: 'sex', value: p.sex || '', options: [['', 'keine Angabe'], ['male', 'männlich'], ['female', 'weiblich']] })}
+      <p class="note">Nur für die Grundumsatz-Formel (Mifflin-St Jeor). Mit gemessenem Körperfett nutzt die App automatisch die genauere Katch-McArdle-Formel.</p>
       <button class="btn primary" type="submit">${icon('check')}Speichern</button>
     </form>`);
   const form = view.querySelector('#p-form');
@@ -64,7 +68,9 @@ export function renderProfileEdit(view, { repo }) {
     e.preventDefault();
     try {
       const v = formValues(form);
-      await repo.saveSetting('profile', { ...p, ...v, preferredPoolMeters: Number(v.preferredPoolMeters), onboardingCompleted: true, updatedAt: iso(new Date()) });
+      const heightCm = readNumber(v.heightCm, { field: 'heightCm', label: 'Größe', integer: true, min: 120, max: 230 });
+      const birthYear = readNumber(v.birthYear, { field: 'birthYear', label: 'Geburtsjahr', integer: true, min: 1930, max: new Date().getFullYear() - 8 });
+      await repo.saveSetting('profile', { ...p, ...v, heightCm, birthYear, preferredPoolMeters: Number(v.preferredPoolMeters), onboardingCompleted: true, updatedAt: iso(new Date()) });
       toast('Profil gespeichert.');
       location.hash = '#/profile';
     } catch (err) { showError(form, err); }
