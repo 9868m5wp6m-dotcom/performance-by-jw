@@ -39,11 +39,16 @@ export function toast(message, { error = false, ms = 3200 } = {}) {
     el.setAttribute('aria-live', 'polite');
     document.body.appendChild(el);
   }
-  el.className = `toast${error ? ' error' : ''}`;
+  const wasShown = !el.hidden && el.classList.contains('show');
+  el.className = `toast${error ? ' error' : ''}${wasShown ? ' show' : ''}`;
   el.textContent = message;
   el.hidden = false;
+  if (!wasShown) { void el.offsetWidth; el.classList.add('show'); }
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, ms);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+    toastTimer = setTimeout(() => { el.hidden = true; }, 260);
+  }, ms);
 }
 
 // ---------- Modal dialogs ----------
@@ -55,8 +60,16 @@ export function modal(content, { onMount, label = 'Dialog' } = {}) {
     backdrop.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${escapeHtml(label)}">${value(content)}</div>`;
     document.body.appendChild(backdrop);
     const dialog = backdrop.firstElementChild;
+    requestAnimationFrame(() => requestAnimationFrame(() => backdrop.classList.add('open')));
+    let closed = false;
     const close = (result) => {
-      backdrop.remove();
+      if (closed) return;
+      closed = true;
+      // Slide out, then remove; callers continue immediately.
+      backdrop.classList.remove('open');
+      backdrop.classList.add('closing');
+      const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      setTimeout(() => backdrop.remove(), reduce ? 0 : 240);
       document.removeEventListener('keydown', onKey);
       prevFocus?.focus?.();
       resolve(result);

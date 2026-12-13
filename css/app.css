@@ -381,9 +381,74 @@ ul.plain { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 .guide-row { padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 .guide-title { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .state { display: inline-flex; align-items: center; gap: 6px; font-weight: 650; }
-@keyframes pbjw-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-#view > * { animation: pbjw-in 0.18s ease both; }
-@media (prefers-reduced-motion: reduce) { #view > * { animation: none; } }
+/* ---------- Motion (v2.8): only on navigation, never on data re-renders ---------- */
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
+@keyframes pbjw-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes pbjw-in-right { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes pbjw-in-left { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+@keyframes pbjw-fade { from { opacity: 0; } to { opacity: 1; } }
+#view[data-enter="fade"] > * { animation: pbjw-in .2s ease both; }
+#view[data-enter="tab"] > *:not(.topbar):not(.segmented) { animation: pbjw-fade .18s ease both; }
+#view[data-enter="forward"] > * { animation: pbjw-in-right .26s var(--ease-out) both; }
+#view[data-enter="back"] > *, #view[data-enter="swipe"] > * { animation: pbjw-in-left .26s var(--ease-out) both; }
+/* View Transitions (Safari 18+): the whole screen slides, the tab bar stays put. */
+.nav { view-transition-name: nav; }
+::view-transition { background: var(--bg); }
+::view-transition-group(nav) { animation: none; }
+::view-transition-old(nav) { display: none; }
+::view-transition-new(nav) { animation: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
+@keyframes vt-out-left { to { transform: translateX(-22%); opacity: 0; } }
+@keyframes vt-in-right { from { transform: translateX(40%); opacity: 0; } }
+@keyframes vt-out-right { to { transform: translateX(40%); opacity: 0; } }
+@keyframes vt-in-left { from { transform: translateX(-22%); opacity: 0; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-fade-in { from { opacity: 0; transform: translateY(6px); } }
+html[data-nav="forward"]::view-transition-old(root) { animation-name: vt-out-left; }
+html[data-nav="forward"]::view-transition-new(root) { animation-name: vt-in-right; }
+html[data-nav="back"]::view-transition-old(root) { animation-name: vt-out-right; }
+html[data-nav="back"]::view-transition-new(root) { animation-name: vt-in-left; }
+html[data-nav="fade"]::view-transition-old(root) { animation: vt-fade-out .14s ease both; }
+html[data-nav="fade"]::view-transition-new(root) { animation: vt-fade-in .22s var(--ease-out) both; }
+html[data-nav="forward"]::view-transition-old(root), html[data-nav="back"]::view-transition-old(root) { animation-duration: .17s; animation-timing-function: ease-in; }
+html[data-nav="none"]::view-transition-old(root), html[data-nav="none"]::view-transition-new(root) { animation: none; }
+/* Charts build up when a page opens */
+@keyframes pbjw-draw { to { stroke-dashoffset: 0; } }
+@keyframes pbjw-grow-y { from { transform: scaleY(0); } }
+@keyframes pbjw-grow-x { from { transform: scaleX(0); } }
+#view[data-enter] .chart path.line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: pbjw-draw .7s var(--ease-out) .08s forwards; }
+#view[data-enter] .chart path.line-dashed, #view[data-enter] .chart circle.pt { animation: pbjw-fade .35s ease .35s both; }
+#view[data-enter] .chart path.bar { transform-box: fill-box; transform-origin: 50% 100%; animation: pbjw-grow-y .45s var(--ease-out) both; }
+#view[data-enter] .chart path.bar.neg { transform-origin: 50% 0; }
+#view[data-enter] .bar-inline > span { transform-origin: 0 50%; animation: pbjw-grow-x .5s var(--ease-out) .05s both; }
+/* Tap feedback */
+html { -webkit-tap-highlight-color: transparent; }
+.btn, .chip, .test-tile, .segmented a, .nav a, .back { transition: transform .12s ease, background-color .15s ease, border-color .15s ease, color .15s ease; }
+.btn:active:not(:disabled), .chip:active, .test-tile:active, .back:active { transform: scale(.96); }
+.segmented a:active, .nav a:active { transform: scale(.94); }
+a.list-item, button.list-item { transition: background-color .15s ease; }
+a.list-item:active, button.list-item:active { background: var(--surface-2); }
+/* Sliding segment marker */
+.segmented { position: relative; }
+.segmented > a, .segmented > button { position: relative; z-index: 1; }
+.seg-ind { position: absolute; z-index: 0; border-radius: 9px; background: var(--surface-3); pointer-events: none; }
+.segmented.seg-anim [aria-current="page"] { background: transparent; }
+/* Toast & dialogs */
+.toast { opacity: 0; transform: translate(-50%, 14px); transition: opacity .2s ease, transform .26s var(--ease-out); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.modal-backdrop { opacity: 0; transition: opacity .22s ease; }
+.modal-backdrop.open { opacity: 1; }
+.modal-backdrop.closing { pointer-events: none; }
+.modal { transform: translateY(100%); transition: transform .3s var(--ease-out); }
+.modal-backdrop.open .modal { transform: none; }
+@media (min-width: 700px) { .modal { transform: translateY(12px) scale(.97); } }
+/* Edge swipe back */
+#view.swiping { box-shadow: -12px 0 24px rgba(0, 0, 0, .35); will-change: transform; }
+@media (prefers-reduced-motion: reduce) {
+  #view[data-enter] > *, #view[data-enter] .chart * , #view[data-enter] .bar-inline > span { animation: none !important; stroke-dasharray: none !important; }
+  .modal, .toast { transform: none; }
+  .toast { transform: translateX(-50%); }
+}
 ol.steps { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; }
 .linkish { background: none; border: 0; padding: 0; color: var(--accent-strong); font: inherit; cursor: pointer; text-decoration: underline; }
 

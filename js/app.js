@@ -3,6 +3,7 @@ import { repo } from './data/repo.js';
 import { html, icon, toast } from './ui/dom.js';
 import { hydrateCharts } from './ui/charts.js';
 import { routes } from './ui/routes.js';
+import { captureView, isTabSwitch, navDirection, markEnter, glideSegment, enableSwipeBack, reducedMotion } from './ui/motion.js';
 import { handleRedirect, autoSync } from './data/whoop.js';
 import { autoSyncHevy } from './data/hevy.js';
 
@@ -18,6 +19,12 @@ const view = document.getElementById('view');
 const nav = document.getElementById('nav');
 let current = null; // { route, params, keep }
 let renderQueued = false;
+// Navigation memory: visited hashes (for "back" + scroll restore) and scroll position per page.
+const navStack = [];
+const scrollMemory = new Map();
+let lastHash = null;
+let navVia = null; // 'swipe' when the edge gesture triggered the navigation
+let activeTransition = null;
 
 function renderNav(section) {
   nav.innerHTML = String(html`
@@ -54,6 +61,43 @@ async function render({ scroll = true } = {}) {
   if (scroll) window.scrollTo(0, 0);
 }
 
+let swipe = null;
+
+/** Hash navigation with direction-aware transition, scroll memory and gliding tab marker. */
+async function navigate({ uaTransition = false } = {}) {
+  const next = location.hash || '#/home';
+  const prev = lastHash;
+  if (prev === next) return render({ scroll: false });
+  if (prev) scrollMemory.set(prev, window.scrollY);
+  const returning = navStack.at(-2) === next;
+  if (returning) navStack.pop(); else { navStack.push(next); if (navStack.length > 60) navStack.shift(); }
+  lastHash = next;
+  const scrollTo = returning ? (scrollMemory.get(next) ?? 0) : 0;
+  const before = captureView(view);
+  const via = navVia; navVia = null;
+  const tab = isTabSwitch(before, next);
+  activeTransition?.skipTransition?.();
+  const finish = () => { window.scrollTo(0, scrollTo); };
+  // No animation: first paint, reduced motion, or the browser already animated (Safari swipe).
+  if (!prev || reducedMotion() || uaTransition) { await render({ scroll: false }); finish(); markEnter(view, prev ? 'none' : 'fade'); return; }
+  if (via === 'swipe') {
+    await render({ scroll: false }); swipe?.reset(); finish(); markEnter(view, 'swipe'); return;
+  }
+  if (tab || !document.startViewTransition) {
+    await render({ scroll: false }); finish();
+    markEnter(view, tab ? 'tab' : navDirection({ prev, next, before, newBack: view.querySelector('.topbar .back')?.getAttribute('href') }));
+    if (tab) glideSegment(view, before);
+    return;
+  }
+  const root = document.documentElement;
+  activeTransition = document.startViewTransition(async () => {
+    await render({ scroll: false }); finish();
+    root.dataset.nav = navDirection({ prev, next, before, newBack: view.querySelector('.topbar .back')?.getAttribute('href') });
+    markEnter(view, 'vt');
+  });
+  activeTransition.finished.finally(() => { delete root.dataset.nav; activeTransition = null; });
+}
+
 function queueRender() {
   if (renderQueued) return;
   renderQueued = true;
@@ -73,9 +117,18 @@ async function boot() {
   }
   const whoopLogin = await handleRedirect();
   repo.addEventListener('change', queueRender);
-  window.addEventListener('hashchange', () => render());
+  window.addEventListener('hashchange', (e) => navigate({ uaTransition: Boolean(e.hasUAVisualTransition) }));
   if (!location.hash) history.replaceState(null, '', '#/home');
-  await render();
+  await navigate();
+  // iOS only shows :active styles when a touch listener exists.
+  document.addEventListener('touchstart', () => {}, { passive: true });
+  swipe = enableSwipeBack(view, {
+    canGoBack: () => view.querySelector('.topbar .back')?.getAttribute('href') || null,
+    goBack: (href) => {
+      navVia = 'swipe';
+      if (navStack.at(-2) === href) history.back(); else location.hash = href;
+    }
+  });
   registerServiceWorker();
   if (whoopLogin) {
     toast(whoopLogin.ok ? 'Mit WHOOP verbunden. Die letzten 30 Tage werden abgerufen …' : whoopLogin.message, { error: !whoopLogin.ok, ms: 6000 });

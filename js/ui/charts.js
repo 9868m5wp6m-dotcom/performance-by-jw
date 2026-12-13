@@ -174,14 +174,14 @@ function draw(el, spec) {
       const d = p.y >= 0
         ? `M${x0},${y0} V${top + r} Q${x0},${top} ${x0 + r},${top} H${x0 + w - r} Q${x0 + w},${top} ${x0 + w},${top + r} V${y0} Z`
         : `M${x0},${y0} V${top + h - r} Q${x0},${top + h} ${x0 + r},${top + h} H${x0 + w - r} Q${x0 + w},${top + h} ${x0 + w},${top + h - r} V${y0} Z`;
-      parts.push(`<path d="${d}" fill="${p.color || color}" data-i="${i}"/>`);
+      parts.push(`<path class="bar${p.y < 0 ? ' neg' : ''}" d="${d}" fill="${p.color || color}" data-i="${i}"/>`);
       hitPoints.push({ px: cx, py: y, x: p.x, values: [{ series: s, p }] });
     });
   } else if (spec.type === 'scatter') {
     const s = spec.series[0];
     for (const p of s.points) {
       const px = X(p.x); const py = Y(p.y);
-      parts.push(`<circle cx="${px}" cy="${py}" r="4.5" fill="${SLOTS[s.slot % 3]}" stroke="var(--surface-1)" stroke-width="2"/>`);
+      parts.push(`<circle class="pt" cx="${px}" cy="${py}" r="4.5" fill="${SLOTS[s.slot % 3]}" stroke="var(--surface-1)" stroke-width="2"/>`);
       hitPoints.push({ px, py, x: p.x, values: [{ series: s, p }] });
     }
     if (spec.trend && s.points.length >= 2) {
@@ -201,11 +201,11 @@ function draw(el, spec) {
       const pts = s.points.map((p) => ({ p, px: X(xVal(p.x)), py: Y(p.y) })).sort((a, b) => a.px - b.px);
       if (pts.length > 1) {
         const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q.px.toFixed(1)},${q.py.toFixed(1)}`).join(' ');
-        parts.push(`<path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"${s.dashed ? ' stroke-dasharray="6 4"' : ''}/>`);
+        parts.push(`<path${s.dashed ? ' class="line-dashed" stroke-dasharray="6 4"' : ' class="line" pathLength="1"'} d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
       }
       const showDots = pts.length <= 32 || pts.length === 1;
       for (const q of pts) {
-        if (showDots) parts.push(`<circle cx="${q.px}" cy="${q.py}" r="4" fill="${color}" stroke="var(--surface-1)" stroke-width="2"/>`);
+        if (showDots) parts.push(`<circle class="pt" cx="${q.px}" cy="${q.py}" r="4" fill="${color}" stroke="var(--surface-1)" stroke-width="2"/>`);
         const key = xVal(q.p.x);
         if (!byX.has(key)) byX.set(key, { px: q.px, py: q.py, x: q.p.x, values: [] });
         byX.get(key).values.push({ series: s, p: q.p, py: q.py });
