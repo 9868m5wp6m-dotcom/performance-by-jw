@@ -10,12 +10,12 @@ import { parseWhoopCSV, parseMeasurementCSV, parseHevyCSV } from '../../core/imp
 import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '../../core/analytics/coach.js';
 import { lastDays } from '../../core/dates.js';
 import { IDB_VERSION } from '../../data/db.js';
-import { demoBanner, exportBackup } from './shared.js';
+import { demoBanner, exportBackup, backupState } from './shared.js';
 import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '2.11.0';
+export const APP_VERSION = '2.12.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -33,7 +33,7 @@ export function renderProfile(view, { repo }) {
     <div class="card"><ul class="list">
       ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
       ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
-      ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Sicherung, Export aller Messwerte für KI, Wiederherstellung')}
+      ${item('#/profile/data', 'database', 'Daten & Sicherung', repo.mode === 'real' ? `${backupState(repo).due ? '⚠︎ ' : ''}${backupState(repo).text[0].toUpperCase()}${backupState(repo).text.slice(1)} · Export, Wiederherstellung` : 'Sicherung, Export, Wiederherstellung')}
       ${item('#/profile/glossary', 'list', 'Kennzahlen-Lexikon', 'Was jede Kennzahl bedeutet und wie sie gemessen wird')}
       ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/hevy', 'strength', 'Hevy', hevyState().lastSyncAt && !hevyState().lastError ? `aktiv · zuletzt ${formatDateTime(hevyState().lastSyncAt)}` : hevyConfigured() && hevyState().lastError ? 'Fehler – bitte prüfen' : 'automatischer Import (Hevy Pro) – einrichten')}
@@ -124,9 +124,12 @@ export function renderData(view, { repo, rerender }) {
       <p class="note">Die Daten liegen in IndexedDB dieses Browsers auf diesem Gerät. Ein anderer Browser oder ein anderes Gerät sieht sie nicht. Löschen der Websitedaten entfernt sie.</p>
       <div class="btn-row"><a class="btn small" href="#/measurements">${icon('edit')}Messwerte ansehen & korrigieren</a><button class="btn small" id="persist" type="button">Dauerhaften Speicher anfragen</button></div>
     </div>
-    <div class="card"><h2>${icon('download')} Sicherung exportieren</h2>
-      <p class="muted small">Eine JSON-Datei mit allen Daten und Einstellungen. Bewahre sie z. B. in deinem Cloud-Ordner oder auf einem anderen Gerät auf.${last ? ` Letzte Sicherungsdatei: ${formatDateTime(last)}.` : ''}</p>
-      <div class="btn-row"><button class="btn primary" id="export-json" ${total ? '' : html`disabled`}>${icon('download')}JSON-Sicherung</button></div>
+    <div class="card"><h2>${icon('download')} Sicherung</h2>
+      ${repo.mode === 'real' ? html`<div class="banner-strip ${backupState(repo).due ? 'warn' : ''}" style="margin-bottom:10px">${icon(backupState(repo).due ? 'alert' : 'check')}<div class="grow"><strong>${last ? `Letzte Sicherung: ${formatDateTime(last)}` : 'Noch keine Sicherung erstellt'}</strong><p class="small muted">${backupState(repo).due ? 'Empfehlung: einmal pro Woche sichern. Home erinnert dich daran.' : 'Alles gut. Die nächste Erinnerung kommt in 7 Tagen.'}</p></div></div>` : ''}
+      <p class="muted small">Eine Datei mit allen Daten und Einstellungen. Sie wird vor dem Speichern geprüft, ob sie sich wiederherstellen lässt.</p>
+      <ol class="steps small"><li>„Jetzt sichern“ tippen – das Teilen-Menü öffnet sich.</li><li>„In Dateien sichern“ wählen.</li><li>iCloud Drive → z. B. Ordner „Performance by JW“ → Sichern.</li></ol>
+      <p class="note">So liegt die Sicherung in iCloud und übersteht auch ein verlorenes oder neues iPhone. Zugangsdaten (WHOOP, Hevy) sind nicht enthalten – die verbindest du nach einer Wiederherstellung neu.</p>
+      <div class="btn-row"><button class="btn primary" id="export-json" ${total ? '' : html`disabled`}>${icon('download')}Jetzt sichern</button></div>
       <h3>CSV-Export (für Tabellen)</h3>
       <div class="btn-row" id="csv-buttons">${Object.keys(csvTables(repo.data)).map((k) => html`<button class="btn small" data-csv="${k}">${k}.csv</button>`)}</div>
       <p class="note">CSV-Dateien sind UTF-8, kommagetrennt mit Dezimalpunkt (international lesbar; in Excel ggf. über „Daten → Aus Text/CSV“ öffnen). Werte, die mit = + − @ beginnen, werden gegen Formel-Ausführung geschützt.</p>

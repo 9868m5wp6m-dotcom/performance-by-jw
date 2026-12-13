@@ -122,6 +122,8 @@ async function boot() {
   window.addEventListener('hashchange', (e) => navigate({ uaTransition: Boolean(e.hasUAVisualTransition) }));
   if (!location.hash) history.replaceState(null, '', '#/home');
   await navigate();
+  // Ask the browser once per start to protect the local data from automatic clean-up (silent; no prompt on iOS).
+  if (repo.mode === 'real') repo.storageInfo().then((i) => { if (i.persisted === false) repo.requestPersistence(); }).catch(() => {});
   // iOS only shows :active styles when a touch listener exists.
   document.addEventListener('touchstart', () => {}, { passive: true });
   swipe = enableSwipeBack(view, {

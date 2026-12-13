@@ -5,6 +5,7 @@ import { fmt } from '../../core/util.js';
 import { formatTime } from '../../core/dates.js';
 import { daysBetween } from '../../core/dates.js';
 import { sportLabel } from '../../core/import/whoop.js';
+import { inspectBackup } from '../../core/backup.js';
 
 /** Back/after-save target: pages opened from the home screen's quick actions return home. */
 /** Where "back" leads: an explicit ?back=#/… wins, ?from=home → Home, else the fallback. */
@@ -18,19 +19,19 @@ export function demoBanner(repo) {
 }
 
 export function storageBanner(repo) {
+  // The backup reminder itself lives in the Home reminders (weekly); this only warns about missing storage.
   if (!repo.isPersistent) {
     return html`<div class="banner-strip warn" role="alert">${icon('alert')}<div class="grow"><strong>Daten werden nicht gespeichert</strong>
       <p class="small">Dieser Browser erlaubt keinen lokalen Speicher (z. B. privater Modus). Eingaben gehen beim Schließen verloren.</p></div></div>`;
   }
-  if (repo.mode === 'demo') return '';
-  const total = repo.data.swims.length + repo.data.strength.length + repo.data.measurements.length + repo.data.meals.length + repo.data.wellness.length;
-  if (total < 10) return '';
+  return '';
+}
+
+/** Backup age in whole days (null = never) and whether a new backup is due (≥ 7 days). */
+export function backupState(repo, now = new Date()) {
   const last = repo.setting('lastExportAt');
-  const days = last ? daysBetween(last, new Date()) : null;
-  if (days !== null && days < 14) return '';
-  return html`<div class="banner-strip warn">${icon('download')}<div class="grow"><strong>${last ? `Letzte Sicherungsdatei vor ${days} Tagen` : 'Noch keine Sicherungsdatei erstellt'}</strong>
-    <p class="small">Browserdaten können durch Löschen des Verlaufs oder Speicherbereinigung verloren gehen. Exportiere regelmäßig eine Sicherung.</p>
-    <a class="btn small" href="#/profile/data">Jetzt sichern</a></div></div>`;
+  const days = last ? Math.max(0, daysBetween(last, now)) : null;
+  return { last, days, due: days === null || days >= 7, text: days === null ? 'noch keine Sicherung' : days === 0 ? 'heute gesichert' : days === 1 ? 'gestern gesichert' : `zuletzt vor ${days} Tagen gesichert` };
 }
 
 /** Binds a delete button; asks for confirmation and navigates afterwards. */
@@ -84,9 +85,16 @@ export const fileStamp = (d = new Date()) => `${dayKeyOf(d)}_${String(d.getHours
 /** Saves a JSON backup. On iPhone/iPad the share sheet opens ("In Dateien sichern" → iCloud Drive). */
 export async function exportBackup(repo) {
   const d = new Date();
-  const ok = await shareFile(`performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.json`, JSON.stringify(repo.backup(), null, 2));
+  const json = JSON.stringify(repo.backup(), null, 2);
+  // Check the file before handing it out: it must be readable by the restore function.
+  const check = inspectBackup(json);
+  const invalid = Object.values(check.invalid || {}).reduce((a, b) => a + b, 0);
+  if (!check.ok) { toast(`Sicherung fehlerhaft: ${check.errors[0] || 'unbekannter Fehler'}`, { error: true, ms: 6000 }); return false; }
+  repo.requestPersistence?.(); // ask the browser to protect the local data as well (silent)
+  const ok = await shareFile(`performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.json`, json);
   if (!ok) return false;
+  const total = Object.values(check.counts).reduce((a, b) => a + b, 0) - invalid;
   if (repo.mode === 'real') await repo.saveSetting('lastExportAt', isoDate(d));
-  toast('Sicherung erstellt. Tipp: in „Dateien“ → iCloud Drive ablegen.', { ms: 5000 });
+  toast(`Sicherung geprüft und erstellt: ${fmt(total)} Einträge${invalid ? `, ${invalid} fehlerhafte übersprungen` : ''}. Tipp: in „Dateien“ → iCloud Drive ablegen.`, { ms: 6000 });
   return true;
 }

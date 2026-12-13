@@ -50,10 +50,10 @@ export function dueReminders(data, reminders, now = new Date(), { mode = 'real' 
   if (hi && ageDays(hi.at) >= 3) {
     out.push({ id: 'health', icon: 'food', title: `Apple Health seit ${ageDays(hi.at)} Tagen nicht übernommen`, text: 'Kurzbefehl ausführen (falls nicht automatisch), dann mit einem Tipp übernehmen.', href: '#/profile/health?from=home', action: 'Übernehmen' });
   }
-  const records = ['swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals'].reduce((a, c) => a + (data[c]?.length || 0), 0);
+  const records = ['swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'measurements', 'activities', 'routines'].reduce((a, c) => a + (data[c]?.length || 0), 0) + (settings.manualMaxes?.length || 0);
   const backupAge = ageDays(settings.lastExportAt);
   if (mode === 'real' && records >= 3 && (backupAge === null || backupAge >= 7)) {
-    out.push({ id: 'backup', icon: 'database', title: backupAge === null ? 'Noch keine Sicherung' : `Letzte Sicherung vor ${backupAge} Tagen`, text: 'Deine Daten liegen nur auf diesem Gerät. Einmal pro Woche sichern – am besten in iCloud Drive („In Dateien sichern“).', button: 'backup', action: 'Jetzt sichern' });
+    out.push({ id: 'backup', icon: 'database', title: backupAge === null ? 'Noch keine Sicherung' : `Letzte Sicherung vor ${backupAge} Tagen`, text: 'Deine Daten liegen nur auf diesem iPhone. Ein Tipp: Teilen-Menü öffnet sich → „In Dateien sichern“ → iCloud Drive.', button: 'backup', action: 'Jetzt sichern' });
   }
   return out;
 }
