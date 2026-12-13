@@ -89,6 +89,13 @@ test('zero-filled days from the Shortcut are ignored', () => {
   assert.deepEqual(planHealthImport(p, { meals: [], measurements: [] }).meals.map((m) => m.externalID), ['ah-nutrition-2026-12-11']);
 });
 
+test('values as Shortcuts prints them: thousands dots, value with unit, comma decimals', () => {
+  const p = parseHealthExport('Nahrungsenergie;12.12.2026;2.140 kcal;kcal\nProtein;12.12.2026;142,5 g;g\nNahrungsenergie;13.12.2026;1.234,5;kcal\nProtein;13.12.2026;98;g');
+  assert.equal(p.nutrition[0].energy, 2140);
+  assert.equal(p.nutrition[0].protein, 142.5);
+  assert.equal(p.nutrition[1].energy, 1234.5);
+});
+
 test('reminders: backup weekly, stale weight, Health import', () => {
   const now = new Date('2026-12-16T18:00:00');
   const base = { swims: [{}, {}, {}], strength: [], meals: [], wellness: [{ date: now.toISOString() }], races: [], plans: [], goals: [], measurements: [], settings: {} };

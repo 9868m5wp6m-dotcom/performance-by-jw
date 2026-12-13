@@ -54,7 +54,8 @@ function valueAndUnit(field, unitField = '') {
   const m = String(field).trim().match(/^([-+]?[\d.,\s]*\d)\s*([A-Za-zÄÖÜäöü.]*)$/);
   if (!m) return null;
   let raw = m[1].replace(/\s/g, '');
-  if (/\d\.\d{3},\d/.test(raw)) raw = raw.replace(/\./g, '');
+  // German thousands separators: "2.140" / "1.234,5" → 2140 / 1234.5
+  if (/^[-+]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(raw)) raw = raw.replace(/\./g, '');
   return { value: num(raw), unit: (unitField || m[2] || '').trim() };
 }
 
