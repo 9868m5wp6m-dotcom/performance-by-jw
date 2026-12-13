@@ -6,7 +6,7 @@ import { weeklyZones, intensityDistribution, planWeekFor, zoneTargetCheck } from
 import { weeklyBandBars, distributionBlock, fmtMin, targetRows, recommendationBlock } from '../zonesView.js';
 import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 import { currentPeriodWeek } from '../../core/analytics/periodTargets.js';
-import { weekTargetBars, fmtFactor } from '../periodView.js';
+import { weekTargetBars } from '../periodView.js';
 import { formatDate, formatWeekdayDate, lastDays, toDate, startOfWeek, addDays, inRange } from '../../core/dates.js';
 import { completedMeters, plannedMeters, completedSetCount, completedTonnageKg, INTENSITIES, INTENSITY_ORDER, STROKES, PLANNED_KIND } from '../../core/model.js';
 import { trainingSummary, weeklyTrainingTrend, trainingLoadReview, swimPerformanceSummary, strengthExerciseSummaries, swimTrainingQuality } from '../../core/analytics/training.js';
@@ -61,7 +61,7 @@ export function renderTrainingOverview(view, { repo }) {
         <div class="kpi"><span class="kpi-label">Ausdauerzeit (WHOOP)</span><span class="kpi-value">${fmtMin(zw.minutes)}</span><span class="kpi-sub">Schwimmen + Rad, Ergo & Lauf</span></div>
       </div>
       ${pw ? html`<p class="small" style="margin-top:8px">Phase: <strong>${pw.week.phaseTitle || '—'}</strong>${pw.week.focus ? ` · ${pw.week.focus}` : ''}${pw.week.strengthFocus ? html`<br>Kraft: ${pw.week.strengthFocus}` : ''}</p>` : ''}
-      ${cpw?.targets ? html`<h3>Wochenziele</h3>${weekTargetBars(cpw)}<p class="note">Land zählt × ${fmtFactor(cpw.factor)} · <a href="#/training/plan/${cpw.plan.id}">Periodisierung</a> · <a href="#/training/plan/${cpw.plan.id}/targets">Ziele ändern</a></p>` : ''}
+      ${cpw?.targets ? html`<h3>Wochenziele</h3>${weekTargetBars(cpw)}<p class="note">Rad, Ergo & Lauf zählen weniger (aerob × 0,8, hart × 0,4) · <a href="#/training/plan/${cpw.plan.id}">Periodisierung</a> · <a href="#/training/plan/${cpw.plan.id}/targets">Ziele ändern</a></p>` : ''}
       <h3>Herzfrequenzzonen</h3>
       ${recommendationBlock(zoneRecommendation(data, now), { compact: true })}
       <p class="note"><a href="#/analysis/zones">Empfehlung & Verlauf</a> · <a href="#/analysis/zones?guide=1">Zonen erklärt</a></p>

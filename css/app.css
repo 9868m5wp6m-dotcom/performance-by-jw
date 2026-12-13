@@ -591,3 +591,14 @@ section[id] { scroll-margin-top: 12px; }
 .period-table td:first-child { white-space: normal; min-width: 0; }
 .period-table th { font-size: 11px; }
 .accent-text { color: var(--accent, #3d8bff); }
+/* supplements in the check-in */
+.supp-field { border: 0; padding: 0; margin: 0 0 14px; }
+.supp-field legend { font-weight: 650; font-size: 0.9rem; margin-bottom: 8px; padding: 0; }
+.supp-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+.supp-opt { position: relative; cursor: pointer; }
+.supp-opt input { position: absolute; opacity: 0; pointer-events: none; }
+.supp-opt span { display: inline-flex; align-items: baseline; gap: 6px; padding: 9px 12px; min-height: 40px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-size: 0.88rem; font-weight: 600; }
+.supp-opt small { font-size: 0.72rem; color: var(--text-secondary); font-weight: 500; }
+.supp-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+.supp-opt input:checked + span::before { content: '✓'; color: var(--accent-strong); }
+.supp-opt input:focus-visible + span { outline: 2px solid var(--accent-strong); outline-offset: 2px; }

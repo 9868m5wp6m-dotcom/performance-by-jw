@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSwimSession, validatePlan } from '../js/core/model.js';
-import { landFactor, weekTargets, sessionSprintMeters, weightedEnduranceWeeks, periodizationStatus, currentPeriodWeek, scaleTargets } from '../js/core/analytics/periodTargets.js';
+import { LAND_FACTORS, weekTargets, sessionSprintMeters, weightedEnduranceWeeks, periodizationStatus, currentPeriodWeek, scaleTargets } from '../js/core/analytics/periodTargets.js';
 import { zoneRecommendation } from '../js/core/analytics/zonePlan.js';
 import { parseMinutes } from '../js/ui/pages/plans.js';
 
@@ -9,10 +9,8 @@ const empty = () => ({ measurements: [], wellness: [], swims: [], strength: [], 
 const act = (id, sport, start, zones) => ({ id, sport, start, end: new Date(new Date(start).getTime() + 3600_000).toISOString(), strain: 10, zoneMinutes: zones });
 const swim = (extra) => ({ date: '2026-12-08T18:00:00', courseMeters: 25, title: 'Trainer', reps: [], ...extra });
 
-test('land factor: default 0.8, own value within 0.3–1', () => {
-  assert.equal(landFactor(empty()), 0.8);
-  assert.equal(landFactor({ settings: { landFactor: 0.6 } }), 0.6);
-  assert.equal(landFactor({ settings: { landFactor: 2 } }), 0.8);
+test('land factors are fixed and conservative', () => {
+  assert.deepEqual(LAND_FACTORS, { aerobic: 0.8, anaerobic: 0.4 });
 });
 
 test('sprint meters: own field wins, else completed sprint reps; planned counts 0; validation', () => {
@@ -24,13 +22,14 @@ test('sprint meters: own field wins, else completed sprint reps; planned counts 
   assert.throws(() => validateSwimSession(swim({ sprintMeters: 12.5 })), /Sprintmeter/);
 });
 
-test('weighted weeks: water counts fully, land × factor; Z1–3 aerobic, Z4–5 anaerobic', () => {
+test('weighted weeks: water Z1–3 full, land Z2–3 × 0.8 (Z1 not counted), land Z4–5 × 0.4', () => {
   const now = new Date('2026-12-10T12:00:00'); // Thursday
   const acts = [act('a', 'Swimming', '2026-12-08T18:00:00', [5, 10, 20, 10, 5, 2]), act('b', 'Cycling', '2026-12-09T18:00:00', [0, 10, 30, 10, 10, 0])];
-  const [w] = weightedEnduranceWeeks(acts, { weeks: 1, endingAt: now, factor: 0.8 });
-  assert.equal(w.aerobic, 40 + 50 * 0.8);
-  assert.ok(Math.abs(w.anaerobic - (7 + 10 * 0.8)) < 1e-9);
-  assert.equal(w.land.aerobic, 50);
+  const [w] = weightedEnduranceWeeks(acts, { weeks: 1, endingAt: now });
+  assert.ok(Math.abs(w.aerobic - (40 + 40 * 0.8)) < 1e-9);
+  assert.ok(Math.abs(w.anaerobic - (7 + 10 * 0.4)) < 1e-9);
+  assert.equal(w.land.aerobic, 40); assert.equal(w.land.z1, 10);
+  assert.ok(Math.abs(w.land.counted - (32 + 4)) < 1e-9);
 });
 
 test('week targets: own targets, else derived from AI zone targets', () => {
@@ -49,7 +48,6 @@ test('scaling a normal week: load for aerobic; taper keeps anaerobic and sprint'
 test('plan status and recommendation use own targets and the land factor', () => {
   const now = new Date('2026-12-10T12:00:00');
   const d = empty();
-  d.settings.landFactor = 0.5;
   d.activities = [act('a', 'Swimming', '2026-12-08T18:00:00', [0, 0, 60, 0, 0, 0]), act('b', 'Cycling', '2026-12-09T18:00:00', [0, 0, 40, 0, 20, 0])];
   d.swims = [swim({ sprintMeters: 300 })];
   const weeks = [
@@ -59,14 +57,14 @@ test('plan status and recommendation use own targets and the land factor', () =>
   d.plans = [{ id: 'p', name: 'Winter', status: 'active', startDate: '2026-12-07T00:00:00', endDate: '2026-12-20T23:00:00', sessions: [], periodization: weeks }];
   validatePlan(structuredClone(d.plans[0]));
   const st = periodizationStatus(d.plans[0], d, now);
-  assert.deepEqual([st.rows[0].actual.aerobicMin, st.rows[0].actual.anaerobicMin, st.rows[0].actual.sprintMeters], [80, 10, 300]);
+  assert.deepEqual([st.rows[0].actual.aerobicMin, st.rows[0].actual.anaerobicMin, st.rows[0].actual.sprintMeters], [92, 8, 300]);
   assert.equal(st.rows[1].actual, null);
   const cur = currentPeriodWeek(d, now);
   assert.equal(cur.week.weekNumber, 1); assert.equal(cur.targets.aerobicMin, 300);
   const rec = zoneRecommendation(d, now);
   assert.equal(rec.source, 'plan');
   assert.equal(rec.targets.low + rec.targets.moderate, 300); assert.equal(rec.targets.high, 40);
-  assert.equal(rec.done.low + rec.done.moderate, 80);
+  assert.ok(Math.abs(rec.done.low + rec.done.moderate - 92) < 1e-9);
   const bad = structuredClone(d.plans[0]); bad.periodization[0].targets.aerobicMin = -1;
   assert.throws(() => validatePlan(bad), /Wochenziele/);
 });
@@ -79,4 +77,41 @@ test('minutes input: 360, 6 h, 6,5h, 6:30', () => {
   assert.equal(parseMinutes('6:30', o), 390);
   assert.equal(parseMinutes('', o), null);
   assert.throws(() => parseMinutes('viel', o), /Minuten/);
+});
+
+// ---- supplements & extra lifestyle flags ----
+import { validateWellness, SUPPLEMENTS } from '../js/core/model.js';
+import { supplementLog, lifestyleEffects } from '../js/core/analytics/lifestyle.js';
+import { allDataPoints } from '../js/core/dataPoints.js';
+import { PARAMETERS } from '../js/core/catalog.js';
+
+const ci = (date, extra = {}) => ({ date, fatigue: 3, soreness: 3, motivation: 7, legFatigue: 3, upperBodyFatigue: 3, sleepQuality: 7, ...extra });
+
+test('supplements: validation, data points, catalog', () => {
+  validateWellness(ci('2026-12-10T08:00:00', { supplements: ['creatine', 'magnesium'], lateCaffeine: true, lateMeal: false }));
+  assert.throws(() => validateWellness(ci('2026-12-10T08:00:00', { supplements: ['coffee'] })), /Nahrungsergänzung/);
+  assert.throws(() => validateWellness(ci('2026-12-10T08:00:00', { lateMeal: 'ja' })), /ungültig/);
+  const d = empty(); d.wellness = [ci('2026-12-10T08:00:00', { supplements: ['melatonin'], lateCaffeine: true })];
+  const pts = allDataPoints(d, { now: new Date('2026-12-11T12:00:00') });
+  const val = (k) => pts.find((p) => p.parameter === k)?.value;
+  assert.equal(val('supp_melatonin'), 1); assert.equal(val('supp_creatine'), 0); assert.equal(val('lateCaffeine'), 1);
+  for (const k of Object.keys(SUPPLEMENTS)) assert.ok(PARAMETERS[`supp_${k}`], k);
+});
+
+test('supplement log counts days with answers; lifestyle compares melatonin nights, not creatine', () => {
+  const now = new Date('2026-12-20T12:00:00');
+  const d = empty();
+  for (let i = 0; i < 10; i++) {
+    const day = `2026-12-${String(10 + i).padStart(2, '0')}`;
+    d.wellness.push(ci(`${day}T08:00:00`, { supplements: i % 2 ? ['creatine', 'melatonin'] : ['creatine'] }));
+    d.measurements.push({ kind: 'hrv', value: i % 2 ? 80 : 70, measuredAt: `${day}T07:00:00` });
+  }
+  d.wellness.push(ci('2026-12-09T08:00:00'));
+  const log = supplementLog(d, { now });
+  const cr = log.list.find((x) => x.key === 'creatine'); const me = log.list.find((x) => x.key === 'melatonin');
+  assert.equal(log.answered, 10); assert.equal(cr.taken, 10); assert.equal(me.taken, 5);
+  const eff = lifestyleEffects(d, { now });
+  const mel = eff.find((e) => e.key === 'supp_melatonin');
+  assert.ok(mel.enough); assert.equal(mel.rows.find((r) => r.key === 'hrv').withValue, 80);
+  assert.equal(eff.find((e) => e.key === 'supp_creatine'), undefined);
 });

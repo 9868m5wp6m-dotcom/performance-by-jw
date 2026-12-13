@@ -8,8 +8,8 @@ import { PLAN_STATUS, PLANNED_KIND, PLANNED_STATUS, plannedSessionMeters } from 
 import { trainingAdherence, auditTrainingPlan, plannedTrainingPreview, weeklyTrainingTrend, buildPeriodization, periodizationIsValid, PHASE_TITLES } from '../../core/analytics/training.js';
 import { TRAINING_TABS, PLAN_SUBTABS } from './training.js';
 import { bindDelete } from './shared.js';
-import { periodizationStatus, scaleTargets, landFactor, TARGET_KEYS, TARGET_LABELS, validateWeekTargets, LAND_FACTOR_MIN, LAND_FACTOR_MAX, DEFAULT_LAND_FACTOR } from '../../core/analytics/periodTargets.js';
-import { periodTable, sourceNote, weekTargetBars, fmtFactor } from '../periodView.js';
+import { periodizationStatus, scaleTargets, TARGET_KEYS, TARGET_LABELS, validateWeekTargets } from '../../core/analytics/periodTargets.js';
+import { periodTable, sourceNote, weekTargetBars } from '../periodView.js';
 import { fmtMin } from '../zonesView.js';
 
 export function renderPlanList(view, { repo }) {
@@ -73,7 +73,7 @@ export function renderPlanDetail(view, { repo, params }) {
     ${phases.length ? html`<div class="card"><div class="card-head"><h2>Periodisierung</h2><a class="btn small" href="#/training/plan/${plan.id}/targets">${icon('edit')}Wochenziele</a></div>
       ${curRow?.targets ? html`<div class="eyebrow">Diese Woche · ${curRow.week.phaseTitle}</div>${weekTargetBars(curRow)}<div style="height:12px"></div>` : ''}
       ${periodTable(pstat)}
-      ${hasTargets ? sourceNote(pstat.factor, curRow) : html`<p class="note">Noch keine Wochenziele. Über „Wochenziele“ trägst du ein, wie viele Minuten aerob und anaerob und wie viele Sprintmeter du pro Woche schaffen willst.</p>`}</div>` : ''}
+      ${hasTargets ? sourceNote(curRow) : html`<p class="note">Noch keine Wochenziele. Über „Wochenziele“ trägst du ein, wie viele Minuten aerob und anaerob und wie viele Sprintmeter du pro Woche schaffen willst.</p>`}</div>` : ''}
     <div class="card"><div class="card-head"><h2>Einheiten</h2><a class="btn small primary" href="#/training/plan/${plan.id}/session/new">${icon('plus')}Einheit</a></div>
       ${weeks.size ? [...weeks.entries()].map(([wk, list]) => html`<div class="eyebrow" style="margin-top:12px">Woche ab ${formatDate(wk)}</div>
         <ul class="list">${list.map((s) => {
@@ -235,7 +235,6 @@ export function renderPlanTargets(view, { repo, params }) {
   const plan = repo.get('plans', params.id);
   if (!plan) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/plan' })}<div class="card">Plan nicht gefunden.</div>`); return; }
   const weeks = plan.periodization || [];
-  const factor = landFactor(repo.snapshot());
   const base = plan.baseTargets || {};
   view.innerHTML = String(html`
     ${topbar('Wochenziele', { back: `#/training/plan/${plan.id}` })}
@@ -245,9 +244,6 @@ export function renderPlanTargets(view, { repo, params }) {
         <p class="muted small" style="margin-top:-4px">Was du in einer normalen Woche (100 % Last) schaffen willst. „Verteilen“ rechnet das auf alle Wochen um: Aerob folgt der Wochenlast der Phase, anaerob und Sprint ebenso – nur im Taper bleiben sie gleich (Umfang runter, Intensität halten). Danach kannst du jede Woche einzeln anpassen.</p>
         <div class="field-row three">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: `base_${k}`, value: showTarget(k, base[k]), type: k === 'sprintMeters' ? 'integer' : 'text', placeholder: k === 'sprintMeters' ? 'm' : 'z. B. 6 h' }))}</div>
         <button class="btn" type="button" id="spread">Auf alle Wochen verteilen</button>
-      </div>
-      <div class="card form"><h2>Land-Faktor</h2>
-        ${input({ label: 'Rad, Ergo & Lauf zählen ×', name: 'landFactor', value: fmtFactor(factor), type: 'decimal', required: true, hint: `Zwischen ${fmtFactor(LAND_FACTOR_MIN)} und ${fmtFactor(LAND_FACTOR_MAX)}. ${fmtFactor(DEFAULT_LAND_FACTOR)} heißt: 10 min an Land zählen wie ${fmtFactor(10 * DEFAULT_LAND_FACTOR)} min im Wasser. Gilt für alle Pläne und die Wochenempfehlung.` })}
       </div>
       <div class="card"><h2>Pro Woche</h2>
         <p class="muted small" style="margin-top:-4px">Minuten als Zahl (360), in Stunden (6 h) oder als 6:00. Leer = kein Ziel.</p>
@@ -271,7 +267,6 @@ export function renderPlanTargets(view, { repo, params }) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
-      const f = readNumber(form.landFactor.value, { field: 'landFactor', label: 'Land-Faktor', required: true, min: LAND_FACTOR_MIN, max: LAND_FACTOR_MAX });
       const b = readBase();
       const periodization = weeks.map((w, i) => {
         const t = Object.fromEntries(TARGET_KEYS.map((k) => [k, readTarget(form[`w${i}_${k}`].value, k, `Woche ${w.weekNumber}: ${TARGET_LABELS[k]}`)]));
@@ -279,7 +274,6 @@ export function renderPlanTargets(view, { repo, params }) {
         return { ...w, targets: TARGET_KEYS.some((k) => t[k] !== null) ? t : null };
       });
       await repo.save('plans', { ...plan, periodization, baseTargets: TARGET_KEYS.some((k) => b[k] !== null) ? b : null });
-      if (f !== factor) await repo.saveSetting('landFactor', f);
       toast('Wochenziele gespeichert.');
       location.hash = `#/training/plan/${plan.id}`;
     } catch (err) { showError(form, err); }

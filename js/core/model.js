@@ -270,7 +270,26 @@ export function validateWellness(c) {
   }
   if (c.examPhase !== undefined && c.examPhase !== null && typeof c.examPhase !== 'boolean') fail('Prüfungsphase ungültig.', 'examPhase');
   if (c.illness !== undefined && c.illness !== null && c.illness !== '' && !ILLNESS[c.illness]) fail('Krankheitsstatus ungültig.', 'illness');
+  if (c.supplements !== undefined && c.supplements !== null && !(Array.isArray(c.supplements) && c.supplements.every((k) => SUPPLEMENTS[k]))) fail('Nahrungsergänzung ungültig.', 'supplements');
+  for (const k of Object.keys(LIFESTYLE_FLAGS)) if (c[k] !== undefined && c[k] !== null && typeof c[k] !== 'boolean') fail(`${LIFESTYLE_FLAGS[k].label}: ungültig.`, k);
 }
+
+/**
+ * Supplements in the check-in ("taken yesterday"). `chronic`: effect builds over weeks (no day-to-day
+ * comparison, adherence only). `carry`: pre-filled from the last check-in (taken regularly).
+ */
+export const SUPPLEMENTS = {
+  creatine: { label: 'Kreatin', chronic: true, carry: true, info: 'Gut belegt für wiederholte Sprints und Kraft (Monohydrat, 3–5 g täglich, Zeitpunkt egal). Wirkt über Wochen, weil sich die Speicher im Muskel langsam füllen – daher kein Vergleich von Tag zu Tag. Anfangs oft +1–2 kg Wasser im Muskel, das zeigt auch die Waage.' },
+  magnesium: { label: 'Magnesium', detail: 'Bisglycinat', carry: true, info: 'Bisglycinat ist gut verträglich. Belege für besseren Schlaf oder weniger Krämpfe gibt es vor allem bei Mangel; bei gut versorgten Sportlern sind sie schwach. Der Vergleich deiner Nächte zeigt, ob es dir etwas bringt.' },
+  vitaminD: { label: 'Vitamin D3 + K2', chronic: true, carry: true, info: 'Sinnvoll bei niedrigem Spiegel, gerade im Winter und bei Hallentraining. Wirkt langfristig; ob du genug hast, zeigt nur ein Bluttest (25-OH-Vitamin-D).' },
+  ashwagandha: { label: 'Ashwagandha', carry: true, info: 'Kleine Studien zeigen etwas weniger Stress und etwas besseren Schlaf; die Datenlage ist dünn. Selten sind Leberprobleme beschrieben – bei Beschwerden absetzen und ärztlich abklären.' },
+  melatonin: { label: 'Melatonin', carry: false, info: 'Verkürzt die Einschlafzeit etwas, hilft vor allem bei verschobenem Rhythmus (Reisen, spätes Training). Bei gelegentlicher Einnahme zeigt der Vergleich, wie deine Nächte danach aussehen.' }
+};
+/** Extra yes/no lifestyle factors of a check-in (about yesterday). */
+export const LIFESTYLE_FLAGS = {
+  lateCaffeine: { label: 'Koffein nach 14 Uhr', info: 'Koffein wirkt 5–6 h nach; selbst 6 h vor dem Schlafen verkürzt es den Schlaf messbar (Drake et al. 2013).' },
+  lateMeal: { label: 'Große Mahlzeit < 2 h vor dem Schlafen', info: 'Spätes, großes Essen hält Puls und Körpertemperatur in der Nacht höher – oft sichtbar an HRV und Ruhepuls.' }
+};
 
 /** Illness status in the check-in: something coming on, ill, or recovering. Empty = healthy. */
 export const ILLNESS = {

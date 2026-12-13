@@ -3,7 +3,7 @@
 // individual reference (median of the previous 28 days of the same parameter and context).
 // Used by the full export for external AI tools, the glossary page and anomaly detection.
 import { PARAMETERS, CATEGORIES, ORIGIN_METHOD } from './catalog.js';
-import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley } from './model.js';
+import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley, SUPPLEMENTS, LIFESTYLE_FLAGS } from './model.js';
 import { planWeekFor } from './analytics/zones.js';
 import { trimpOf } from './analytics/load.js';
 import { manualMaxEntries, LIFTS } from './analytics/strength.js';
@@ -69,6 +69,8 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     for (const f of WELLNESS_FIELDS) add(WELLNESS_PARAM[f.key] || f.key, c[f.key], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     for (const k of ['caffeineMg', 'alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (typeof c.examPhase === 'boolean') add('examPhase', c.examPhase ? 1 : 0, c.date, { origin: 'manual', subjective: true });
+    if (Array.isArray(c.supplements)) for (const k of Object.keys(SUPPLEMENTS)) add(`supp_${k}`, c.supplements.includes(k) ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
+    for (const k of Object.keys(LIFESTYLE_FLAGS)) if (typeof c[k] === 'boolean') add(k, c[k] ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (c.illness !== undefined) add('illness', c.illness === 'coming' || c.illness === 'sick' ? 1 : 0, c.date, { origin: 'manual', subjective: true, context: c.illness || '' });
   }
 

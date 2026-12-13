@@ -3,7 +3,7 @@ import { html } from './dom.js';
 import { progress } from './charts.js';
 import { fmt, isNum } from '../core/util.js';
 import { formatShortDate } from '../core/dates.js';
-import { TARGET_KEYS, TARGET_LABELS, targetPercent } from '../core/analytics/periodTargets.js';
+import { TARGET_KEYS, TARGET_LABELS, LAND_FACTORS, targetPercent } from '../core/analytics/periodTargets.js';
 import { fmtMin } from './zonesView.js';
 
 export const fmtFactor = (f) => String(Math.round(f * 100) / 100).replace('.', ',');
@@ -18,10 +18,11 @@ export function weekTargetBars(row) {
 }
 
 /** Explains where the actual numbers come from (shown once per card). */
-export function sourceNote(factor, row = null) {
-  const split = row?.actual && (row.actual.land.aerobic + row.actual.land.anaerobic) > 0
-    ? ` Diese Woche: Wasser ${fmtMin(row.actual.swim.aerobic + row.actual.swim.anaerobic)}, Land ${fmtMin(row.actual.land.aerobic + row.actual.land.anaerobic)} (zählt als ${fmtMin((row.actual.land.aerobic + row.actual.land.anaerobic) * factor)}).` : '';
-  return html`<p class="note">Ist aus WHOOP-Zonen: aerob = Z1–3, anaerob = Z4–5 (ab 80 % HFmax, eine Näherung an die Schwelle). Rad, Ergo & Lauf zählen × ${fmtFactor(factor)} (10 min an Land = ${fmtFactor(10 * factor)} min im Wasser).${split} Sprintmeter aus deinen Schwimmeinheiten, weil kurze Sprints den Puls kaum hochtreiben.</p>`;
+export function sourceNote(row = null) {
+  const l = row?.actual?.land;
+  const split = l && (l.aerobic + l.anaerobic + (l.z1 || 0)) > 0
+    ? ` Diese Woche an Land: ${fmtMin(l.aerobic)} aerob + ${fmtMin(l.anaerobic)} hart, zählt als ${fmtMin(l.counted)}.` : '';
+  return html`<p class="note">Ist aus WHOOP-Zonen. Wasser: aerob = Z1–3, anaerob = Z4–5 (ab 80 % HFmax, eine Näherung an die Schwelle). Rad, Ergo & Lauf: aerob erst ab Z2 und × ${fmtFactor(LAND_FACTORS.aerobic)}, anaerob × ${fmtFactor(LAND_FACTORS.anaerobic)} (10 min hart an Land = ${fmtFactor(10 * LAND_FACTORS.anaerobic)} min).${split} Sprintmeter aus deinen Schwimmeinheiten, weil kurze Sprints den Puls kaum hochtreiben.</p>`;
 }
 
 const SHORT = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob', sprintMeters: 'Sprint' };

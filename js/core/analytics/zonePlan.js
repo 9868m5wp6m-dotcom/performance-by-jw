@@ -14,7 +14,7 @@ import { addDays, toDate, startOfWeek, startOfDay } from '../dates.js';
 import { weeklyZones, planWeekFor } from './zones.js';
 import { PHASE_TITLES } from './training.js';
 import { readiness } from './readiness.js';
-import { landFactor, weightedEnduranceWeeks, weekTargets } from './periodTargets.js';
+import { LAND_FACTORS, weightedEnduranceWeeks, weekTargets } from './periodTargets.js';
 
 /** Share of endurance minutes per band and phase (low / moderate / high). */
 export const PHASE_DISTRIBUTION = {
@@ -48,8 +48,7 @@ const round5 = (v) => Math.max(0, Math.round(v / 5) * 5);
  * Returns { targets, source, phase, phaseTitle, distribution, baseWeekly, done, remaining, perSport, reasons, today }.
  */
 export function zoneRecommendation(data, now = new Date()) {
-  const factor = landFactor(data);
-  const weeks = weightedEnduranceWeeks(data.activities, { weeks: 5, endingAt: now, factor });
+  const weeks = weightedEnduranceWeeks(data.activities, { weeks: 5, endingAt: now });
   const cur = weeks[weeks.length - 1];
   const past = weeks.slice(0, 4).filter((w) => w.minutes > 0);
   const baseWeekly = past.length ? mean(past.map((w) => total(w.bands))) : null;
@@ -73,7 +72,7 @@ export function zoneRecommendation(data, now = new Date()) {
     if (isNum(baseWeekly) && tot > baseWeekly * 1.1) tot = baseWeekly * 1.1;
     targets = { low: round5(tot * dist.low), moderate: round5(tot * dist.moderate), high: round5(tot * dist.high) };
     source = 'app';
-    reasons.push(isNum(baseWeekly) ? `Basis: Ø ${Math.round(baseWeekly)} min Ausdauer pro Woche in den letzten ${past.length} Wochen (WHOOP, Land × ${String(factor).replace('.', ',')}).` : `Noch keine WHOOP-Ausdauerdaten – Startwert ${DEFAULT_WEEKLY_MIN} min pro Woche.`);
+    reasons.push(isNum(baseWeekly) ? `Basis: Ø ${Math.round(baseWeekly)} min Ausdauer pro Woche in den letzten ${past.length} Wochen (WHOOP, Land gewichtet).` : `Noch keine WHOOP-Ausdauerdaten – Startwert ${DEFAULT_WEEKLY_MIN} min pro Woche.`);
     reasons.push(ph.source === 'goal' ? `Phase aus deinem nächsten Wettkampf (in ${ph.daysToGoal} Tagen): ${PHASE_TITLES[ph.phase]}.` : ph.source === 'plan' ? `Phase aus deinem Plan: ${PHASE_TITLES[ph.phase]} (ohne Zonenziel im Plan).` : 'Kein Plan und kein Wettkampfziel – Annahme: Aufbauphase.');
     if (VOLUME_FACTOR[ph.phase] > 1) reasons.push('Umfang höchstens ca. 10 % über deinem bisherigen Schnitt – größere Sprünge erhöhen das Überlastungsrisiko.');
   }
@@ -88,8 +87,8 @@ export function zoneRecommendation(data, now = new Date()) {
   const remaining = mapBands(targets, (v, k) => Math.max(0, Math.round(v - (done[k] || 0))));
   const daysLeft = Math.max(1, 7 - Math.floor((startOfDay(now) - startOfWeek(now)) / 86_400_000));
   const rd = readiness(data, now);
-  if (factor !== 1) reasons.push(`Rad, Ergo & Lauf zählen × ${String(factor).replace('.', ',')}: 10 min an Land = ${fmtF(10 * factor)} min im Wasser (Land-Faktor, änderbar in den Wochenzielen deines Plans).`);
-  return { factor, targets, source, phase: ph.phase, phaseTitle: PHASE_TITLES[ph.phase], phaseSource: ph.source, distribution: dist, baseWeekly, done, remaining, daysLeft, perSport, reasons, today: todayAdvice(rd, remaining, daysLeft), readiness: rd, plan: ph.plan || null };
+  reasons.push(`Rad, Ergo & Lauf zählen weniger als Wasser: aerob (Z2–3) × ${fmtF(LAND_FACTORS.aerobic)}, hart (Z4–5) × ${fmtF(LAND_FACTORS.anaerobic)}, Z1 an Land gar nicht. Im Wasser zählt Z1 mit, weil der Puls dort niedriger liegt.`);
+  return { targets, source, phase: ph.phase, phaseTitle: PHASE_TITLES[ph.phase], phaseSource: ph.source, distribution: dist, baseWeekly, done, remaining, daysLeft, perSport, reasons, today: todayAdvice(rd, remaining, daysLeft), readiness: rd, plan: ph.plan || null };
 }
 const fmtF = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 const mapBands = (b, fn) => ({ low: fn(b.low || 0, 'low'), moderate: fn(b.moderate || 0, 'moderate'), high: fn(b.high || 0, 'high') });

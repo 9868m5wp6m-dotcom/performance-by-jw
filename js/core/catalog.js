@@ -154,7 +154,14 @@ export const PARAMETERS = {
   alcoholDrinks: P('lifestyle', 'Alkohol', 'Getränke', 'Standardgetränke pro Tag (0,33 l Bier ≈ 1). Senkt HRV und Schlafqualität deutlich.', { method: 'Check-in', better: 'lower', decimals: 0 }),
   studyStress: P('lifestyle', 'Lern-/Prüfungsstress', '1–10', 'Belastung durch Lernen, Prüfungen, Arbeit (1 = keiner).', { method: 'Check-in', better: 'lower', decimals: 0 }),
   examPhase: P('lifestyle', 'Prüfungsphase', 'ja/nein', 'Tag liegt in einer Lern- oder Prüfungsphase.', { method: 'Check-in', decimals: 0 }),
-  illness: P('lifestyle', 'Krank / kündigt sich an', 'ja/nein', 'Check-in-Status „kündigt sich an“ oder „krank“. Solche Tage werden aus den Leistungs-Zusammenhängen herausgenommen.', { method: 'Check-in', decimals: 0 })
+  illness: P('lifestyle', 'Krank / kündigt sich an', 'ja/nein', 'Check-in-Status „kündigt sich an“ oder „krank“. Solche Tage werden aus den Leistungs-Zusammenhängen herausgenommen.', { method: 'Check-in', decimals: 0 }),
+  supp_creatine: P('lifestyle', 'Kreatin genommen', 'ja/nein', 'Kreatin am Vortag eingenommen (Check-in).', { method: 'Check-in', decimals: 0 }),
+  supp_magnesium: P('lifestyle', 'Magnesium genommen', 'ja/nein', 'Magnesium (Bisglycinat) am Vortag/Vorabend eingenommen.', { method: 'Check-in', decimals: 0 }),
+  supp_vitaminD: P('lifestyle', 'Vitamin D3 + K2 genommen', 'ja/nein', 'Vitamin D3 + K2 am Vortag eingenommen.', { method: 'Check-in', decimals: 0 }),
+  supp_ashwagandha: P('lifestyle', 'Ashwagandha genommen', 'ja/nein', 'Ashwagandha am Vortag eingenommen.', { method: 'Check-in', decimals: 0 }),
+  supp_melatonin: P('lifestyle', 'Melatonin genommen', 'ja/nein', 'Melatonin am Vorabend eingenommen.', { method: 'Check-in', decimals: 0 }),
+  lateCaffeine: P('lifestyle', 'Koffein nach 14 Uhr', 'ja/nein', 'Koffein am Nachmittag/Abend des Vortags. Verkürzt oft den Schlaf.', { method: 'Check-in', better: 'lower', decimals: 0 }),
+  lateMeal: P('lifestyle', 'Spätes großes Essen', 'ja/nein', 'Große Mahlzeit weniger als 2 h vor dem Schlafen.', { method: 'Check-in', better: 'lower', decimals: 0 })
 };
 
 /** Maps a stored measurement kind to its catalog key (identical names except the subjective sleep score). */

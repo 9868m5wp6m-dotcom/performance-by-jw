@@ -65,6 +65,11 @@ export const PREDICTORS = [
   { id: 'caffeine', domain: 'Alltag', label: 'Koffein am Vortag', unit: 'mg', perf: true, recovery: true, get: (t, k) => t.value(k, 'caffeineMg') },
   { id: 'alcohol', domain: 'Alltag', label: 'Alkohol am Vorabend', unit: 'Getränke', perf: true, get: (t, k) => t.value(k, 'alcoholDrinks') },
   { id: 'alcoholNext', domain: 'Alltag', label: 'Alkohol am Abend', unit: 'Getränke', recovery: true, get: (t, k) => t.value(shift(k, 1), 'alcoholDrinks') },
+  { id: 'magnesium', domain: 'Alltag', label: 'Magnesium am Abend', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'supp_magnesium') },
+  { id: 'melatonin', domain: 'Alltag', label: 'Melatonin am Abend', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'supp_melatonin') },
+  { id: 'ashwagandha', domain: 'Alltag', label: 'Ashwagandha am Tag', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'supp_ashwagandha') },
+  { id: 'lateCaffeine', domain: 'Alltag', label: 'Koffein nach 14 Uhr', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'lateCaffeine') },
+  { id: 'lateMeal', domain: 'Alltag', label: 'Spätes großes Essen', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'lateMeal') },
   { id: 'stress', domain: 'Alltag', label: 'Lernstress', unit: '/10', perf: true, recovery: true, get: (t, k) => t.value(k, 'studyStress') }
 ];
 

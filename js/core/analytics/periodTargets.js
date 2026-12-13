@@ -2,8 +2,8 @@
 //
 // - Aerobic = heart-rate zones Z1–3 (< 80 % HFmax), anaerobic = Z4–5 (≥ 80 % HFmax) from WHOOP.
 //   This %HFmax split approximates – it does not measure – the second (anaerobic) threshold.
-// - Land endurance (bike, ergometer, running …) counts with the user's land factor (default 0.8:
-//   10 min on land count like 8 min in the water), because time in the water is worth more for a swimmer.
+// - Land endurance (bike, ergometer, running …) counts less (fixed factors below): central adaptations
+//   carry over, the swim-specific muscles and technique do not; anaerobic work is the most muscle-specific.
 // - Short sprints barely raise the heart rate, so sprint work is tracked as meters (entered per swim
 //   session, e.g. only the sprint meters of a coached session) instead of being inferred from HR.
 import { isNum, sum } from '../util.js';
@@ -12,17 +12,13 @@ import { weeklyZones } from './zones.js';
 import { TARGET_KEYS } from '../model.js';
 export { TARGET_KEYS, validateWeekTargets } from '../model.js';
 
-export const DEFAULT_LAND_FACTOR = 0.8;
-export const LAND_FACTOR_MIN = 0.3;
-export const LAND_FACTOR_MAX = 1;
-export const TARGET_LABELS = { aerobicMin: 'Aerob (Z1–3)', anaerobicMin: 'Anaerob (Z4–5)', sprintMeters: 'Sprintmeter' };
-
-export function landFactor(data) {
-  const f = Number(data?.settings?.landFactor);
-  return Number.isFinite(f) && f >= LAND_FACTOR_MIN && f <= LAND_FACTOR_MAX ? f : DEFAULT_LAND_FACTOR;
-}
-
-export function validLandFactor(f) { return isNum(f) && f >= LAND_FACTOR_MIN && f <= LAND_FACTOR_MAX; }
+/**
+ * Fixed land factors (deliberately conservative): aerobic land minutes (Z2–3) count × 0.8, anaerobic
+ * land minutes (Z4–5) × 0.4. Land Z1 does not count (barely above everyday activity on land); in the
+ * water Z1 counts, because heart rate in the pool runs ~7–12 bpm lower and rests between sets are training time.
+ */
+export const LAND_FACTORS = { aerobic: 0.8, anaerobic: 0.4 };
+export const TARGET_LABELS = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob (Z4–5)', sprintMeters: 'Sprintmeter' };
 
 const hasAny = (t) => t && TARGET_KEYS.some((k) => isNum(t[k]));
 
@@ -49,22 +45,25 @@ const round = (v) => Math.round(v);
 const round5 = (v) => Math.max(0, Math.round(v / 5) * 5);
 
 /**
- * Endurance minutes per week with the land factor applied: swim zones count fully, land zones
- * (bike/ergo/run) times the factor. Same shape as weeklyZones(), plus aerobic/anaerobic and the raw parts.
+ * Endurance minutes per week: water Z1–3 aerobic and Z4–5 anaerobic at full value; land (bike/ergo/run)
+ * Z2–3 × 0.8 aerobic and Z4–5 × 0.4 anaerobic, land Z1 not counted. Bands: low = Z1–2, moderate = Z3, high = Z4–5.
  */
-export function weightedEnduranceWeeks(activities, { weeks = 12, endingAt = new Date(), factor = DEFAULT_LAND_FACTOR } = {}) {
+export function weightedEnduranceWeeks(activities, { weeks = 12, endingAt = new Date() } = {}) {
+  const { aerobic: fa, anaerobic: fn } = LAND_FACTORS;
   const sw = weeklyZones(activities, { weeks, endingAt, kind: 'swim' });
   const ld = weeklyZones(activities, { weeks, endingAt, kind: 'cardio' });
+  const weight = [0, 0, fa, fa, fn, fn];
   return sw.map((w, i) => {
-    const l = ld[i];
-    const zones = w.zones.map((v, z) => v + l.zones[z] * factor);
-    const bands = { low: w.bands.low + l.bands.low * factor, moderate: w.bands.moderate + l.bands.moderate * factor, high: w.bands.high + l.bands.high * factor };
+    const l = ld[i]; const z = l.zones;
+    const zones = w.zones.map((v, k) => v + z[k] * weight[k]);
+    const bands = { low: w.bands.low + z[2] * fa, moderate: w.bands.moderate + z[3] * fa, high: w.bands.high + (z[4] + z[5]) * fn };
+    const landAer = z[2] + z[3]; const landAn = z[4] + z[5];
     return {
       weekStart: w.weekStart, partial: w.partial, sessions: w.sessions + l.sessions,
-      minutes: w.minutes + l.minutes * factor, strain: w.strain + l.strain, zones, bands,
+      minutes: w.minutes + landAer * fa + landAn * fn, strain: w.strain + l.strain, zones, bands,
       aerobic: bands.low + bands.moderate, anaerobic: bands.high,
       swim: { aerobic: w.bands.low + w.bands.moderate, anaerobic: w.bands.high },
-      land: { aerobic: l.bands.low + l.bands.moderate, anaerobic: l.bands.high }, factor
+      land: { aerobic: landAer, anaerobic: landAn, z1: z[1], counted: landAer * fa + landAn * fn }
     };
   });
 }
@@ -83,15 +82,14 @@ export function sprintMetersByWeek(swims) {
 
 /**
  * Target vs. actual for every week of a plan's periodization. Future weeks have actual = null.
- * Returns { factor, rows: [{ week, targets, actual: { aerobicMin, anaerobicMin, sprintMeters, swim, land } | null, current }] }.
+ * Returns { rows: [{ week, targets, actual: { aerobicMin, anaerobicMin, sprintMeters, swim, land } | null, current }] }.
  */
 export function periodizationStatus(plan, data, now = new Date()) {
   const phases = plan?.periodization || [];
-  const factor = landFactor(data);
-  if (!phases.length) return { factor, rows: [] };
+  if (!phases.length) return { rows: [] };
   const first = startOfWeek(phases[0].startDate);
   const nWeeks = Math.max(1, Math.round((startOfWeek(now) - first) / (7 * 86_400_000)) + 1);
-  const weeks = new Map(weightedEnduranceWeeks(data.activities, { weeks: Math.min(104, nWeeks), endingAt: now, factor }).map((w) => [dayKey(w.weekStart), w]));
+  const weeks = new Map(weightedEnduranceWeeks(data.activities, { weeks: Math.min(104, nWeeks), endingAt: now }).map((w) => [dayKey(w.weekStart), w]));
   const sprint = sprintMetersByWeek(data.swims);
   const thisWeek = dayKey(startOfWeek(now));
   const rows = phases.map((week) => {
@@ -104,7 +102,7 @@ export function periodizationStatus(plan, data, now = new Date()) {
     } : null;
     return { week, targets: weekTargets(week), actual, current: k === thisWeek };
   });
-  return { factor, rows };
+  return { rows };
 }
 
 /** Status of the current week of the active plan, or null. */
@@ -113,7 +111,7 @@ export function currentPeriodWeek(data, now = new Date()) {
   if (!plan) return null;
   const st = periodizationStatus(plan, data, now);
   const row = st.rows.find((r) => r.current);
-  return row ? { plan, factor: st.factor, ...row } : null;
+  return row ? { plan, ...row } : null;
 }
 
 /** Percent of target reached, or null without a target. */

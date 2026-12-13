@@ -11,7 +11,7 @@ import { vbtPerformance } from '../../core/analytics/vbt.js';
 import { weeklyBandBars, distributionBlock, targetRows, zoneMinutesTable, fmtMin, recommendationBlock, zoneGuideBlock } from '../zonesView.js';
 import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 import { loadSummary, hrvStatus } from '../../core/analytics/load.js';
-import { respiratoryStatus, lifestyleEffects } from '../../core/analytics/lifestyle.js';
+import { respiratoryStatus, lifestyleEffects, supplementLog } from '../../core/analytics/lifestyle.js';
 import { fromDayKey } from '../../core/dates.js';
 import { cssFrom, paceZones, cssFromRaces } from '../../core/analytics/swimPace.js';
 
@@ -249,9 +249,20 @@ function lifestyleCard(effects) {
     ${shown.length ? shown.map((e) => html`<h3>${e.label} <span class="muted small">(${e.nYes} vs. ${e.nNo} Tage)</span></h3>
       <div class="table-wrap"><table><thead><tr><th>Morgen danach</th><th class="num">${e.yes}</th><th class="num">${e.no}</th></tr></thead>
       <tbody>${e.rows.map((r) => html`<tr><td>${r.label}${r.worse === true ? html` <span class="badge warn">schlechter</span>` : r.worse === false ? html` <span class="badge good">besser</span>` : ''}</td><td class="num">${fmt(r.withValue, r.digits)} ${r.unit}</td><td class="num">${fmt(r.withoutValue, r.digits)} ${r.unit}</td></tr>`)}</tbody></table></div>`)
-      : html`<p class="muted small">Trag im Check-in unter „Alltag“ Koffein, Alkohol, Lernstress oder Prüfungsphase ein. Ab je 3 Tagen mit und ohne siehst du hier, wie sich das auf HRV, Recovery und Schlaf auswirkt.</p>`}
+      : html`<p class="muted small">Trag im Check-in Koffein, Alkohol, spätes Essen, Nahrungsergänzung, Lernstress oder Prüfungsphase ein. Ab je 3 Tagen mit und ohne siehst du hier, wie sich das auf HRV, Recovery und Schlaf auswirkt.</p>`}
     ${pending.length ? html`<p class="note">Noch zu wenig Daten: ${pending.map((e) => `${e.label} (${e.nYes}/${e.nNo})`).join(' · ')}</p>` : ''}
     <p class="note">Vergleich deiner eigenen Tage – zeigt Zusammenhänge, keinen Beweis für Ursache und Wirkung.</p>
+    <a class="btn small" href="#/recovery/checkin">Check-in öffnen</a></div>`;
+}
+
+function supplementCard(sl) {
+  return html`<div class="card"><div class="card-head"><h2>Nahrungsergänzung</h2><span class="muted small">letzte ${sl.days} Tage</span></div>
+    ${sl.any ? html`<div class="stack">${sl.list.map((x) => html`<div><div class="progress-label"><span>${x.label}${x.detail ? html` <span class="muted tiny">${x.detail}</span>` : ''}</span><span class="small muted">${x.of ? `${x.taken} von ${x.of} Tagen` : '—'}</span></div>
+      <div class="bar-inline"><span style="width:${x.of ? Math.round((x.taken / x.of) * 100) : 0}%"></span></div></div>`)}</div>
+      <p class="note">Gezählt werden Tage mit Check-in. Ob Magnesium, Melatonin oder Ashwagandha deine Nächte verändern, siehst du oben unter „Alltag und Erholung“ (ab je 3 Tagen mit und ohne) und in den Zusammenhängen.</p>`
+      : html`<p class="muted small">Hak im Check-in unter „Gestern genommen“ an, was du eingenommen hast. Regelmäßiges wird vom letzten Check-in übernommen.</p>`}
+    <details class="why"><summary>Was bringt was?</summary><ul class="plain small">${sl.list.map((x) => html`<li><strong>${x.label}:</strong> ${x.info}</li>`)}
+      <li><strong>Reinheit:</strong> Als Wettkampfsportler nur Produkte mit Dopingtest-Siegel kaufen (z. B. Kölner Liste) – Nahrungsergänzung ist häufiger verunreinigt, als man denkt.</li></ul></details>
     <a class="btn small" href="#/recovery/checkin">Check-in öffnen</a></div>`;
 }
 
@@ -265,7 +276,7 @@ export function recoveryTab({ repo, params }) {
   const unitOf = (k) => MEASUREMENT_KINDS[k].unit;
   const digits = (k) => (unitOf(k) === 'h' ? 1 : 0);
   const sr = srpeSummary(data, now);
-  const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now });
+  const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now }); const sl = supplementLog(data, { now });
   return {
     html: html`
       <div class="card"><h2>HRV im Verhältnis zu deinem Normalbereich</h2>
@@ -294,6 +305,7 @@ export function recoveryTab({ repo, params }) {
           <tbody>${['recoveryScore', 'hrv', 'restingHeartRate', 'respiratoryRate', 'spo2', 'skinTemperature', 'sleepDuration', 'sleepNeed', 'sleepDebt', 'sleepQuality', 'sleepEfficiency', 'sleepConsistency', 'sleepDisturbances', 'strain', 'caloriesExpended'].filter((k) => isNum(v(k, 7)) || isNum(v(k, 28, 7))).map((k) => html`<tr><td>${MEASUREMENT_KINDS[k].label}</td><td class="num">${fmt(v(k, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td><td class="num">${fmt(v(k, 28, 7), k === 'skinTemperature' ? 1 : digits(k))} ${unitOf(k)}</td></tr>`)}</tbody></table></div>
         <p class="note">HRV und Ruhepuls sind am aussagekräftigsten im Vergleich zu deinem eigenen Normalwert: HRV deutlich darunter und Ruhepuls darüber deuten auf unvollständige Erholung, Stress oder beginnende Krankheit hin.</p></div>
       ${lifestyleCard(le)}
+      ${supplementCard(sl)}
       <div class="card"><h2>Schlafphasen (Ø 7 Tage)</h2>
         ${stages.some((k) => isNum(v(k, 7))) ? html`<div class="kpi-grid">${stages.map((k) => kpi(MEASUREMENT_KINDS[k].label, isNum(v(k, 7)) ? `${fmt(v(k, 7), 1)} h` : '—', isNum(v(k, 28, 7)) ? `davor ${fmt(v(k, 28, 7), 1)} h` : ''))}</div>`
           : html`<p class="muted small">Schlafphasen kommen mit dem nächsten WHOOP-Abruf (die App lädt dafür einmalig 90 Tage neu).</p>`}</div>

@@ -4,7 +4,7 @@ import { input, select, textarea, checkbox, scale, bindScales, formValues, showE
 import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
-import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS } from '../../core/model.js';
+import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS } from '../../core/model.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
@@ -62,10 +62,14 @@ export function renderCheckIn(view, { repo, params }) {
   const examDefault = typeof c.examPhase === 'boolean' ? c.examPhase : Boolean(prevCheck?.examPhase);
   const yKey = dayKey(new Date(toDate(c.date).getTime() - 86_400_000));
   const healthSteps = repo.data.measurements.find((m) => m.kind === 'steps' && dayKey(m.measuredAt) === yKey) || null;
-  const lifestyleOpen = LIFESTYLE_FIELDS.some((f) => isNum(c[f.key])) || examDefault;
+  const lifestyleOpen = LIFESTYLE_FIELDS.some((f) => isNum(c[f.key])) || examDefault || Object.keys(LIFESTYLE_FLAGS).some((k) => c[k] === true);
   // illness status carries over from a recent check-in (≤ 3 days) until you change it
   const prevIll = prevCheck && prevCheck.illness && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000 ? prevCheck.illness : '';
   const illness = typeof c.illness === 'string' ? c.illness : prevIll;
+  // regular supplements carry over from the last check-in (≤ 3 days), melatonin does not
+  const prevSupp = !Array.isArray(c.supplements) && prevCheck && Array.isArray(prevCheck.supplements) && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000
+    ? prevCheck.supplements.filter((k) => SUPPLEMENTS[k]?.carry) : null;
+  const supp = Array.isArray(c.supplements) ? c.supplements : prevSupp || [];
   view.innerHTML = String(html`
     ${topbar(existing ? `Check-in ${formatDate(c.date)}` : 'Täglicher Check-in', { back: backTo(params, '#/analysis/recovery') })}
     <form class="card form" id="ci-form" novalidate>
@@ -74,10 +78,15 @@ export function renderCheckIn(view, { repo, params }) {
         <div class="ill-grid">${[['', 'Gesund', 'alles normal'], ...Object.entries(ILLNESS).map(([k, x]) => [k, x.label, x.hint])].map(([k, l, h]) => html`<label class="ill-opt"><input type="radio" name="illness" value="${k}" ${k === illness ? html`checked` : ''}><span><b>${l}</b><small>${h}</small></span></label>`)}</div>
         ${prevIll && typeof c.illness !== 'string' ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – bitte anpassen, wenn es sich geändert hat.</p>` : ''}
       </fieldset>
+      <fieldset class="field supp-field"><legend>Gestern genommen</legend>
+        <div class="supp-grid">${Object.entries(SUPPLEMENTS).map(([k, x]) => html`<label class="supp-opt"><input type="checkbox" name="supp_${k}" ${supp.includes(k) ? html`checked` : ''}><span>${x.label}${x.detail ? html`<small>${x.detail}</small>` : ''}</span></label>`)}</div>
+        ${prevSupp?.length ? html`<p class="small muted" style="margin:6px 0 0">Regelmäßiges vom letzten Check-in übernommen – abwählen, was du gestern nicht genommen hast.</p>` : ''}
+      </fieldset>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
-      <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, Lernen, Schritte (optional)</summary>
+      <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, spätes Essen, Lernen, Schritte (optional)</summary>
         ${LIFESTYLE_FIELDS.filter((f) => !(f.key === 'steps' && healthSteps)).map((f) => input({ label: f.label, name: f.key, value: isNum(c[f.key]) ? String(c[f.key]) : '', type: 'integer', hint: f.hint }))}
         ${healthSteps ? html`<p class="note">Schritte gestern: ${fmt(healthSteps.value)} (aus Apple Health)</p>` : ''}
+        ${Object.entries(LIFESTYLE_FLAGS).map(([k, f]) => checkbox({ label: `${f.label} (gestern)`, name: k, checked: c[k] === true }))}
         ${checkbox({ label: 'Ich bin gerade in einer Lern- oder Prüfungsphase', name: 'examPhase', checked: examDefault })}
       </details>
       ${textarea({ label: 'Notiz', name: 'notes', value: c.notes })}
@@ -95,6 +104,8 @@ export function renderCheckIn(view, { repo, params }) {
       for (const f of LIFESTYLE_FIELDS) { if (f.key in v) rec[f.key] = readNumber(v[f.key], { field: f.key, label: f.label, integer: true, min: f.min, max: f.max }); }
       rec.examPhase = Boolean(v.examPhase);
       rec.illness = v.illness || '';
+      rec.supplements = Object.keys(SUPPLEMENTS).filter((k) => v[`supp_${k}`]);
+      for (const k of Object.keys(LIFESTYLE_FLAGS)) rec[k] = Boolean(v[k]);
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
       location.hash = backTo(params, '#/analysis/recovery');
