@@ -66,17 +66,25 @@ export function activityCard(a, { title = 'Herzfrequenz (WHOOP)' } = {}) {
 export const hrBadge = (a) => (a?.averageHeartRate ? html` <span class="badge" title="Ø Herzfrequenz laut WHOOP">${icon('heart', { size: 11 })} ${a.averageHeartRate}</span>` : '');
 
 
+/** Shares/saves a file. On iPhone/iPad the share sheet opens ("In Dateien sichern"); elsewhere it downloads. Returns false if cancelled. */
+export async function shareFile(name, content, type = 'application/json') {
+  let file = null;
+  try { file = new File([content], name, { type }); } catch { file = null; }
+  if (file && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return true; }
+    catch (e) { if (e?.name === 'AbortError') return false; }
+  }
+  download(name, content, type);
+  return true;
+}
+
+export const fileStamp = (d = new Date()) => `${dayKeyOf(d)}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`;
+
 /** Saves a JSON backup. On iPhone/iPad the share sheet opens ("In Dateien sichern" → iCloud Drive). */
 export async function exportBackup(repo) {
   const d = new Date();
-  const name = `performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${dayKeyOf(d)}_${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}.json`;
-  const content = JSON.stringify(repo.backup(), null, 2);
-  let file = null;
-  try { file = new File([content], name, { type: 'application/json' }); } catch { file = null; }
-  if (file && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Performance by JW – Sicherung' }); }
-    catch (e) { if (e?.name === 'AbortError') return false; download(name, content); }
-  } else download(name, content);
+  const ok = await shareFile(`performance-by-jw_${repo.mode === 'demo' ? 'DEMO_' : ''}${fileStamp(d)}.json`, JSON.stringify(repo.backup(), null, 2));
+  if (!ok) return false;
   if (repo.mode === 'real') await repo.saveSetting('lastExportAt', isoDate(d));
   toast('Sicherung erstellt. Tipp: in „Dateien“ → iCloud Drive ablegen.', { ms: 5000 });
   return true;

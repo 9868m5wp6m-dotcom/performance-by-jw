@@ -11,10 +11,11 @@ import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '..
 import { lastDays } from '../../core/dates.js';
 import { IDB_VERSION } from '../../data/db.js';
 import { demoBanner, exportBackup } from './shared.js';
+import { exportCard, bindExportCard } from './glossary.js';
 import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 
-export const APP_VERSION = '1.9.5';
+export const APP_VERSION = '2.0.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -32,7 +33,8 @@ export function renderProfile(view, { repo }) {
     <div class="card"><ul class="list">
       ${item('#/nutrition/targets', 'food', 'Ernährungsziel', repo.setting('targets')?.approvedByUser ? `${fmt(repo.setting('targets').calories)} kcal freigegeben` : 'kein Ziel freigegeben')}
       ${item('#/profile/reminders', 'bell', 'Erinnerungen', 'Check-in, Schwimmdokumentation, Wiegen')}
-      ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Export, Wiederherstellung, CSV, lokale Sicherungen')}
+      ${item('#/profile/data', 'database', 'Daten & Sicherung', 'Sicherung, Export aller Messwerte für KI, Wiederherstellung')}
+      ${item('#/profile/glossary', 'list', 'Kennzahlen-Lexikon', 'Was jede Kennzahl bedeutet und wie sie gemessen wird')}
       ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/hevy', 'strength', 'Hevy', hevyState().lastSyncAt && !hevyState().lastError ? `aktiv · zuletzt ${formatDateTime(hevyState().lastSyncAt)}` : hevyConfigured() && hevyState().lastError ? 'Fehler – bitte prüfen' : 'automatischer Import (Hevy Pro) – einrichten')}
       ${item('#/profile/health', 'food', 'Apple Health', repo.setting('healthImport') ? `Ernährung & Gewicht · zuletzt ${formatDateTime(repo.setting('healthImport').at)}` : 'Ernährung (z. B. Foodvisor) & Gewicht per Kurzbefehl')}
@@ -123,6 +125,7 @@ export function renderData(view, { repo, rerender }) {
       <div class="btn-row" id="csv-buttons">${Object.keys(csvTables(repo.data)).map((k) => html`<button class="btn small" data-csv="${k}">${k}.csv</button>`)}</div>
       <p class="note">CSV-Dateien sind UTF-8, kommagetrennt mit Dezimalpunkt (international lesbar; in Excel ggf. über „Daten → Aus Text/CSV“ öffnen). Werte, die mit = + − @ beginnen, werden gegen Formel-Ausführung geschützt.</p>
     </div>
+    ${exportCard()}
     <div class="card"><h2>${icon('upload')} Sicherung wiederherstellen</h2>
       <p class="muted small">Akzeptiert Sicherungen dieser App und JSON-Exporte der Swift-Version. Vor dem Überschreiben siehst du eine Vorschau und musst bestätigen. Der aktuelle Stand wird vorher automatisch lokal gesichert.</p>
       <label class="btn" for="restore-file">${icon('upload')}Datei wählen</label><input type="file" id="restore-file" accept=".json,application/json" hidden>
@@ -151,6 +154,7 @@ export function renderData(view, { repo, rerender }) {
     await exportBackup(repo);
     rerender();
   });
+  bindExportCard(view, repo);
   view.querySelector('#csv-buttons').addEventListener('click', (e) => {
     const b = e.target.closest('[data-csv]');
     if (!b) return;
