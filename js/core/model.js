@@ -274,7 +274,21 @@ export function validateWellness(c) {
   { const msg = validateDoses(c.supplementDoses); if (msg) fail(msg, 'supplementDoses'); }
   if (c.supplementDoses && Object.keys(c.supplementDoses).some((k) => !(c.supplements || []).includes(k))) fail('Dosierung nur für genommene Mittel.', 'supplementDoses');
   for (const k of Object.keys(LIFESTYLE_FLAGS)) if (c[k] !== undefined && c[k] !== null && typeof c[k] !== 'boolean') fail(`${LIFESTYLE_FLAGS[k].label}: ungültig.`, k);
+  if (c.complaints !== undefined && c.complaints !== null) {
+    if (!Array.isArray(c.complaints)) fail('Beschwerden ungültig.', 'complaints');
+    for (const x of c.complaints) {
+      if (!COMPLAINT_REGIONS[x?.region]) fail('Unbekannte Körperstelle.', 'complaints');
+      if (!Number.isInteger(x.pain) || x.pain < 1 || x.pain > 10) fail(`${COMPLAINT_REGIONS[x.region]}: Stärke zwischen 1 und 10 wählen.`, 'complaints');
+    }
+    if (new Set(c.complaints.map((x) => x.region)).size !== c.complaints.length) fail('Jede Körperstelle nur einmal.', 'complaints');
+  }
 }
+
+/** Body regions for the complaints log in the check-in (pain 1–10). */
+export const COMPLAINT_REGIONS = {
+  neck: 'Nacken', shoulderL: 'Schulter links', shoulderR: 'Schulter rechts', elbowWrist: 'Ellbogen / Handgelenk', upperBack: 'Oberer Rücken',
+  lowerBack: 'Unterer Rücken', hip: 'Hüfte / Leiste', kneeL: 'Knie links', kneeR: 'Knie rechts', ankle: 'Sprunggelenk / Fuß', other: 'Sonstiges'
+};
 
 /**
  * Supplements in the check-in ("taken yesterday"). `chronic`: effect builds over weeks (no day-to-day

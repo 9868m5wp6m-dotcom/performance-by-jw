@@ -3,7 +3,7 @@
 // individual reference (median of the previous 28 days of the same parameter and context).
 // Used by the full export for external AI tools, the glossary page and anomaly detection.
 import { PARAMETERS, CATEGORIES, ORIGIN_METHOD } from './catalog.js';
-import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley, START_TYPES, SUPPLEMENTS, LIFESTYLE_FLAGS, SUPPLEMENT_DOSES, MAGNESIUM_BASIS, doseInRefUnit } from './model.js';
+import { WELLNESS_FIELDS, completedMeters, STROKES, INTENSITIES, COURSES, RESULT_TYPES, epley, START_TYPES, SUPPLEMENTS, LIFESTYLE_FLAGS, SUPPLEMENT_DOSES, MAGNESIUM_BASIS, doseInRefUnit, COMPLAINT_REGIONS } from './model.js';
 import { sessionSprintMeters } from './analytics/periodTargets.js';
 import { planWeekFor } from './analytics/zones.js';
 import { trimpOf } from './analytics/load.js';
@@ -75,6 +75,10 @@ export function allDataPoints(data, { now = new Date() } = {}) {
       for (const d of SUPPLEMENT_DOSES[k] || []) add(`dose_${k}_${d.c}`, doseInRefUnit(k, d.c, comps[d.c]), c.date, { origin: 'manual', subjective: true, session: 'Check-in', context: k === 'magnesium' && comps.basis ? MAGNESIUM_BASIS[comps.basis] : '' });
     }
     for (const k of Object.keys(LIFESTYLE_FLAGS)) if (typeof c[k] === 'boolean') add(k, c[k] ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
+    if (Array.isArray(c.complaints)) {
+      add('complaintMax', c.complaints.reduce((a, x) => Math.max(a, x.pain), 0), c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
+      for (const x of c.complaints) add('complaintPain', x.pain, c.date, { origin: 'manual', subjective: true, session: 'Check-in', context: COMPLAINT_REGIONS[x.region] || x.region });
+    }
     if (c.illness !== undefined) add('illness', c.illness === 'coming' || c.illness === 'sick' ? 1 : 0, c.date, { origin: 'manual', subjective: true, context: c.illness || '' });
   }
 

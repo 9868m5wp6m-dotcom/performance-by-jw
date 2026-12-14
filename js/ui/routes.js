@@ -80,7 +80,7 @@ export const routes = [
   r('/measurements', 'profile', 'Messwerte', renderMeasurements),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),
   r('/analysis', 'analysis', 'Analyse', renderAnalysis),
-  r('/analysis/(?<tab>explorer|correlations|profile|forecast|races|nutrition|strength|swim|zones|recovery|energy|body)', 'analysis', 'Analyse', renderAnalysis),
+  r('/analysis/(?<tab>adaptation|explorer|correlations|profile|forecast|races|nutrition|strength|swim|zones|recovery|energy|body)', 'analysis', 'Analyse', renderAnalysis),
   r('/coach', 'coach', 'KI-Coach', renderCoach),
   r('/coach/ai', 'coach', 'KI-Bericht', renderAIReport),
   r('/coach/(?<tab>chat|reports|plan)', 'coach', 'KI-Coach', renderCoach),

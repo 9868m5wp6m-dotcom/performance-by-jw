@@ -18,20 +18,21 @@ import { relationships, findingText } from '../../core/analytics/patterns.js';
 import { readiness } from '../../core/analytics/readiness.js';
 import { recoveryHero, latestRecovery } from '../recoveryView.js';
 import { checkInSection } from './recovery.js';
+import { adaptationTab } from './adaptationView.js';
 
 // Four tabs, no second level. Old addresses stay valid: they open the tab that now holds their content and
 // scroll to the matching section (e.g. #/analysis/zones → Schwimmen, section "Herzfrequenzzonen").
 const TABS = [['#/analysis', 'Überblick'], ['#/analysis/strength', 'Kraft'], ['#/analysis/swim', 'Schwimmen'], ['#/analysis/recovery', 'Erholung']];
 const ALIAS = { zones: ['swim', 'sec-zones'], races: ['swim', 'sec-races'], body: ['recovery', 'sec-body'], energy: ['recovery', 'sec-energy'], nutrition: ['recovery', 'sec-nutrition'] };
 // Detail pages reached from the overview (own page with a back button instead of hidden chips).
-const DETAIL = { correlations: 'Zusammenhänge', profile: 'Dein Profil', forecast: 'Prognose', explorer: 'Explorer' };
+const DETAIL = { correlations: 'Zusammenhänge', profile: 'Dein Profil', forecast: 'Prognose', explorer: 'Explorer', adaptation: 'Anpassung & Form' };
 const RANGES = [[14, '14 T'], [30, '30 T'], [90, '90 T'], [180, '6 M'], [365, '1 J']];
 let lastFocus = null;
 
 export function renderAnalysis(view, ctx) {
   const raw = ctx.params.tab || '';
   if (DETAIL[raw]) {
-    const fn = { explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab }[raw];
+    const fn = { explorer, correlations: patternsTab, profile: profileTab, forecast: forecastTab, adaptation: adaptationTab }[raw];
     const body = fn(ctx);
     view.innerHTML = String(html`${topbar(DETAIL[raw], { back: '#/analysis' })}${demoBanner(ctx.repo)}${body.html}`);
     body.bind?.(view);
@@ -77,6 +78,7 @@ function overviewTab(ctx) {
     </div>
     ${anomalyCard(data)}
     <div class="card"><h2>Weitere Auswertungen</h2><ul class="list">
+      ${link('#/analysis/adaptation', 'heart', 'Anpassung & Form', 'Formkurve, Prognose zum Wettkampf, Fortschritt je Bereich')}
       ${link('#/analysis/forecast', 'trophy', 'Prognose', 'Zeitentwicklung und Chance aufs Wettkampfziel')}
       ${link('#/analysis/profile', 'list', 'Dein Profil', 'Deine typischen Werte und Gewohnheiten')}
       ${link('#/coach/reports', 'coach', 'Berichte', 'Woche, Monat, Saison')}

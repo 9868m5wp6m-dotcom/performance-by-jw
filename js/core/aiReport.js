@@ -1,7 +1,7 @@
 // "Wochenbericht für deine KI": turns the local data of a period into one readable Markdown text
 // that the user copies or shares into an AI chat/project of their choice (Claude, ChatGPT, …).
 // Pure functions only – nothing is sent anywhere by this module.
-import { ILLNESS, SUPPLEMENTS, SUPPLEMENT_DOSES, MEASUREMENT_KINDS, WELLNESS_FIELDS, START_TYPES, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
+import { ILLNESS, COMPLAINT_REGIONS, SUPPLEMENTS, SUPPLEMENT_DOSES, MEASUREMENT_KINDS, WELLNESS_FIELDS, START_TYPES, STROKES, INTENSITIES, INTENSITY_ORDER, COURSES, RESULT_TYPES, SET_TYPES, completedMeters, plannedMeters, epley } from './model.js';
 import { fmt, fmtSwimTime, mean, sum, isNum, groupBy } from './util.js';
 import { addDays, startOfDay, endOfDay, dayKey, toDate, inRange, eachDay, formatDate, formatShortDate, formatTime, daysBetween } from './dates.js';
 import { GOALS_UPDATE_INSTRUCTIONS } from './goalsUpdate.js';
@@ -318,7 +318,7 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
   // Wellbeing
   if (sec.recovery && wellness.length) {
     out.push('', '## Befinden (tägliche Check-ins, 1–10)', `Skalen: ${WELLNESS_FIELDS.map((f) => `${f.label} (${f.hint})`).join('; ')}.`,
-      table(['Tag', ...WELLNESS_FIELDS.map((f) => f.label), 'Gesundheit', 'Notiz'], wellness.map((c) => [dayLabel(c.date), ...WELLNESS_FIELDS.map((f) => n(c[f.key])), c.illness ? ILLNESS[c.illness]?.label || c.illness : 'gesund', short(c.notes, 120) || '–'])));
+      table(['Tag', ...WELLNESS_FIELDS.map((f) => f.label), 'Gesundheit', 'Notiz'], wellness.map((c) => [dayLabel(c.date), ...WELLNESS_FIELDS.map((f) => n(c[f.key])), [c.illness ? ILLNESS[c.illness]?.label || c.illness : 'gesund', ...(c.complaints || []).map((x) => `${COMPLAINT_REGIONS[x.region] || x.region} ${x.pain}/10`)].join(', '), short(c.notes, 120) || '–'])));
     const yn = (v) => (v === true ? 'ja' : v === false ? 'nein' : '–');
     const suppText = (c) => (!Array.isArray(c.supplements) ? '–' : c.supplements.length ? c.supplements.map((k) => { const d = c.supplementDoses?.[k]; const parts = (SUPPLEMENT_DOSES[k] || []).filter((x) => isNum(d?.[x.c]?.value)).map((x) => `${fmt(d[x.c].value, d[x.c].value % 1 ? 1 : 0)} ${d[x.c].unit}${(SUPPLEMENT_DOSES[k] || []).length > 1 ? ` ${x.label.replace('Vitamin ', '')}` : ''}`); return `${SUPPLEMENTS[k].label}${parts.length ? ` ${parts.join(' + ')}` : ''}${k === 'magnesium' && d?.basis === 'compound' ? ' (ganze Verbindung)' : ''}`; }).join(', ') : 'nichts');
     out.push('', '## Alltag & Nahrungsergänzung (Angaben im Check-in beziehen sich auf den Vortag bzw. Vorabend)',

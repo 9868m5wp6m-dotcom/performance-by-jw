@@ -12,6 +12,7 @@ import { reportDue, lastDueAt, aiCoachSettings } from '../../core/aiReport.js';
 import { preparationProgress } from '../../core/analytics/goalProgress.js';
 import { githubState, isConfigured as githubConfigured } from '../../data/githubSync.js';
 import { isDismissed, dismiss, wireNotices } from '../dismiss.js';
+import { testSchedule } from '../../core/analytics/diagnostics.js';
 import { readiness } from '../../core/analytics/readiness.js';
 import { respiratoryStatus } from '../../core/analytics/lifestyle.js';
 import { planWeekFor } from '../../core/analytics/zones.js';
@@ -44,6 +45,10 @@ export function dueReminders(data, reminders, now = new Date(), { mode = 'real',
     out.push({ id: 'weigh', icon: 'scale', title: weightAge === null ? 'Noch kein Körpergewicht erfasst' : `Letztes Gewicht vor ${weightAge} Tagen`, text: 'Relative Kraft und Ernährungsziele brauchen ein aktuelles Gewicht. Wiegen landet über Apple Health auch automatisch hier.', href: '#/body/new?from=home', action: 'Gewicht eintragen' });
   } else if (!weigh.done && now.getDay() !== 1) {
     out.push({ id: 'weigh', icon: 'scale', title: `Wiegen diese Woche: ${weigh.count} von ${weigh.target}`, text: 'Für einen Wochenmittelwert braucht es mindestens zwei Messungen pro Woche.', href: '#/body/new?from=home', action: 'Gewicht eintragen' });
+  }
+  const ctrl = testSchedule(settings.diagnostics, now).controlSet;
+  if (mode === 'real' && (ctrl.due || ctrl.never)) {
+    out.push({ id: 'controlSet', until: addDays(now, ctrl.never ? 14 : 3), icon: 'heart', title: ctrl.never ? 'Kontrollserie: erste Messung' : `Kontrollserie fällig (zuletzt vor ${ctrl.since} Tagen)`, text: 'Alle 4 Wochen: 4 × 200 m im festen Tempo (+ optional 4 × 50 m max). Puls und Züge nur, wenn du sie messen kannst.', href: '#/training/tests/new?p=controlSet&from=home', action: 'Anleitung & eintragen' });
   }
   const hi = settings.healthImport;
   if (hi && ageDays(hi.at) >= 3) {

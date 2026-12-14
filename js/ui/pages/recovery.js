@@ -4,7 +4,7 @@ import { input, select, textarea, checkbox, scale, bindScales, formValues, showE
 import { chart } from '../charts.js';
 import { fmt, isNum, mean } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, lastDays, toDate, dayKey, inRange } from '../../core/dates.js';
-import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS, askedSupplements } from '../../core/model.js';
+import { WELLNESS_FIELDS, LIFESTYLE_FIELDS, MEASUREMENT_KINDS, RECOVERY_KINDS, ORIGIN_LABELS, ILLNESS, SUPPLEMENTS, LIFESTYLE_FLAGS, askedSupplements , COMPLAINT_REGIONS } from '../../core/model.js';
 import { doseFields, readDoses, doseText } from './supplements.js';
 import { wellnessAverages } from '../../core/analytics/coach.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
@@ -71,6 +71,10 @@ export function renderCheckIn(view, { repo, params }) {
   const prevSupp = !Array.isArray(c.supplements) && prevCheck && Array.isArray(prevCheck.supplements) && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000
     ? prevCheck.supplements.filter((k) => SUPPLEMENTS[k]?.carry) : null;
   const supp = Array.isArray(c.supplements) ? c.supplements : prevSupp || [];
+  // complaints carry over from a recent check-in (≤ 3 days): ongoing issues are common, change them if it got better
+  const prevComp = !Array.isArray(c.complaints) && prevCheck && Array.isArray(prevCheck.complaints) && prevCheck.complaints.length && (toDate(c.date) - toDate(prevCheck.date)) <= 3 * 86_400_000 ? prevCheck.complaints : null;
+  const comps = Array.isArray(c.complaints) ? c.complaints : prevComp || [];
+  const painOf = (k) => comps.find((x) => x.region === k)?.pain ?? null;
   const asked = askedSupplements(repo.setting('supplementAsk'));
   const chipKeys = Object.keys(SUPPLEMENTS).filter((k) => !asked.includes(k));
   const askVal = (k) => (Array.isArray(c.supplements) ? (c.supplements.includes(k) ? 'yes' : 'no') : '');
@@ -99,6 +103,12 @@ export function renderCheckIn(view, { repo, params }) {
           ${doseFields(chipKeys, dayDoses)}
         </details>
       </fieldset>
+      <details class="field complaints"${comps.length ? raw(' open') : ''}><summary>Beschwerden / Schmerzen${comps.length ? ` (${comps.length})` : ' (optional)'}</summary>
+        <p class="small muted" style="margin:6px 0 8px">Stelle antippen, dann Stärke wählen (1 = kaum spürbar, 10 = stark).</p>
+        <div class="supp-grid">${Object.entries(COMPLAINT_REGIONS).map(([k, l]) => html`<label class="supp-opt"><input type="checkbox" name="cmp_${k}" ${painOf(k) ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
+        <div class="cmp-rows">${Object.entries(COMPLAINT_REGIONS).map(([k, l]) => html`<div class="cmp-row" data-cmp="${k}" ${painOf(k) ? '' : raw('hidden')}><span>${l}</span><select class="input" name="cmpPain_${k}" aria-label="Stärke ${l}"><option value="">Stärke …</option>${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => html`<option value="${n}" ${painOf(k) === n ? raw('selected') : ''}>${n}</option>`)}</select></div>`)}</div>
+        ${prevComp ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – abwählen, wenn es weg ist.</p>` : ''}
+      </details>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
       <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, spätes Essen, Lernen, Schritte (optional)</summary>
         ${LIFESTYLE_FIELDS.filter((f) => !(f.key === 'steps' && healthSteps)).map((f) => input({ label: f.label, name: f.key, value: isNum(c[f.key]) ? String(c[f.key]) : '', type: 'integer', hint: f.hint }))}
@@ -112,6 +122,10 @@ export function renderCheckIn(view, { repo, params }) {
     </form>`);
   const form = view.querySelector('#ci-form');
   bindScales(form);
+  form.querySelectorAll('input[name^="cmp_"]').forEach((cb) => cb.addEventListener('change', () => {
+    const row = form.querySelector(`.cmp-row[data-cmp="${cb.name.slice(4)}"]`); row.hidden = !cb.checked;
+    if (cb.checked) row.querySelector('select').focus();
+  }));
   form.querySelectorAll('.ask-row').forEach((row) => row.addEventListener('change', () => {
     const yes = row.querySelector('input[value=yes]').checked;
     row.querySelector('.ask-dose').hidden = !yes;
@@ -130,6 +144,10 @@ export function renderCheckIn(view, { repo, params }) {
       const doses = readDoses(form, rec.supplements, { basis: stdDoses.magnesium?.basis || null });
       if (Object.keys(doses).length) rec.supplementDoses = doses; else delete rec.supplementDoses;
       for (const k of Object.keys(LIFESTYLE_FLAGS)) rec[k] = Boolean(v[k]);
+      rec.complaints = Object.keys(COMPLAINT_REGIONS).filter((k) => v[`cmp_${k}`]).map((k) => {
+        if (!v[`cmpPain_${k}`]) fail(`Bitte die Stärke für „${COMPLAINT_REGIONS[k]}“ wählen.`, `cmpPain_${k}`);
+        return { region: k, pain: Number(v[`cmpPain_${k}`]) };
+      });
       await repo.save('wellness', rec);
       toast('Check-in gespeichert.');
       location.hash = backTo(params, '#/analysis/recovery');

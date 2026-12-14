@@ -215,10 +215,37 @@ Object.assign(PROTOCOLS, {
   }
 });
 
+/** Fixed check every 4 weeks: aerobic efficiency (HR at a fixed pace), heart-rate recovery, stroke count, speed endurance. All optional. */
+Object.assign(PROTOCOLS, {
+  controlSet: {
+    label: 'Kontrollserie (alle 4 Wochen)', icon: 'heart', category: 'swim', fixedContext: '4 × 200 m festes Tempo + 4 × 50 m max',
+    about: 'Dein fester Anpassungs-Check: immer dieselbe Serie im selben Tempo – nur so trennt man echte Anpassung von Tagesform. Alle Felder sind freiwillig: trag ein, was du messen konntest.',
+    howto: ['Aufwärmen: 400 m locker + 4 × 50 m steigernd (immer gleich).', 'Teil 1: 4 × 200 m im festen Zieltempo (immer dasselbe, z. B. CSS + 5 s je 100 m), 20 s Pause.', 'Direkt nach der 4. Wiederholung Puls messen (Uhr/Brustgurt oder 10 s zählen × 6) – und genau 60 s später noch einmal.', 'Optional: auf der letzten 200 die Züge pro Bahn zählen (immer dieselbe Bahn, z. B. die 3.).', '5 min locker.', 'Teil 2 (optional): 4 × 50 m maximal, Abgang alle 1:30, Abstoß.'],
+    fields: [
+      f('ctrl200Times', 'Zeiten 4 × 200 m', { times: true, raw: true, hint: 'mit ; trennen, z. B. 2:40,5; 2:41,0; 2:40,2; 2:39,8' }),
+      f('ctrlHrEnd', 'Puls direkt danach', { integer: true }), f('ctrlHr60', 'Puls 60 s später', { integer: true, raw: true }),
+      f('ctrlSpl', 'Züge pro Bahn (letzte 200)'), f('ctrlRpe', 'Anstrengung 1–10', { integer: true }),
+      f('ctrl50Times', 'Zeiten 4 × 50 m max', { times: true, raw: true, hint: 'z. B. 28,4; 28,9; 29,3; 29,6' })
+    ],
+    context: [{ key: 'pace', label: 'Zieltempo je 100 m (z. B. 1:20)', kind: 'text' }, STROKE, POOL],
+    compute(v, ctx, inputs) {
+      const out = {};
+      const t2 = inputs.ctrl200Times || [];
+      if (t2.length) out.ctrlPace100 = t2.reduce((a, x) => a + x, 0) / t2.length / 2;
+      if (isNum(v.ctrlHrEnd) && isNum(inputs.ctrlHr60) && v.ctrlHrEnd > inputs.ctrlHr60) out.hrRecovery60 = v.ctrlHrEnd - inputs.ctrlHr60;
+      const t5 = inputs.ctrl50Times || [];
+      if (t5.length) out.ctrlSprintMean = t5.reduce((a, x) => a + x, 0) / t5.length;
+      if (t5.length >= 2) { const b = Math.min(...t5); out.ctrlDropOff = ((Math.max(...t5) - b) / b) * 100; }
+      return out;
+    }
+  }
+});
+
 /** Energy system / area of every protocol, its recommended interval in days and the display order. */
 export const SYSTEMS = [
   ['alactic', 'Schnelligkeit (alaktisch, 0–10 s)', ['sprint15', 'start', 'kick', 'sprint']],
   ['lactic', 'Anaerob-laktazid (10 s – 2 min)', ['lactateProd', 'lactateTol']],
+  ['control', 'Kontrollserie (alle 4 Wochen)', ['controlSet']],
   ['aerobic', 'Aerob & Schwelle', ['cssSwim', 't30', 'aerobicHr', 'lactate']],
   ['breath', 'Atmung', ['bolt', 'apnea', 'lungs']],
   ['technique', 'Technik & Ökonomie', ['economy']],
@@ -226,7 +253,7 @@ export const SYSTEMS = [
   ['lab', 'Labor & Rad', ['vo2', 'ftp']],
   ['mobility', 'Beweglichkeit', ['mobility']]
 ];
-export const EVERY_DAYS = { sprint15: 28, start: 28, kick: 28, sprint: 28, lactateProd: 42, lactateTol: 42, cssSwim: 42, t30: 56, aerobicHr: 14, lactate: 56, bolt: 7, apnea: 28, lungs: 90, economy: 28, jump: 7, strength: 56, isometric: 42, vo2: 120, ftp: 56, mobility: 28 };
+export const EVERY_DAYS = { controlSet: 28, sprint15: 28, start: 28, kick: 28, sprint: 28, lactateProd: 42, lactateTol: 42, cssSwim: 42, t30: 56, aerobicHr: 14, lactate: 56, bolt: 7, apnea: 28, lungs: 90, economy: 28, jump: 7, strength: 56, isometric: 42, vo2: 120, ftp: 56, mobility: 28 };
 
 /** Last date per protocol and whether a re-test is due. */
 export function testSchedule(list, now = new Date()) {

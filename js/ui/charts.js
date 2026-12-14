@@ -203,7 +203,7 @@ function draw(el, spec) {
         const d = pts.map((q, i) => `${i ? 'L' : 'M'}${q.px.toFixed(1)},${q.py.toFixed(1)}`).join(' ');
         parts.push(`<path${s.dashed ? ' class="line-dashed" stroke-dasharray="6 4"' : ' class="line" pathLength="1"'} d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`);
       }
-      const showDots = pts.length <= 32 || pts.length === 1;
+      const showDots = s.dots ?? (pts.length <= 32 || pts.length === 1);
       for (const q of pts) {
         if (showDots) parts.push(`<circle class="pt" cx="${q.px}" cy="${q.py}" r="4" fill="${color}" stroke="var(--surface-1)" stroke-width="2"/>`);
         const key = xVal(q.p.x);

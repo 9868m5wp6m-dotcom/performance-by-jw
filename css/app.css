@@ -662,3 +662,19 @@ section[id] { scroll-margin-top: 12px; }
 .rhythm-day .card-head { margin-bottom: 4px; }
 .rhythm-day h2 { font-size: 1rem; }
 .kind-field[hidden] { display: none; }
+.complaints summary { cursor: pointer; font-weight: 650; }
+.cmp-rows { display: grid; gap: 6px; margin-top: 8px; }
+.cmp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cmp-row[hidden] { display: none; }
+.cmp-row span { font-size: 0.9rem; }
+.cmp-row select { width: auto; min-width: 120px; }
+
+/* v2.20 Anpassungs-Monitor */
+.warn-text { color: #fbc24a; }
+.crit-text { color: #ff7b7c; }
+.adapt-now { display: flex; flex-wrap: wrap; gap: 14px 24px; margin-bottom: 8px; }
+.adapt-state { margin-top: 4px; }
+.adapt-metrics { list-style: none; margin: 0; padding: 0; }
+.adapt-metrics li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
+.adapt-metrics li:first-child { border-top: 0; }
+.adapt-m-val { text-align: right; white-space: nowrap; }
