@@ -84,11 +84,13 @@ export function zoneRecommendation(data, now = new Date()) {
   const perSport = planSport?.swimming || planSport?.cardio ? { swim: planSport.swimming, cardio: planSport.cardio, fromPlan: true }
     : { swim: mapBands(targets, (v) => round5(v * swimShare)), cardio: mapBands(targets, (v) => round5(v * (1 - swimShare))), fromPlan: false, swimShare };
   const done = cur.bands;
+  // raw minutes per zone this week (swim + bike/ergo/run), shown zone by zone next to the weighted group sums
+  const doneZones = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0].zones;
   const remaining = mapBands(targets, (v, k) => Math.max(0, Math.round(v - (done[k] || 0))));
   const daysLeft = Math.max(1, 7 - Math.floor((startOfDay(now) - startOfWeek(now)) / 86_400_000));
   const rd = readiness(data, now);
   reasons.push(`Rad, Ergo & Lauf zählen weniger als Wasser: aerob (Z2–3) × ${fmtF(LAND_FACTORS.aerobic)}, hart (Z4–5) × ${fmtF(LAND_FACTORS.anaerobic)}, Z1 an Land gar nicht. Im Wasser zählt Z1 mit, weil der Puls dort niedriger liegt.`);
-  return { targets, source, phase: ph.phase, phaseTitle: PHASE_TITLES[ph.phase], phaseSource: ph.source, distribution: dist, baseWeekly, done, remaining, daysLeft, perSport, reasons, today: todayAdvice(rd, remaining, daysLeft), readiness: rd, plan: ph.plan || null };
+  return { targets, source, doneZones, phase: ph.phase, phaseTitle: PHASE_TITLES[ph.phase], phaseSource: ph.source, distribution: dist, baseWeekly, done, remaining, daysLeft, perSport, reasons, today: todayAdvice(rd, remaining, daysLeft), readiness: rd, plan: ph.plan || null };
 }
 const fmtF = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
 const mapBands = (b, fn) => ({ low: fn(b.low || 0, 'low'), moderate: fn(b.moderate || 0, 'moderate'), high: fn(b.high || 0, 'high') });

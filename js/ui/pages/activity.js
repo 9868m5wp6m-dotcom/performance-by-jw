@@ -1,5 +1,6 @@
 // One WHOOP workout: measured values (read-only) and a correction of sport type and note.
 // Corrections are kept when WHOOP sends the workout again (editedByUser).
+import { zoneColumns } from '../zonesView.js';
 import { html, icon, topbar, toast } from '../dom.js';
 import { select, textarea, formValues, showError } from '../forms.js';
 import { fmt } from '../../core/util.js';
@@ -19,7 +20,7 @@ export function renderActivity(view, { repo, params }) {
     <div class="card"><div class="card-head"><h2>${icon('heart')} WHOOP-Training</h2>${a.editedByUser ? html`<span class="badge accent">korrigiert</span>` : ''}</div>
       <p class="small">${formatWeekdayDate(a.start)}, ${formatTime(a.start)}–${formatTime(a.end)} · ${fmt(min)} min</p>
       <div class="stat-strip three"><span><b>${a.strain !== null && a.strain !== undefined ? fmt(a.strain, 1) : '—'}</b><small>Strain</small></span><span><b>${a.averageHeartRate ?? '—'}</b><small>Ø Puls</small></span><span><b>${a.maxHeartRate ?? '—'}</b><small>Max. Puls</small></span></div>
-      <p class="small muted" style="margin:10px 0 0">Zonen: ${[1, 2, 3, 4, 5].map((i) => `Z${i} ${fmt(z[i] || 0)} min`).join(' · ')}${a.kilocalories ? ` · ${fmt(a.kilocalories)} kcal` : ''}</p>
+      ${zoneColumns(z)}${a.kilocalories ? html`<p class="small muted" style="margin:8px 0 0">${fmt(a.kilocalories)} kcal</p>` : ''}
       ${a.whoopSport && a.whoopSport !== a.sport ? html`<p class="note">WHOOP nennt es „${sportLabel(a.whoopSport)}“.</p>` : ''}
     </div>
     <form class="card form" id="act-form" novalidate><h2>Korrigieren</h2>

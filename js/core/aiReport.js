@@ -291,19 +291,19 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
     }
     if (!strength.length && !swims.length && !periodActs.length) out.push('', 'Keine Trainingseinheiten erfasst.');
     // Endurance heart-rate zones (swim + bike/ergo/run), compared with the plan's weekly targets.
-    const zr = (kind, range) => { const acts = activities.filter((a) => inRange(a.start, range) && (kind === 'endurance' ? ['swim', 'cardio'].includes(sportKind(a.sport)) : sportKind(a.sport) === kind)); const b = bandMinutes(acts.reduce((acc, a) => acc.map((v, i) => v + ((a.zoneMinutes || [])[i] || 0)), [0, 0, 0, 0, 0, 0])); return { ...b, sessions: acts.length }; };
+    const zr = (kind, range) => { const acts = activities.filter((a) => inRange(a.start, range) && (kind === 'endurance' ? ['swim', 'cardio'].includes(sportKind(a.sport)) : sportKind(a.sport) === kind)); const z = acts.reduce((acc, a) => acc.map((v, i) => v + ((a.zoneMinutes || [])[i] || 0)), [0, 0, 0, 0, 0, 0]); const b = bandMinutes(z); return { ...b, z, sessions: acts.length }; };
     const wk = (x) => perWeek(x, 28);
     const zCur = { endurance: zr('endurance', r), swim: zr('swim', r), cardio: zr('cardio', r) }; const zBase = { endurance: zr('endurance', r.baseline), swim: zr('swim', r.baseline), cardio: zr('cardio', r.baseline) };
     if (zCur.endurance.sessions || zBase.endurance.sessions) {
       const pw = planWeekFor(data.plans || [], r.start); const t = pw?.week?.zoneTargets;
       const span = Math.max(1, Math.round((startOfDay(now) - r.start) / 86_400_000 / 7)) || 1;
-      out.push('', '### Ausdauer-Zonen (WHOOP, Minuten; Schwimmen + Rad/Ergo/Lauf, ohne Kraft)', table(['', 'Locker Z1–2', 'Mittel Z3', 'Hart Z4–5', 'Einheiten'], [
-        ['Ausdauer gesamt', n(zCur.endurance.low), n(zCur.endurance.moderate), n(zCur.endurance.high), n(zCur.endurance.sessions)],
-        ['davon Schwimmen', n(zCur.swim.low), n(zCur.swim.moderate), n(zCur.swim.high), n(zCur.swim.sessions)],
-        ['davon Rad/Ergo/Lauf', n(zCur.cardio.low), n(zCur.cardio.moderate), n(zCur.cardio.high), n(zCur.cardio.sessions)],
-        ['Ø pro Woche in den 4 Wochen davor', n(wk(zBase.endurance.low)), n(wk(zBase.endurance.moderate)), n(wk(zBase.endurance.high)), n(wk(zBase.endurance.sessions), 1)],
-        ...(t ? [[`Wochenziel aus Plan „${pw.plan.name}“${span > 1 ? ' (1. Woche)' : ''}`, n(t.low), n(t.moderate), n(t.high), '–']] : [])
-      ]));
+      out.push('', '### Ausdauer-Zonen (WHOOP, Minuten; Schwimmen + Rad/Ergo/Lauf, ohne Kraft)', table(['', 'Z0', 'Z1', 'Z2', 'Z3', 'Z4', 'Z5', 'Locker Z1–2', 'Mittel Z3', 'Hart Z4–5', 'Einheiten'], [
+        ['Ausdauer gesamt', ...zCur.endurance.z.map((v) => n(v)), n(zCur.endurance.low), n(zCur.endurance.moderate), n(zCur.endurance.high), n(zCur.endurance.sessions)],
+        ['davon Schwimmen', ...zCur.swim.z.map((v) => n(v)), n(zCur.swim.low), n(zCur.swim.moderate), n(zCur.swim.high), n(zCur.swim.sessions)],
+        ['davon Rad/Ergo/Lauf', ...zCur.cardio.z.map((v) => n(v)), n(zCur.cardio.low), n(zCur.cardio.moderate), n(zCur.cardio.high), n(zCur.cardio.sessions)],
+        ['Ø pro Woche in den 4 Wochen davor', ...zBase.endurance.z.map((v) => n(wk(v))), n(wk(zBase.endurance.low)), n(wk(zBase.endurance.moderate)), n(wk(zBase.endurance.high)), n(wk(zBase.endurance.sessions), 1)],
+        ...(t ? [[`Wochenziel aus Plan „${pw.plan.name}“${span > 1 ? ' (1. Woche)' : ''}`, '–', '–', '–', '–', '–', '–', n(t.low), n(t.moderate), n(t.high), '–']] : [])
+      ]), '', 'Z0 = unter 50 % der max. HF, zählt nicht zu den Zielen.');
     }
     const pst = (data.plans || []).filter((p) => p.status === 'active').map((p) => periodizationStatus(p, data, now).rows.filter((x) => x.actual && toDate(x.week.endDate) >= r.start && toDate(x.week.startDate) <= r.end)).flat();
     if (pst.some((x) => x.targets)) {

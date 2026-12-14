@@ -4,32 +4,84 @@
 import { html, raw } from './dom.js';
 import { fmt, isNum } from '../core/util.js';
 import { formatShortDate } from '../core/dates.js';
-import { BANDS, ZONES, zoneTargetCheck } from '../core/analytics/zones.js';
+import { BANDS, ZONES, zoneTargetCheck, bandMinutes } from '../core/analytics/zones.js';
 import { ZONE_GUIDE, ZONE_NOTES } from '../core/analytics/zonePlan.js';
 
 const BAND_KEYS = Object.keys(BANDS);
 export const fmtMin = (m) => { if (!isNum(m)) return '—'; const t = Math.round(m); return t >= 90 ? `${fmt(Math.floor(t / 60))} h ${String(t % 60).padStart(2, '0')}` : `${fmt(t)} min`; };
 
+const ZI = [0, 1, 2, 3, 4, 5];
+const GROUPS = [['low', 'Locker', [1, 2]], ['moderate', 'Mittel', [3]], ['high', 'Hart', [4, 5]]];
+const zsum = (z, list) => list.reduce((a, i) => a + (z[i] || 0), 0);
+
+/** Legend Z0–Z5 (one blue ramp, light = easy → dark = hard; Z0 grey). */
+export function zoneLegend() {
+  return html`<div class="chart-legend zone-legend">${ZI.map((i) => html`<span><i class="zc${i}"></i>Z${i}</span>`)}</div>`;
+}
+
+/** One stacked bar with all six zones (2 px gaps between segments). */
+export function zoneStack(zones, { label = 'Minuten pro Zone' } = {}) {
+  const z = ZI.map((i) => zones?.[i] || 0); const tot = z.reduce((a, b) => a + b, 0);
+  if (!tot) return '';
+  return html`<div class="zone-stack" role="img" aria-label="${label}: ${ZI.map((i) => `Zone ${i} ${Math.round(z[i])} min`).join(', ')}">${ZI.map((i) => (z[i] > 0 ? html`<span class="zc${i}" style="flex:${z[i].toFixed(2)}"></span>` : ''))}</div>`;
+}
+
+/**
+ * Every zone on its own row, grouped and summed as locker (Z1+Z2) / mittel (Z3) / hart (Z4+Z5),
+ * optionally with the weekly target per group. Zone 0 is listed apart: it never counts towards targets.
+ * counted: group minutes that count for the target (e.g. land minutes weighted); defaults to the plain sum.
+ */
+export function zoneGroups(zones, { targets = null, counted = null, compact = false } = {}) {
+  const z = ZI.map((i) => zones?.[i] || 0);
+  const cnt = counted || bandMinutes(z);
+  const weighted = counted && GROUPS.some(([k, , l]) => Math.abs((counted[k] || 0) - zsum(z, l)) >= 1);
+  const head = (k, name, list) => {
+    const t = targets?.[k];
+    return html`<div class="zg-head"><span>${name} · ${list.map((i) => `Z${i}`).join(' + ')}</span><span><b>${fmtMin(cnt[k] || 0)}</b>${isNum(t) ? html` <small>von ${fmtMin(t)}</small>` : ''}</span></div>`;
+  };
+  const bar = (k, list) => (isNum(targets?.[k]) && targets[k] > 0 ? html`<div class="zg-target"><span class="zc${list[list.length - 1]}" style="width:${Math.min(100, ((cnt[k] || 0) / targets[k]) * 100).toFixed(1)}%"></span></div>` : '');
+  if (compact) {
+    return html`<div class="zone-groups compact">${GROUPS.map(([k, name, list]) => html`<div class="zg">${head(k, name, list)}<div class="zg-inline small muted">${list.map((i) => `Z${i} ${fmt(Math.round(z[i]))} min`).join(' · ')}</div>${bar(k, list)}</div>`)}
+      <p class="tiny muted" style="margin:4px 0 0">Z0 (unter 50 %): ${fmt(Math.round(z[0]))} min – zählt nicht zum Ziel.</p></div>`;
+  }
+  return html`<div class="zone-groups">${GROUPS.map(([k, name, list]) => html`<div class="zg">${head(k, name, list)}
+      ${list.map((i) => html`<div class="zg-row"><i class="zc${i}"></i><span>${ZONES[i].label} <span class="muted">· ${ZONES[i].name} · ${ZONES[i].range}</span></span><b>${fmtMin(z[i])}</b></div>`)}
+      ${bar(k, list)}</div>`)}
+    <div class="zg-row zg-zero"><i class="zc0"></i><span>${ZONES[0].label} <span class="muted">· ${ZONES[0].name} · ${ZONES[0].range}</span></span><b>${fmtMin(z[0])}</b></div>
+    <p class="note">Zone 0 zählt nicht zu den Zielen (Pausen, sehr ruhiges Ein- und Ausschwimmen).${weighted ? ' Rad, Ergo & Lauf zählen fürs Ziel gewichtet (Z1 gar nicht, Z2–3 × 0,8, Z4–5 × 0,4) – darum weicht die Gruppensumme von den Einzelzonen ab.' : ''}</p></div>`;
+}
+
+/** Six small columns for one workout, with the group sums above. */
+export function zoneColumns(zones) {
+  const z = ZI.map((i) => zones?.[i] || 0); const max = Math.max(1, ...z);
+  if (!z.some((v) => v > 0)) return html`<p class="small muted">Keine Zonendaten.</p>`;
+  const b = bandMinutes(z);
+  return html`<p class="small" style="margin:10px 0 4px"><span class="badge accent">Locker ${fmt(Math.round(b.low))} · Mittel ${fmt(Math.round(b.moderate))} · Hart ${fmt(Math.round(b.high))} min</span></p>
+    <div class="zone-cols" role="table" aria-label="Minuten pro Zone">${ZI.map((i) => html`<div role="row"><div class="zcol"><span class="zc${i}" style="height:${Math.max(2, Math.round((z[i] / max) * 52))}px"></span></div><b role="cell">${fmt(Math.round(z[i]))}</b><small role="cell">Z${i}</small></div>`)}</div>`;
+}
+
 export function bandLegend() {
   return html`<div class="chart-legend">${BAND_KEYS.map((k) => html`<span><i class="band-${k}"></i>${BANDS[k].label}</span>`)}</div>`;
 }
 
-/** One horizontal stacked bar per week; optional dashed target marker = sum of targets. */
+/** One horizontal stacked bar per week with all six zones; optional dashed target marker = sum of targets (Z1–5). */
 export function weeklyBandBars(weeks, { targetFor = null } = {}) {
-  const totals = weeks.map((w) => w.bands.low + w.bands.moderate + w.bands.high);
+  const zt = (w) => ZI.map((i) => w.zones?.[i] || 0);
+  const totals = weeks.map((w) => zt(w).reduce((a, b) => a + b, 0));
   const targets = weeks.map((w) => { const t = targetFor?.(w); return t ? (t.low || 0) + (t.moderate || 0) + (t.high || 0) : null; });
   const max = Math.max(1, ...totals, ...targets.filter(isNum));
-  return html`${bandLegend()}<div class="band-bars" role="table" aria-label="Minuten pro Intensitätsbereich und Woche">
-    ${weeks.map((w, i) => html`<div class="band-row" role="row">
+  return html`${zoneLegend()}<div class="band-bars" role="table" aria-label="Minuten pro Herzfrequenz-Zone und Woche">
+    ${weeks.map((w, i) => html`<details class="band-week"><summary class="band-row" role="row">
       <span role="cell" class="small">${formatShortDate(w.weekStart)}${w.partial ? html` <span class="muted tiny">läuft</span>` : ''}</span>
-      <span role="cell" class="band-track" title="${BAND_KEYS.map((k) => `${BANDS[k].label}: ${fmtMin(w.bands[k])}`).join(' · ')}">
-        ${BAND_KEYS.map((k) => (w.bands[k] > 0 ? html`<span class="band-seg band-${k}" style="width:${((w.bands[k] / max) * 100).toFixed(2)}%"></span>` : ''))}
+      <span role="cell" class="band-track zone-track6">
+        ${ZI.map((k) => (zt(w)[k] > 0 ? html`<span class="band-seg zc${k}" style="width:${((zt(w)[k] / max) * 100).toFixed(2)}%"></span>` : ''))}
         ${isNum(targets[i]) ? html`<span class="band-target" style="left:${((targets[i] / max) * 100).toFixed(2)}%" title="Ziel ${fmtMin(targets[i])}"></span>` : ''}
       </span>
-      <span role="cell" class="small num">${fmtMin(totals[i])}</span></div>`)}
+      <span role="cell" class="small num">${fmtMin(totals[i])}</span></summary>
+      <div class="band-week-detail small">${ZI.map((k) => html`<span><i class="zc${k}"></i>Z${k} ${fmt(Math.round(zt(w)[k]))}</span>`)}<span class="muted">· Locker ${fmt(Math.round(w.bands.low))} · Mittel ${fmt(Math.round(w.bands.moderate))} · Hart ${fmt(Math.round(w.bands.high))} min</span></div></details>`)}
   </div>
-  <details><summary>Tabelle anzeigen</summary><div class="table-wrap"><table><thead><tr><th>Woche ab</th>${BAND_KEYS.map((k) => html`<th class="num">${BANDS[k].label}</th>`)}<th class="num">Summe</th><th class="num">Einheiten</th></tr></thead>
-    <tbody>${weeks.map((w, i) => html`<tr><td>${formatShortDate(w.weekStart)}${w.partial ? ' (läuft)' : ''}</td>${BAND_KEYS.map((k) => html`<td class="num">${fmtMin(w.bands[k])}</td>`)}<td class="num">${fmtMin(totals[i])}</td><td class="num">${w.sessions}</td></tr>`)}</tbody></table></div></details>`;
+  <details><summary>Tabelle anzeigen</summary><div class="table-wrap"><table><thead><tr><th>Woche ab</th>${ZI.map((k) => html`<th class="num">Z${k}</th>`)}<th class="num">Locker</th><th class="num">Mittel</th><th class="num">Hart</th><th class="num">Einheiten</th></tr></thead>
+    <tbody>${weeks.map((w) => html`<tr><td>${formatShortDate(w.weekStart)}${w.partial ? ' (läuft)' : ''}</td>${ZI.map((k) => html`<td class="num">${fmt(Math.round(zt(w)[k]))}</td>`)}${BAND_KEYS.map((k) => html`<td class="num">${fmt(Math.round(w.bands[k]))}</td>`)}<td class="num">${w.sessions}</td></tr>`)}</tbody></table></div></details>`;
 }
 
 export function distributionBlock(dist) {
@@ -49,8 +101,7 @@ export function targetRows(check) {
 }
 
 export function zoneMinutesTable(zones) {
-  const max = Math.max(1, ...zones);
-  return html`<div class="zone-bars" role="table" aria-label="Minuten pro Herzfrequenz-Zone">${ZONES.map((z, i) => html`<div class="zone-row" role="row"><span role="cell" class="small">${z.label} · ${z.range}</span><span class="zone-track" role="cell"><span class="zone-fill" style="width:${Math.round((zones[i] / max) * 100)}%"></span></span><span role="cell" class="small num">${fmtMin(zones[i])}</span></div>`)}</div>`;
+  return html`${zoneStack(zones)}${zoneGroups(zones)}`;
 }
 
 /** Weekly zone recommendation: target vs. done per band, source, today's advice, reasons. */
@@ -59,7 +110,7 @@ export function recommendationBlock(rec, { compact = false } = {}) {
   const tot = (b) => (b.low || 0) + (b.moderate || 0) + (b.high || 0);
   return html`<div class="zrec">
     <div class="rec-head"><span class="eyebrow">${rec.source === 'plan' ? 'Ziel aus deinem Plan' : 'Empfehlung der App'} · ${rec.phaseTitle}</span><span class="small muted">${fmtMin(tot(rec.done))} von ${fmtMin(tot(rec.targets))}</span></div>
-    ${targetRows(check)}
+    ${rec.doneZones ? html`${zoneStack(rec.doneZones)}${zoneGroups(rec.doneZones, { targets: rec.targets, counted: rec.done, compact })}` : targetRows(check)}
     <div class="today-advice ${rec.today.kind}"><strong>${rec.today.title}</strong><span>${rec.today.text}</span></div>
     ${compact ? '' : html`
       ${rec.perSport ? html`<p class="small" style="margin:10px 0 0">Aufteilung: Schwimmen ${fmtMin(tot(rec.perSport.swim || {}))} · Rad, Ergo & Lauf ${fmtMin(tot(rec.perSport.cardio || {}))}${rec.perSport.fromPlan ? ' (aus dem Plan)' : ' (nach deinem bisherigen Verhältnis)'}</p>` : ''}
