@@ -24,7 +24,7 @@ export function renderNutrition(view, { repo, params }) {
   const balance = ins.days.filter((d) => isNum(d.energyBalanceCalories));
 
   view.innerHTML = String(html`
-    ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn small" href="#/profile/health">Health</a><a class="btn primary small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
+    ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
     ${demoBanner(repo)}
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="#/nutrition?day=${prevDay}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="#/nutrition?day=${nextDay}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>
@@ -38,7 +38,8 @@ export function renderNutrition(view, { repo, params }) {
           : html`<div class="metrics">${metric('Kalorien', fmt(tot('calories')), { unit: 'kcal' })}${metric('Protein', fmt(tot('proteinGrams')), { unit: 'g' })}${metric('Kohlenhydrate', fmt(tot('carbohydrateGrams')), { unit: 'g' })}${metric('Fett', fmt(tot('fatGrams')), { unit: 'g' })}</div>`}
         </div>
         <ul class="list" style="margin-top:8px">${meals.map((m) => html`<li><a class="list-item" href="#/nutrition/meal/${m.id}"><div class="li-main"><div class="li-title">${m.name}</div><div class="li-sub">${m.mealType} · ${formatTime(m.date)} · P ${fmt(m.proteinGrams)} g · KH ${fmt(m.carbohydrateGrams)} g · F ${fmt(m.fatGrams)} g</div></div><div class="li-value">${fmt(m.calories)} kcal</div></a></li>`)}</ul>`
-      : html`<p class="muted small" style="margin-top:10px">Für diesen Tag sind keine Mahlzeiten protokolliert. Ein leerer Tag gilt nicht als 0 kcal, sondern als „nicht erfasst“.</p>`}
+      : html`<p class="muted small" style="margin-top:10px">Noch nichts eingetragen. Am einfachsten abends die Tagessumme aus YAZIO übernehmen (kcal, Eiweiß, KH, Fett). Ein leerer Tag gilt nicht als 0 kcal, sondern als „nicht erfasst“.</p>`}
+      <a class="btn ${meals.length ? '' : 'primary'} grow day-total-btn" style="margin-top:12px;width:100%" href="#/nutrition/day?day=${day}&back=${encodeURIComponent(`#/nutrition?day=${day}`)}">${icon(meals.some((x) => x.dayTotal) ? 'edit' : 'plus')}${meals.some((x) => x.dayTotal) ? 'Tagessumme ändern' : 'Tagessumme eintragen'}</a>
     </div>
 
     <div class="card"><div class="card-head"><h2>Ernährungsziel</h2><a class="btn small" href="#/nutrition/targets">${target ? 'Ändern' : 'Festlegen'}</a></div>
