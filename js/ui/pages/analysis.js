@@ -224,7 +224,7 @@ function nutrition({ repo }) {
   const bc = rev.bodyComposition;
   return {
     html: html`
-      <div class="card"><h2>Ernährung und Leistung (14 Tage)</h2>
+      <div class="card"><div class="card-head"><h2>Ernährung und Leistung (14 Tage)</h2><a class="btn small" href="#/nutrition">Ernährung öffnen</a></div>
         <div class="metrics">${metric('Erfasste Tage', `${n.loggedDays}/14`)}${metric('Ø Kalorien', fmt(n.averageCalories), { unit: 'kcal' })}${metric('Ø Protein', fmt(n.averageProteinGrams), { unit: 'g' })}${metric('Ø Bilanz', isNum(n.averageBalance) ? fmt(n.averageBalance) : '—', { unit: 'kcal', sub: `${n.balanceDays} Tage mit Verbrauchswert` })}
           ${metric('Trainingstage', fmt(rev.trainingDays))}${metric('Schwimmmeter', fmt(rev.swimMeters), { unit: 'm' })}${metric('Krafteinheiten', fmt(rev.strengthWorkouts))}${metric('Gewichtstrend', isNum(rev.weeklyWeightChangeKgPerWeek) ? fmt(rev.weeklyWeightChangeKgPerWeek, 2) : '—', { unit: 'kg/Woche' })}</div>
       </div>

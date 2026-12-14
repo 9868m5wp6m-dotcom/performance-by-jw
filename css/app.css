@@ -707,3 +707,4 @@ section[id] { scroll-margin-top: 12px; }
 details.band-week > summary.band-row { display: grid; padding: 3px 0; color: var(--text-primary); font-weight: 500; font-size: inherit; }
 details.band-week > summary::before { display: none; }
 details.band-week > summary::marker { content: ''; }
+.food-row { margin-top: 12px; background: var(--surface-2); border-radius: 14px; padding: 10px 12px; }

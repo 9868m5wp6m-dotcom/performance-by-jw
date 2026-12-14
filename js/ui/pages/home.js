@@ -101,7 +101,7 @@ export function renderHome(view, { repo }) {
     ${liveBanner(repo)}
     ${notices.map((r) => html`<div class="banner-strip notice ${r.id === 'resp' ? 'warn' : ''}" data-notice="${r.id}">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p>${r.button ? html`<button class="btn small primary" type="button" data-rem="${r.button}">${r.action}</button>` : html`<a class="btn small primary" href="${r.href}">${r.action}</a>`}</div><button class="notice-x" type="button" aria-label="Ausblenden">${icon('x')}</button></div>`)}
 
-    ${todaySection(rd, todaySessions, activePlan, latestRecovery(data.measurements, now))}
+    ${todaySection(rd, todaySessions, activePlan, latestRecovery(data.measurements, now), data.meals.filter((m) => dayKey(m.date) === dayKey(now)))}
 
   `);
   view.querySelector('[data-rem="backup"]')?.addEventListener('click', () => exportBackup(repo));
@@ -140,7 +140,7 @@ export function openCapture(repo) {
     </div>
     <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Schließen</button></div>`, { label: 'Erfassen' });
 }
-function todaySection(rd, sessions, plan, rec) {
+function todaySection(rd, sessions, plan, rec, meals = []) {
   const pct = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))} %` : '');
   const cls = { high: 'good', medium: 'accent', low: 'warn' }[rd.level] || '';
   return html`<section class="section today">
@@ -152,6 +152,7 @@ function todaySection(rd, sessions, plan, rec) {
       <span><b>${rd.sleep ? `${fmt(rd.sleep.value, 1)} h` : '—'}</b><small>Schlaf${rd.need ? ` / ${fmt(rd.need.value, 1)}` : ''}</small></span>
     </a>
     <div class="advice-box ${cls || 'none'}">${rd.level ? html`<strong>${rd.label}</strong>` : ''}<span>${rd.advice}</span>${rd.reasons.length ? html`<span class="muted small">${rd.reasons.join(' · ')}</span>` : ''}</div>
+    <a class="list-item food-row" href="#/nutrition"><span class="tile-icon" style="width:34px;height:34px">${icon('food')}</span><div class="li-main"><div class="li-title">Ernährung</div><div class="li-sub">${meals.length ? `${fmt(meals.reduce((a, m) => a + (m.calories || 0), 0))} kcal · Eiweiß ${fmt(meals.reduce((a, m) => a + (m.proteinGrams || 0), 0))} g` : 'Heute noch nichts eingetragen – Tagessumme eintragen'}</div></div><span class="chev">${icon('chevron')}</span></a>
     ${sessions.length ? html`<div class="eyebrow" style="margin-top:14px">Heute geplant</div><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''}</div><div class="li-sub">${sessionSummary(x)}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
   </section>`;
 }
