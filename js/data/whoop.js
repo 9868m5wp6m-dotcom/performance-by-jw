@@ -1,7 +1,7 @@
 // WHOOP connection: OAuth sign-in via WHOOP, token exchange through the user's own Cloudflare
 // Worker (it holds the client secret), read-only sync into the import review queue.
 // Tokens stay in this browser's localStorage and are never part of backups.
-import { mapWhoopRecords, mapWhoopWorkouts } from '../core/import/whoop.js';
+import { mapWhoopRecords, mapWhoopWorkouts, mergeWorkoutUpdate } from '../core/import/whoop.js';
 import { iso, addDays } from '../core/dates.js';
 
 export const WHOOP_CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
@@ -137,7 +137,8 @@ export async function syncWhoop(repo, { days } = {}) {
     const mapped = mapWhoopWorkouts(workouts);
     errors.push(...mapped.errors);
     const known = new Map(repo.data.activities.map((a) => [a.id, a]));
-    const changed = mapped.activities.filter((a) => JSON.stringify(known.get(a.id)) !== JSON.stringify(a));
+    // Workouts corrected by hand keep the correction (sport, note) – WHOOP only updates the measured values.
+    const changed = mapped.activities.map((a) => mergeWorkoutUpdate(known.get(a.id), a)).filter((a) => JSON.stringify(known.get(a.id)) !== JSON.stringify(a));
     if (changed.length) await repo.saveMany('activities', changed);
     activities = mapped.activities.length;
   }

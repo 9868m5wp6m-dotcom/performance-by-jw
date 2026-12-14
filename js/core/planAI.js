@@ -49,6 +49,12 @@ export function buildPlanPrompt(opts, data, now = new Date()) {
   if (cardioDays) out.push(`- Ausdauer an Land (Rad, Ergometer, Laufen …) pro Woche: ${cardioDays}`);
   if (sessionMinutes) out.push(`- Typische Dauer pro Einheit: ${sessionMinutes} min`);
   if (notes.trim()) out.push(`- Hinweise: ${notes.trim()}`);
+  if (plan?.weekRhythm?.length) {
+    const DN = { 1: 'Mo', 2: 'Di', 3: 'Mi', 4: 'Do', 5: 'Fr', 6: 'Sa', 0: 'So' };
+    const sorted = [...plan.weekRhythm].sort((a, b) => ((a.weekday + 6) % 7) - ((b.weekday + 6) % 7) || a.time.localeCompare(b.time));
+    out.push('', '## Mein Wochenrhythmus', 'Halte dich an diese Tage. Einheiten mit „FEST“ (z. B. Vereinstraining vom Trainer) stehen fest: nicht in sessions aufnehmen und keinen Inhalt planen, aber ihre Belastung bei den Wochenminuten einrechnen.');
+    for (const e of sorted) out.push(`- ${DN[e.weekday]} ${e.time}: ${PLANNED_KIND[e.kind]} – ${e.title}${e.focus ? ` (${e.focus})` : ''}${e.plannedDurationMinutes ? `, ca. ${e.plannedDurationMinutes} min` : ''}${e.fixed ? ' · FEST' : ''}`);
+  }
   if (mode === 'adapt' && plan) {
     out.push('', '## Bestehender Plan', `Name: ${plan.name} · ${formatDate(plan.startDate)} – ${formatDate(plan.endDate)}${plan.primaryGoal ? ` · Ziel: ${plan.primaryGoal}` : ''}`);
     for (const w of plan.periodization || []) out.push(`- Woche ${w.weekNumber} ab ${formatDate(w.startDate)}: ${w.phaseTitle || PHASE_TITLES[w.phase] || w.phase}, Last ${w.targetLoadPercent} %, ${w.focus || ''}${w.zoneTargets ? ` · Ziel locker ${w.zoneTargets.low} / mittel ${w.zoneTargets.moderate} / hart ${w.zoneTargets.high} min` : ''}`);
@@ -126,8 +132,10 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
   const today = startOfDay(now);
   let plan;
   if (base) {
-    const keep = (base.sessions || []).filter((s) => toDate(s.date) < today);
-    const fresh = sessions.filter((s) => toDate(s.date) >= today);
+    // Past sessions and fixed ones (club training, not planned by the athlete) stay; the AI must not plan over them.
+    const keep = (base.sessions || []).filter((s) => toDate(s.date) < today || (s.fixed && s.status === 'scheduled'));
+    const fixedDays = new Set(keep.filter((s) => s.fixed).map((s) => `${dayKey(s.date)}|${s.kind}`));
+    const fresh = sessions.filter((s) => toDate(s.date) >= today && !fixedDays.has(`${dayKey(s.date)}|${s.kind}`));
     const pStart = new Date(Math.min(toDate(base.startDate).getTime(), start.getTime()));
     const pEnd = new Date(Math.max(toDate(base.endDate).getTime(), end.getTime()));
     const keepWeeks = (base.periodization || []).filter((w) => toDate(w.endDate) < start);

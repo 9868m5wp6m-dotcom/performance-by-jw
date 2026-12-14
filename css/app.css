@@ -618,3 +618,47 @@ section[id] { scroll-margin-top: 12px; }
 .ask-opt input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
 .ask-opt input:focus-visible + span { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 .ask-dose { grid-column: 1 / -1; }
+
+/* ---------- v2.19: Home goal card, dismissable notices, colours ---------- */
+.banner-strip.notice { position: relative; padding-right: 40px; touch-action: pan-y; }
+.notice-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+.notice-x .ic { width: 16px; height: 16px; }
+.notice-x:active { background: var(--surface-3); }
+.goal-hero { display: grid; gap: 12px; margin: 0 0 16px; padding: 16px; border-radius: 18px; color: inherit;
+  background: linear-gradient(135deg, rgba(47, 140, 255, 0.22) 0%, rgba(231, 102, 36, 0.16) 100%), var(--surface-1);
+  border: 1px solid rgba(90, 165, 255, 0.45); box-shadow: 0 8px 24px rgba(47, 140, 255, 0.12); }
+.goal-hero.taper, .goal-hero.competitionDay { background: linear-gradient(135deg, rgba(231, 102, 36, 0.26) 0%, rgba(251, 179, 21, 0.14) 100%), var(--surface-1); border-color: rgba(241, 138, 89, 0.55); }
+.goal-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.goal-top .eyebrow { color: var(--accent-strong); }
+.goal-main { display: flex; align-items: center; gap: 14px; }
+.goal-count { display: grid; justify-items: center; min-width: 74px; padding: 6px 10px; border-radius: 14px; background: rgba(10, 12, 17, 0.45); }
+.goal-count b { font-size: 2.2rem; line-height: 1.05; font-weight: 800; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.goal-count small { font-size: 0.72rem; color: var(--text-secondary); font-weight: 650; }
+.goal-text { min-width: 0; }
+.goal-name { font-size: 1.15rem; font-weight: 750; line-height: 1.2; overflow-wrap: anywhere; }
+.goal-event { color: var(--text-secondary); font-size: 0.88rem; margin-top: 2px; overflow-wrap: anywhere; }
+.goal-times { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.86rem; color: var(--text-secondary); }
+.goal-times b { color: var(--text-primary); font-variant-numeric: tabular-nums; }
+.goal-times .good-text, .goal-times .accent-text { font-weight: 700; }
+.goal-track { height: 8px; border-radius: 999px; background: rgba(10, 12, 17, 0.5); overflow: hidden; }
+.goal-track span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent) 0%, #e76624 100%); }
+.goal-progress .progress-label { color: var(--text-secondary); margin-bottom: 6px; }
+.goal-taper { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(251, 179, 21, 0.12); color: #fbc24a; font-size: 0.84rem; }
+.advice-box { display: grid; gap: 2px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; font-size: 0.9rem; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.advice-box strong { font-size: 0.95rem; }
+.advice-box.good { border-left-color: var(--good); background: rgba(10, 172, 35, 0.12); }
+.advice-box.good strong { color: #4fd164; }
+.advice-box.warn { border-left-color: var(--warning); background: rgba(251, 179, 21, 0.11); }
+.advice-box.warn strong { color: #fbc24a; }
+.advice-box.accent strong { color: var(--accent-strong); }
+.advice-box.none { border-left-color: var(--border); background: var(--surface-2); }
+.kind-bar { flex: 0 0 auto; width: 4px; align-self: stretch; border-radius: 4px; background: var(--accent); margin-right: 2px; }
+.kind-bar.strength { background: #e76624; }
+.kind-bar.cardio { background: #00a888; }
+.kind-bar.recovery { background: #4fd164; }
+.rhythm-link { gap: 12px; margin-bottom: 12px; }
+.rhythm-link .tile-icon { width: 36px; height: 36px; flex: 0 0 auto; }
+.rhythm-day { padding-top: 12px; padding-bottom: 12px; }
+.rhythm-day .card-head { margin-bottom: 4px; }
+.rhythm-day h2 { font-size: 1rem; }
+.kind-field[hidden] { display: none; }

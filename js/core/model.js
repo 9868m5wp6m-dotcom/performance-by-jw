@@ -399,12 +399,23 @@ export function validateWeekTargets(t) {
   return null;
 }
 
+/** One entry of a plan's weekly rhythm (see weekRhythm.js). */
+export function validateRhythmEntry(e) {
+  if (!Number.isInteger(e.weekday) || e.weekday < 0 || e.weekday > 6) fail('Bitte einen Wochentag wählen.', 'weekday');
+  if (!PLANNED_KIND[e.kind]) fail('Bitte die Art wählen.', 'kind');
+  if (!nonEmpty(e.title)) fail('Bitte einen Titel angeben.', 'title');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(e.time || '')) fail('Bitte eine Uhrzeit angeben.', 'time');
+  if (e.plannedDurationMinutes !== null && e.plannedDurationMinutes !== undefined && !(Number.isInteger(e.plannedDurationMinutes) && e.plannedDurationMinutes > 0 && e.plannedDurationMinutes <= 600)) fail('Dauer: 1–600 Minuten.', 'plannedDurationMinutes');
+  if (!(Number.isInteger(e.plannedMeters ?? 0) && (e.plannedMeters ?? 0) >= 0 && (e.plannedMeters ?? 0) <= 20000)) fail('Meter: 0–20000.', 'plannedMeters');
+}
+
 export function validatePlan(p) {
   if (!nonEmpty(p.name)) fail('Bitte einen Plannamen angeben.', 'name');
   if (!isValidDate(p.startDate) || !isValidDate(p.endDate)) fail('Ungültiger Zeitraum.', 'startDate');
   if (new Date(p.startDate) > new Date(p.endDate)) fail('Das Enddatum muss nach dem Startdatum liegen.', 'endDate');
   if (!PLAN_STATUS[p.status]) fail('Ungültiger Planstatus.', 'status');
   (p.periodization || []).forEach((w) => { const msg = validateWeekTargets(w.targets); if (msg) fail(`Woche ${w.weekNumber}: ${msg}`, 'targets'); });
+  if (p.weekRhythm !== undefined && p.weekRhythm !== null) { if (!Array.isArray(p.weekRhythm)) fail('Wochenrhythmus ist ungültig.', 'weekRhythm'); p.weekRhythm.forEach(validateRhythmEntry); }
   const start = new Date(p.startDate); start.setHours(0, 0, 0, 0);
   const end = new Date(p.endDate); end.setHours(23, 59, 59, 999);
   p.sessions.forEach((s, i) => {

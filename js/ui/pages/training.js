@@ -5,6 +5,7 @@ import { fmt, fmtSwimTime, isNum, mean, sum } from '../../core/util.js';
 import { weeklyZones, intensityDistribution, planWeekFor, zoneTargetCheck } from '../../core/analytics/zones.js';
 import { weeklyBandBars, distributionBlock, fmtMin, targetRows, recommendationBlock } from '../zonesView.js';
 import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
+import { sessionSummary } from './home.js';
 import { currentPeriodWeek } from '../../core/analytics/periodTargets.js';
 import { weekTargetBars } from '../periodView.js';
 import { formatDate, formatWeekdayDate, lastDays, toDate, startOfWeek, addDays, inRange } from '../../core/dates.js';
@@ -46,7 +47,7 @@ export function renderTrainingOverview(view, { repo }) {
   const items = [
     ...swims.map((s) => ({ at: toDate(s.date), title: s.title, sub: `${fmt(completedMeters(s))} m${s.sprintMeters > 0 ? ` · Sprint ${fmt(s.sprintMeters)} m` : ''}`, href: `#/training/swim/${s.id}`, a: activityFor(s, 'swim', data.activities), kind: 'swim' })),
     ...strength.map((w) => ({ at: toDate(w.date), title: w.trainingDay, sub: `${completedSetCount(w)} Arbeitssätze`, href: `#/training/strength/${w.id}`, a: activityFor(w, 'strength', data.activities), kind: 'strength' })),
-    ...acts.filter((a) => !usedS.has(a.id) && !usedK.has(a.id)).map((a) => ({ at: toDate(a.start), title: sportLabel(a.sport), sub: 'WHOOP', href: sportKind(a.sport) === 'swim' ? `#/training/swim/new?whoop=${a.id}` : sportKind(a.sport) === 'strength' ? `#/training/strength/new?whoop=${a.id}` : null, a, kind: sportKind(a.sport) }))
+    ...acts.filter((a) => !usedS.has(a.id) && !usedK.has(a.id)).map((a) => ({ at: toDate(a.start), title: sportLabel(a.sport), sub: a.editedByUser ? 'WHOOP · korrigiert' : 'WHOOP', href: `#/training/activity/${a.id}`, a, kind: sportKind(a.sport) }))
   ].sort((x, y) => y.at - x.at);
   const ico = { swim: 'swim', strength: 'strength', cardio: 'heart', other: 'heart' };
   view.innerHTML = String(html`
@@ -67,8 +68,8 @@ export function renderTrainingOverview(view, { repo }) {
       <p class="note"><a href="#/analysis/zones">Empfehlung & Verlauf</a> · <a href="#/analysis/zones?guide=1">Zonen erklärt</a></p>
     </div>
     ${planned.length ? html`<div class="card"><div class="card-head"><h2>${icon('calendar')} Plan dieser Woche</h2><a class="small" href="#/training/plan/${pw.plan.id}">${pw.plan.name}</a></div>
-      <ul class="list">${planned.map((x) => html`<li><a class="list-item" href="#/training/plan/${pw.plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title} ${x.status === 'completed' ? html`<span class="badge good">erledigt</span>` : x.status === 'skipped' ? html`<span class="badge">ausgefallen</span>` : ''}</div>
-        <div class="li-sub">${formatWeekdayDate(x.date)} · ${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.plannedMeters ? ` · ${fmt(x.plannedMeters)} m` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul></div>` : ''}
+      <ul class="list">${planned.map((x) => html`<li><a class="list-item" href="#/training/plan/${pw.plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''} ${x.status === 'completed' ? html`<span class="badge good">erledigt</span>` : x.status === 'skipped' ? html`<span class="badge">ausgefallen</span>` : ''}</div>
+        <div class="li-sub">${formatWeekdayDate(x.date)} · ${sessionSummary(x)}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul></div>` : ''}
     <div class="card"><h2>Einheiten dieser Woche</h2>
       ${items.length ? html`<ul class="list">${items.map((it) => { const body = html`<div class="li-main"><div class="li-title">${icon(ico[it.kind] || 'heart', { size: 14 })} ${it.title}${hrBadge(it.a)}</div><div class="li-sub">${formatWeekdayDate(it.at)}, ${formatTime(it.at)} · ${it.sub}${it.a ? ` · ${Math.round((toDate(it.a.end) - toDate(it.a.start)) / 60000)} min · Strain ${fmt(it.a.strain, 1)}` : ''}</div></div>`;
         return it.href ? html`<li><a class="list-item" href="${it.href}">${body}<span class="chev">${icon('chevron')}</span></a></li>` : html`<li><div class="list-item">${body}</div></li>`; })}</ul>`

@@ -126,6 +126,46 @@ export function renderMealEditor(view, { repo, params }) {
   return { keep: true };
 }
 
+/** Daily total (e.g. read off YAZIO in the evening): one record per day, saved again = corrected. */
+export function renderDayTotal(view, { repo, params }) {
+  const day = params.query.day ? fromDayKey(params.query.day) : new Date();
+  const key = dayKey(day);
+  const id = `day-total-${key}`;
+  const m = repo.get('meals', id) || { id, calories: null, proteinGrams: null, carbohydrateGrams: null, fatGrams: null, fiberGrams: null };
+  const others = repo.data.meals.filter((x) => x.id !== id && dayKey(x.date) === key);
+  const v0 = (x) => (isNum(x) ? String(x).replace('.', ',') : '');
+  view.innerHTML = String(html`
+    ${topbar('Tagessumme Ernährung', { back: backTo(params, '#/home') })}
+    <form class="card form" id="dt-form" novalidate>
+      <p class="muted small">Die Summe des ganzen Tages, z. B. abends aus YAZIO abgelesen. Erneut speichern korrigiert den Tag.</p>
+      ${input({ label: 'Tag', name: 'date', type: 'date', value: toDateInput(day), required: true })}
+      <div class="field-row">${input({ label: 'Kalorien (kcal)', name: 'calories', value: v0(m.calories), type: 'integer', required: true })}${input({ label: 'Eiweiß (g)', name: 'proteinGrams', value: v0(m.proteinGrams), type: 'decimal', required: true })}</div>
+      <div class="field-row">${input({ label: 'Kohlenhydrate (g)', name: 'carbohydrateGrams', value: v0(m.carbohydrateGrams), type: 'decimal', required: true })}${input({ label: 'Fett (g)', name: 'fatGrams', value: v0(m.fatGrams), type: 'decimal', required: true })}</div>
+      ${input({ label: 'Ballaststoffe (g)', name: 'fiberGrams', value: v0(m.fiberGrams), type: 'decimal' })}
+      ${others.length ? html`<p class="banner-strip warn small">${icon('alert')}<span>An diesem Tag gibt es schon ${others.length} weitere${others.length === 1 ? 'n Eintrag' : ' Einträge'} (${others.map((x) => x.name).join(', ')}). Sonst zählt der Tag doppelt – ggf. dort löschen.</span></p>` : ''}
+      <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button></div>
+    </form>`);
+  const form = view.querySelector('#dt-form');
+  form.date.addEventListener('change', () => { if (form.date.value) location.hash = `#/nutrition/day?day=${form.date.value}`; });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const v = formValues(form);
+      const d = readDate(v.date, '21:00');
+      const rec = { id: `day-total-${dayKey(d)}`, date: iso(d), mealType: 'Tagessumme', name: 'Tagessumme', origin: 'manual', dayTotal: true,
+        calories: readNumber(v.calories, { field: 'calories', label: 'Kalorien', integer: true, required: true, min: 0, max: 10000 }),
+        proteinGrams: readNumber(v.proteinGrams, { field: 'proteinGrams', label: 'Eiweiß', required: true, min: 0, max: 1500 }),
+        carbohydrateGrams: readNumber(v.carbohydrateGrams, { field: 'carbohydrateGrams', label: 'Kohlenhydrate', required: true, min: 0, max: 1500 }),
+        fatGrams: readNumber(v.fatGrams, { field: 'fatGrams', label: 'Fett', required: true, min: 0, max: 1500 }),
+        fiberGrams: readNumber(v.fiberGrams, { field: 'fiberGrams', label: 'Ballaststoffe', min: 0, max: 299 }) };
+      await repo.save('meals', rec);
+      toast(`Tagessumme ${formatDate(d)} gespeichert.`);
+      location.hash = backTo(params, '#/home');
+    } catch (err) { showError(form, err); }
+  });
+  return { keep: true };
+}
+
 export function renderTargets(view, { repo }) {
   const t = repo.setting('targets') || {};
   view.innerHTML = String(html`

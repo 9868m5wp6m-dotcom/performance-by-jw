@@ -2,13 +2,16 @@
 import { html, icon, raw, modal } from '../dom.js';
 import { recoveryHero, latestRecovery } from '../recoveryView.js';
 import { fmt, fmtSwimTime, isNum } from '../../core/util.js';
-import { formatLongDate, dayKey, toDate } from '../../core/dates.js';
+import { formatLongDate, formatDateTime, dayKey, toDate, addDays } from '../../core/dates.js';
 import { competitionPreparation } from '../../core/analytics/race.js';
 import { weighInStatus } from '../../core/analytics/nutrition.js';
 import { storageBanner, demoBanner, exportBackup } from './shared.js';
 import { loadSession } from './live.js';
 import { sessionStats } from '../../core/live.js';
-import { reportDue } from '../../core/aiReport.js';
+import { reportDue, lastDueAt, aiCoachSettings } from '../../core/aiReport.js';
+import { preparationProgress } from '../../core/analytics/goalProgress.js';
+import { githubState, isConfigured as githubConfigured } from '../../data/githubSync.js';
+import { isDismissed, dismiss, wireNotices } from '../dismiss.js';
 import { readiness } from '../../core/analytics/readiness.js';
 import { respiratoryStatus } from '../../core/analytics/lifestyle.js';
 import { planWeekFor } from '../../core/analytics/zones.js';
@@ -20,7 +23,7 @@ function greeting(now) {
 }
 
 /** In-app reminders: the browser cannot deliver reliable background notifications without a push server. */
-export function dueReminders(data, reminders, now = new Date(), { mode = 'real' } = {}) {
+export function dueReminders(data, reminders, now = new Date(), { mode = 'real', cloudBackupAt = null } = {}) {
   const out = [];
   const settings = data.settings || {};
   const ageDays = (v) => (v ? Math.floor((now - toDate(v)) / 86_400_000) : null);
@@ -48,8 +51,9 @@ export function dueReminders(data, reminders, now = new Date(), { mode = 'real' 
   }
   const records = ['swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'measurements', 'activities', 'routines'].reduce((a, c) => a + (data[c]?.length || 0), 0) + (settings.manualMaxes?.length || 0);
   const backupAge = ageDays(settings.lastExportAt);
-  if (mode === 'real' && records >= 3 && (backupAge === null || backupAge >= 7)) {
-    out.push({ id: 'backup', icon: 'database', title: backupAge === null ? 'Noch keine Sicherung' : `Letzte Sicherung vor ${backupAge} Tagen`, text: 'Deine Daten liegen nur auf diesem iPhone. Ein Tipp: Teilen-Menü öffnet sich → „In Dateien sichern“ → iCloud Drive.', button: 'backup', action: 'Jetzt sichern' });
+  const cloudAge = ageDays(cloudBackupAt);
+  if (mode === 'real' && records >= 3 && (backupAge === null || backupAge >= 7) && !(cloudAge !== null && cloudAge < 7)) {
+    out.push({ until: addDays(now, 3), id: 'backup', icon: 'database', title: backupAge === null ? 'Noch keine Sicherung' : `Letzte Sicherung vor ${backupAge} Tagen`, text: 'Deine Daten liegen nur auf diesem iPhone. Ein Tipp: Teilen-Menü öffnet sich → „In Dateien sichern“ → iCloud Drive.', button: 'backup', action: 'Jetzt sichern' });
   }
   return out;
 }
@@ -61,10 +65,17 @@ export function renderHome(view, { repo }) {
   const totalRecords = data.swims.length + data.strength.length + data.measurements.length + data.meals.length + data.wellness.length + data.races.length;
   const prep = competitionPreparation(data.goals, data.races, { generatedAt: now });
   const next = prep.upcoming[0] || null;
-  const reminders = dueReminders(data, repo.reminders(), now, { mode: repo.mode });
+  const gh = githubState();
+  const reminders = dueReminders(data, repo.reminders(), now, { mode: repo.mode, cloudBackupAt: githubConfigured() && !gh.lastError ? gh.lastSyncAt : null });
   const resp = respiratoryStatus(data.measurements, now);
   if (resp.enough && resp.level === 'high') reminders.unshift({ id: 'resp', icon: 'alert', title: `Atemfrequenz erhöht (+${fmt(resp.delta, 1)})`, text: 'Oft ein frühes Infekt-Zeichen. Heute eher locker trainieren und auf Symptome achten.', href: '#/analysis/recovery', action: 'Ansehen' });
-  if (reportDue(repo.setting('aiCoach'), now)) reminders.push({ id: 'aireport', icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
+  if (reportDue(repo.setting('aiCoach'), now)) {
+    const nextDue = addDays(lastDueAt(aiCoachSettings(repo.setting('aiCoach')), now), 7);
+    reminders.push(githubConfigured() && gh.lastSyncAt && !gh.lastError
+      ? { id: 'aireport', until: nextDue, icon: 'sparkle', title: 'Wochenbesprechung mit Claude', text: `Deine Daten sind bei GitHub gesichert (zuletzt ${formatDateTime(gh.lastSyncAt)}). Neue Sitzung öffnen und „Wochenbesprechung“ schreiben – Claude liest die Daten direkt.`, button: 'meeting', action: 'Erledigt' }
+      : { id: 'aireport', until: nextDue, icon: 'sparkle', title: 'Wochenbericht für deinen KI-Coach', text: 'Teile die Daten der Woche mit deiner KI – sie wertet Trends aus und plant die nächste Woche.', href: '#/coach/ai?from=home', action: 'Bericht erstellen' });
+  }
+  const notices = reminders.filter((r) => !isDismissed(r.id, now));
   const rd = readiness(data, now);
   const pw = planWeekFor(data.plans, now);
   const activePlan = pw?.plan || data.plans.find((p) => p.status === 'active') || null;
@@ -74,6 +85,7 @@ export function renderHome(view, { repo }) {
   view.innerHTML = String(html`
     <header class="home-head"><div><h1>${greeting(now)}${profile.displayName ? `, ${profile.displayName}` : ''}</h1><p class="muted small">${formatLongDate(now)}</p></div>
       <button class="plus-btn" type="button" id="capture" aria-label="Etwas erfassen">${icon('plus')}</button></header>
+    ${next ? goalHero(next, prep.upcoming.filter((u) => u !== next && u.goal.competitionName === next.goal.competitionName && u.daysUntilCompetition === next.daysUntilCompetition), preparationProgress(next.goal, data.plans, now)) : ''}
     ${demoBanner(repo)}
     ${storageBanner(repo)}
     ${!totalRecords && repo.mode === 'real' ? html`
@@ -82,14 +94,18 @@ export function renderHome(view, { repo }) {
         <div class="btn-row"><a class="btn primary" href="#/profile/edit">Profil einrichten</a><a class="btn" href="#/profile/whoop">WHOOP verbinden</a><a class="btn" href="#/profile/import">Daten importieren</a></div>
       </section>` : ''}
     ${liveBanner(repo)}
-    ${reminders.map((r) => html`<div class="banner-strip">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p>${r.button ? html`<button class="btn small primary" type="button" data-rem="${r.button}">${r.action}</button>` : html`<a class="btn small primary" href="${r.href}">${r.action}</a>`}</div></div>`)}
+    ${notices.map((r) => html`<div class="banner-strip notice ${r.id === 'resp' ? 'warn' : ''}" data-notice="${r.id}">${icon(r.icon)}<div class="grow"><strong>${r.title}</strong><p class="muted small">${r.text}</p>${r.button ? html`<button class="btn small primary" type="button" data-rem="${r.button}">${r.action}</button>` : html`<a class="btn small primary" href="${r.href}">${r.action}</a>`}</div><button class="notice-x" type="button" aria-label="Ausblenden">${icon('x')}</button></div>`)}
 
     ${todaySection(rd, todaySessions, activePlan, latestRecovery(data.measurements, now))}
 
-    ${next ? html`<a class="section row-link" href="#/training/races"><div class="li-main"><div class="eyebrow">Nächster Wettkampf · noch ${next.daysUntilCompetition} Tage</div><div class="li-title">${next.goal.competitionName}</div>
-      <div class="li-sub">${next.goal.event} · Ziel ${fmtSwimTime(next.goal.targetSeconds)} s${next.officialPersonalBest ? ` · Bestzeit ${fmtSwimTime(next.officialPersonalBest.timeSeconds)} s` : ''}${isNum(next.secondsToTarget) ? ` · ${fmt(next.secondsToTarget, 2)} s fehlen` : ''}</div></div><span class="chev">${icon('chevron')}</span></a>` : ''}
   `);
   view.querySelector('[data-rem="backup"]')?.addEventListener('click', () => exportBackup(repo));
+  view.querySelector('[data-rem="meeting"]')?.addEventListener('click', (e) => { e.currentTarget.closest('[data-notice]')?.querySelector('.notice-x')?.click(); });
+  wireNotices(view, (id) => {
+    const r = notices.find((x) => x.id === id);
+    if (id === 'aireport') repo.saveSetting('aiCoach', { ...aiCoachSettings(repo.setting('aiCoach')), lastReportAt: new Date().toISOString() });
+    else dismiss(id, r?.until);
+  });
   view.querySelector('#capture').addEventListener('click', () => openCapture(repo));
 }
 
@@ -114,6 +130,7 @@ export function openCapture(repo) {
       ${item('#/recovery/checkin?from=home', 'heart', todayCheck ? 'Check-in ändern' : 'Check-in', 'Müdigkeit, Schlaf, Alltag')}
       ${item('#/body/new?from=home', 'scale', 'Gewicht', 'und Körperwerte')}
       ${item('#/measurement/new?kind=hrv&from=home', 'plus', 'Messwert', 'HRV, Ruhepuls …')}
+      ${item('#/nutrition/day?from=home', 'food', 'Tagessumme', 'kcal, Eiweiß, KH, Fett')}
       ${item('#/nutrition/meal/new?from=home', 'food', 'Mahlzeit')}
     </div>
     <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Schließen</button></div>`, { label: 'Erfassen' });
@@ -129,12 +146,43 @@ function todaySection(rd, sessions, plan, rec) {
       <span><b>${rd.rhr ? fmt(rd.rhr.value) : '—'}</b><small>Ruhepuls${isNum(rd.rhrDelta) ? ` · ${rd.rhrDelta > 0 ? '+' : rd.rhrDelta < 0 ? '−' : '±'}${fmt(Math.abs(rd.rhrDelta))}` : ''}</small></span>
       <span><b>${rd.sleep ? `${fmt(rd.sleep.value, 1)} h` : '—'}</b><small>Schlaf${rd.need ? ` / ${fmt(rd.need.value, 1)}` : ''}</small></span>
     </a>
-    <p class="small" style="margin:10px 0 0">${rd.advice}${rd.reasons.length ? html` <span class="muted">(${rd.reasons.join(' · ')})</span>` : ''}</p>
-    ${sessions.length ? html`<ul class="list" style="margin-top:6px">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><div class="li-main"><div class="li-title">${x.title}</div><div class="li-sub">Geplant · ${PLANNED_KIND[x.kind]}${x.plannedDurationMinutes ? ` · ${x.plannedDurationMinutes} min` : ''}${x.targetZone ? ` · ${x.targetZone}` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
+    <div class="advice-box ${cls || 'none'}">${rd.level ? html`<strong>${rd.label}</strong>` : ''}<span>${rd.advice}</span>${rd.reasons.length ? html`<span class="muted small">${rd.reasons.join(' · ')}</span>` : ''}</div>
+    ${sessions.length ? html`<div class="eyebrow" style="margin-top:14px">Heute geplant</div><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''}</div><div class="li-sub">${sessionSummary(x)}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
   </section>`;
 }
 
 export { raw };
+
+/** One line per planned session, with only the fields that fit its kind. */
+export function sessionSummary(x) {
+  const t = x.date ? toDate(x.date) : null;
+  const time = t ? `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}` : '';
+  const parts = [time, PLANNED_KIND[x.kind]];
+  if (x.focus) parts.push(x.focus);
+  if (x.kind === 'strength' && x.routineName) parts.push(`Routine ${x.routineName}`);
+  if (x.kind === 'swimming' && x.plannedMeters) parts.push(`${fmt(x.plannedMeters)} m`);
+  if (x.plannedDurationMinutes) parts.push(`${x.plannedDurationMinutes} min`);
+  if (x.targetZone && x.kind !== 'strength') parts.push(x.targetZone);
+  return parts.filter(Boolean).join(' · ');
+}
+
+const PHASE_CLASS = { base: 'accent', specific: 'accent', taper: 'warn', competitionDay: 'good' };
+function goalHero(next, more, prog) {
+  const g = next.goal;
+  const d = next.daysUntilCompetition;
+  const gap = next.secondsToTarget;
+  return html`<a class="goal-hero ${next.phase}" href="#/training/races">
+    <div class="goal-top"><span class="eyebrow">Dein Ziel</span><span class="badge ${PHASE_CLASS[next.phase] || ''}">${next.phaseTitle}</span></div>
+    <div class="goal-main">
+      <div class="goal-count"><b>${d === 0 ? 'Heute' : fmt(d)}</b><small>${d === 0 ? 'Wettkampftag' : d === 1 ? 'Tag' : 'Tage'}</small></div>
+      <div class="goal-text"><div class="goal-name">${g.competitionName}</div>
+        <div class="goal-event">${g.event}${more.length ? ` + ${more.map((m) => m.goal.event).join(', ')}` : ''}</div></div>
+    </div>
+    <div class="goal-times"><span>Ziel <b>${fmtSwimTime(g.targetSeconds)}</b></span>${next.officialPersonalBest ? html`<span>Bestzeit <b>${fmtSwimTime(next.officialPersonalBest.timeSeconds)}</b></span>` : ''}${isNum(gap) ? html`<span class="${gap <= 0 ? 'good-text' : 'accent-text'}">${gap <= 0 ? 'Ziel erreicht ✓' : `noch ${fmt(gap, 2)} s`}</span>` : ''}</div>
+    <div class="goal-progress"><div class="progress-label"><span>Vorbereitung</span><span>${prog.percent} %</span></div><div class="goal-track" role="progressbar" aria-valuenow="${prog.percent}" aria-valuemin="0" aria-valuemax="100"><span style="width:${prog.percent}%"></span></div></div>
+    ${next.phase === 'taper' ? html`<p class="goal-taper">Taper-Phase: Umfang reduzieren, Intensität und Starts beibehalten, viel schlafen – Details mit dem Trainer abstimmen.</p>` : ''}
+  </a>`;
+}
 
 function liveBanner(repo) {
   const live = loadSession(repo);

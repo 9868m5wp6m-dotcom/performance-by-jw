@@ -97,6 +97,15 @@ const SPORT_LABELS = {
   hiking: 'Wandern', 'hiking/rucking': 'Wandern', boxing: 'Boxen', tennis: 'Tennis', soccer: 'Fußball', basketball: 'Basketball',
   elliptical: 'Crosstrainer', stairmaster: 'Stepper', pilates: 'Pilates', climbing: 'Klettern', 'rock-climbing': 'Klettern'
 };
+/** Sports offered when correcting a workout by hand: [WHOOP-style key, German label]. */
+export const SPORT_CHOICES = [['swimming', 'Schwimmen'], ['weightlifting', 'Krafttraining'], ['cycling', 'Radfahren'], ['spin', 'Spinning / Rad-Ergometer'], ['rowing', 'Rudern / Ruder-Ergometer'], ['running', 'Laufen'], ['elliptical', 'Crosstrainer'], ['hiit', 'HIIT'], ['walking', 'Gehen'], ['hiking', 'Wandern'], ['yoga', 'Yoga'], ['stretching', 'Dehnen'], ['activity', 'Sonstige Aktivität']];
+
+/** A new WHOOP version of a workout keeps the athlete's corrections (sport, note); all measured values come from WHOOP. */
+export function mergeWorkoutUpdate(old, fresh) {
+  if (!old?.editedByUser) return fresh;
+  return { ...fresh, sport: old.sport, note: old.note || '', editedByUser: true, editedAt: old.editedAt || null, whoopSport: fresh.sport };
+}
+
 /** German display name for a WHOOP sport_name ("weightlifting" → "Krafttraining"). */
 export function sportLabel(sport) {
   const key = String(sport || '').trim().toLowerCase().replace(/[_\s]+/g, '-');

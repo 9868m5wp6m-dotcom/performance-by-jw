@@ -7,7 +7,7 @@ import { renderPlanList, renderPlanDetail, renderPlanEditor, renderPlanSession, 
 import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.js';
 import { renderTests, renderTestEditor } from './pages/diagnostics.js';
 import { renderCheckIn, renderMeasurementEditor } from './pages/recovery.js';
-import { renderNutrition, renderMealEditor, renderTargets } from './pages/nutrition.js';
+import { renderNutrition, renderMealEditor, renderTargets, renderDayTotal } from './pages/nutrition.js';
 import { renderBodyEntry } from './pages/body.js';
 import { renderMeasurements } from './pages/measurements.js';
 import { renderAnalysis } from './pages/analysis.js';
@@ -16,6 +16,8 @@ import { renderAIReport } from './pages/aiReport.js';
 import { renderWhoop } from './pages/whoop.js';
 import { renderHevy } from './pages/hevy.js';
 import { renderGithub } from './pages/github.js';
+import { renderPlanRhythm, renderRhythmEntry } from './pages/planRhythm.js';
+import { renderActivity } from './pages/activity.js';
 import { renderHealth } from './pages/health.js';
 import { renderGlossary } from './pages/glossary.js';
 import { renderLive } from './pages/live.js';
@@ -46,11 +48,14 @@ export const routes = [
   r(`/training/strength/${ID}/vbt`, 'training', 'VBT erfassen', renderWorkoutVBT),
   r(`/training/strength/${ID}`, 'training', 'Krafttraining', renderStrengthEditor),
   r('/training/vbt', 'training', 'VBT', renderVBT),
+  r(`/training/activity/(?<id>[A-Za-z0-9:_-]+)`, 'training', 'WHOOP-Training', renderActivity),
   r('/training/plan', 'training', 'Trainingspläne', renderPlanList),
   r('/training/plan/new', 'training', 'Neuer Plan', renderPlanEditor),
   r('/training/plan/periodization', 'training', 'Periodisierung', renderPeriodization),
   r('/training/plan/ai', 'training', 'Plan mit KI', renderPlanAI),
   r(`/training/plan/${ID}/targets`, 'training', 'Wochenziele', renderPlanTargets),
+  r(`/training/plan/${ID}/rhythm`, 'training', 'Wochenrhythmus', renderPlanRhythm),
+  r(`/training/plan/${ID}/rhythm/(?<rid>[A-Za-z0-9-]+)`, 'training', 'Rhythmus-Einheit', renderRhythmEntry),
   r(`/training/plan/${ID}/edit`, 'training', 'Plan bearbeiten', renderPlanEditor),
   r(`/training/plan/${ID}/session/(?<sid>[A-Za-z0-9-]+)`, 'training', 'Geplante Einheit', renderPlanSession),
   r(`/training/plan/${ID}`, 'training', 'Trainingsplan', renderPlanDetail),
@@ -67,6 +72,7 @@ export const routes = [
   r('/measurement/new', 'home', 'Messwert', renderMeasurementEditor),
   r(`/measurement/${ID}`, 'home', 'Messwert', renderMeasurementEditor),
   r('/nutrition', 'home', 'Ernährung', renderNutrition),
+  r('/nutrition/day', 'home', 'Tagessumme', renderDayTotal),
   r('/nutrition/meal/new', 'home', 'Mahlzeit', renderMealEditor),
   r(`/nutrition/meal/${ID}`, 'home', 'Mahlzeit', renderMealEditor),
   r('/nutrition/targets', 'home', 'Ernährungsziel', renderTargets),

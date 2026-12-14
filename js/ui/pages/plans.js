@@ -11,6 +11,9 @@ import { bindDelete } from './shared.js';
 import { periodizationStatus, scaleTargets, TARGET_KEYS, TARGET_LABELS, validateWeekTargets } from '../../core/analytics/periodTargets.js';
 import { periodTable, sourceNote, weekTargetBars } from '../periodView.js';
 import { fmtMin } from '../zonesView.js';
+import { sortRhythm, WEEKDAY_SHORT } from '../../core/weekRhythm.js';
+import { sessionKindFields, wireKindFields, readKindFields } from './planRhythm.js';
+import { sessionSummary } from './home.js';
 
 export function renderPlanList(view, { repo }) {
   const plans = repo.data.plans.slice().sort((a, b) => (a.status === 'active' ? -1 : 0) - (b.status === 'active' ? -1 : 0) || toDate(b.startDate) - toDate(a.startDate));
@@ -51,6 +54,7 @@ export function renderPlanDetail(view, { repo, params }) {
     ${topbar(plan.name, { back: '#/training/plan', actions: html`<a class="btn small" href="#/training/plan/ai?plan=${plan.id}">${icon('sparkle')}Mit KI</a><a class="btn small" href="#/training/plan/${plan.id}/edit">${icon('edit')}Bearbeiten</a>` })}
     <p class="muted small" style="margin-top:-8px">${PLAN_STATUS[plan.status]} · ${formatDate(plan.startDate)} – ${formatDate(plan.endDate)}${plan.primaryGoal ? ` · Ziel: ${plan.primaryGoal}` : ''}</p>
     ${plan.weeklyFocus?.length ? html`<div class="chips" style="margin-bottom:12px">${plan.weeklyFocus.map((f) => html`<span class="badge accent">${f}</span>`)}</div>` : ''}
+    <a class="card row-link rhythm-link" href="#/training/plan/${plan.id}/rhythm"><span class="tile-icon">${icon('calendar')}</span><div class="li-main"><div class="li-title">Wochenrhythmus</div><div class="li-sub">${plan.weekRhythm?.length ? sortRhythm(plan.weekRhythm).map((e) => `${WEEKDAY_SHORT[e.weekday]} ${e.title}`).join(' · ') : 'Festlegen, was an welchem Wochentag ansteht (z. B. Mo Kraft, Di Verein)'}</div></div><span class="chev">${icon('chevron')}</span></a>
     <div class="card"><h2>Umsetzung</h2>
       <div class="metrics">
         ${metric('Fällige Einheiten', fmt(a.plannedSessions), { sub: 'bis heute' })}
@@ -80,7 +84,7 @@ export function renderPlanDetail(view, { repo, params }) {
           const r = rows.get(s.id);
           const amount = s.kind === 'swimming' ? (plannedSessionMeters(s) ? `${fmt(plannedSessionMeters(s))} m` : '') : s.kind === 'strength' ? (s.strengthSets?.length ? `${s.strengthSets.length} Sätze` : s.routineName ? `Routine ${s.routineName}` : '') : '';
           const matched = r?.matchedActualID ? html`<span class="badge good">${icon('check', { size: 12 })} Ist-Einheit</span>` : '';
-          return html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${s.id}"><div class="li-main"><div class="li-title">${s.title} <span class="badge ${s.status === 'completed' ? 'good' : s.status === 'skipped' ? 'crit' : ''}">${PLANNED_STATUS[s.status]}</span> ${matched}</div>
+          return html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${s.id}"><span class="kind-bar ${s.kind}"></span><div class="li-main"><div class="li-title">${s.title}${s.fixed ? html` <span class="badge">Verein</span>` : ''} <span class="badge ${s.status === 'completed' ? 'good' : s.status === 'skipped' ? 'crit' : ''}">${PLANNED_STATUS[s.status]}</span> ${matched}</div>
             <div class="li-sub">${formatWeekdayDate(s.date)} · ${PLANNED_KIND[s.kind]}${s.focus ? ` · ${s.focus}` : ''}${amount ? ` · ${amount}` : ''}${s.plannedDurationMinutes && s.kind !== 'recovery' ? ` · ${s.plannedDurationMinutes} min` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
         })}</ul>`) : emptyState('Noch keine Einheiten im Plan.')}
     </div>
@@ -143,21 +147,19 @@ export function renderPlanSession(view, { repo, params }) {
       ${input({ label: 'Titel', name: 'title', value: s.title, required: true })}
       <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(s.date), required: true, min: toDateInput(plan.startDate), max: toDateInput(plan.endDate) })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, required: true })}</div>
       <div class="field-row">${select({ label: 'Art', name: 'kind', value: s.kind, options: Object.entries(PLANNED_KIND) })}${select({ label: 'Status', name: 'status', value: s.status, options: Object.entries(PLANNED_STATUS) })}</div>
-      ${input({ label: 'Fokus', name: 'focus', value: s.focus })}
-      <div class="field-row">${input({ label: 'Geplante Meter', name: 'plannedMeters', value: s.plannedMeters || '', type: 'integer', hint: 'Nur für Schwimmeinheiten.' })}${input({ label: 'Dauer (min)', name: 'plannedDurationMinutes', value: s.plannedDurationMinutes ?? '', type: 'integer' })}</div>
+      ${sessionKindFields(s, repo.data.routines || [])}
       ${s.swimReps?.length ? html`<p class="note">Enthält ${s.swimReps.length} geplante Schwimmwiederholungen (${fmt(s.swimReps.reduce((a, r) => a + r.distanceMeters, 0))} m).</p>` : ''}
       ${s.strengthSets?.length ? html`<p class="note">Enthält ${s.strengthSets.length} geplante Kraftsätze: ${[...new Set(s.strengthSets.map((x) => x.exercise))].join(', ')}.</p>` : ''}
       ${textarea({ label: 'Notizen', name: 'notes', value: s.notes })}
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button>${existing ? html`<button class="btn danger" type="button" id="del-session">${icon('trash')}Entfernen</button>` : ''}</div>
     </form>`);
   const form = view.querySelector('#ps-form');
+  wireKindFields(form);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const v = formValues(form);
-      const session = { ...s, title: v.title, date: iso(readDate(v.date, v.time)), kind: v.kind, status: v.status, focus: v.focus, notes: v.notes,
-        plannedMeters: readNumber(v.plannedMeters || '0', { field: 'plannedMeters', label: 'Geplante Meter', integer: true, min: 0 }),
-        plannedDurationMinutes: readNumber(v.plannedDurationMinutes, { field: 'plannedDurationMinutes', label: 'Dauer', integer: true, min: 1 }) };
+      const session = { ...s, title: v.title, date: iso(readDate(v.date, v.time)), kind: v.kind, status: v.status, notes: v.notes, ...readKindFields(v), ...(s.origin === 'rhythm' ? { edited: true } : {}) };
       const sessions = existing ? plan.sessions.map((x) => (x.id === s.id ? session : x)) : [...plan.sessions, session];
       await repo.save('plans', { ...plan, sessions });
       toast('Einheit gespeichert.');
