@@ -54,8 +54,11 @@ test('AI plan update keeps fixed club sessions and does not plan over them', () 
   const answer = JSON.stringify({ name: 'Neu', startDate: '2026-12-14', weeks: [{ week: 1, phase: 'development', sessions: [{ day: 'Di', time: '18:00', kind: 'swimming', title: 'KI-Schwimmen', durationMinutes: 60 }, { day: 'Mi', time: '18:00', kind: 'swimming', title: 'KI-Mittwoch', durationMinutes: 60 }] }] });
   const r = parsePlanAnswer(answer, { base, now: from });
   const p = r.plan || r;
-  assert.ok(p.sessions.some((s) => s.fixed && dayKey(s.date) === '2026-12-15'), 'club session stays');
-  assert.ok(!p.sessions.some((s) => s.title === 'KI-Schwimmen'), 'AI session on the club day dropped');
+  const club = p.sessions.filter((s) => dayKey(s.date) === '2026-12-15' && s.kind === 'swimming');
+  assert.equal(club.length, 1, 'no second session on the club day');
+  assert.ok(club[0].fixed && club[0].edited, 'club session stays fixed');
+  assert.equal(club[0].plannedDurationMinutes, 60, 'targets of the suggestion are written into the club session');
+  assert.match(club[0].title, /^Vereinstraining – KI-Schwimmen/);
   assert.ok(p.sessions.some((s) => s.title === 'KI-Mittwoch'));
 });
 

@@ -133,15 +133,34 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
   let plan;
   if (base) {
     // Past sessions and fixed ones (club training, not planned by the athlete) stay; the AI must not plan over them.
-    const keep = (base.sessions || []).filter((s) => toDate(s.date) < today || (s.fixed && s.status === 'scheduled'));
-    const fixedDays = new Set(keep.filter((s) => s.fixed).map((s) => `${dayKey(s.date)}|${s.kind}`));
-    const fresh = sessions.filter((s) => toDate(s.date) >= today && !fixedDays.has(`${dayKey(s.date)}|${s.kind}`));
+    // Today's finished sessions stay too. A suggestion for a day+kind that already holds a fixed or
+    // finished session does not add a second one: its targets (duration, metres, zones, content) are
+    // written into the existing session, which keeps its own title prefix, status and fixed flag.
+    const done = (s) => s.status !== 'scheduled' && dayKey(s.date) === dayKey(today);
+    const keep = (base.sessions || []).filter((s) => toDate(s.date) < today || (s.fixed && s.status === 'scheduled') || done(s)).map((s) => ({ ...s }));
+    const slot = new Map(keep.filter((s) => toDate(s.date) >= today && (s.fixed || done(s))).map((s) => [`${dayKey(s.date)}|${s.kind}`, s]));
+    let merged = 0;
+    const fresh = sessions.filter((s) => {
+      if (toDate(s.date) < today) return false;
+      const k = slot.get(`${dayKey(s.date)}|${s.kind}`);
+      if (!k) return true;
+      if (k.status === 'scheduled') {
+        Object.assign(k, { title: s.title && s.title !== k.title ? `${k.title} – ${s.title}`.slice(0, 120) : k.title, plannedMeters: s.plannedMeters || k.plannedMeters || 0,
+          plannedDurationMinutes: s.plannedDurationMinutes ?? k.plannedDurationMinutes ?? null, targetZone: s.targetZone || k.targetZone || '', focus: s.focus || k.focus || '',
+          zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', routineName: k.routineName || s.routineName || null, edited: true });
+        merged++;
+      }
+      slot.delete(`${dayKey(s.date)}|${s.kind}`);
+      return false;
+    });
     const pStart = new Date(Math.min(toDate(base.startDate).getTime(), start.getTime()));
     const pEnd = new Date(Math.max(toDate(base.endDate).getTime(), end.getTime()));
     const keepWeeks = (base.periodization || []).filter((w) => toDate(w.endDate) < start);
     plan = { ...base, name: String(j.name || base.name).slice(0, 120), primaryGoal: String(j.primaryGoal || base.primaryGoal || '').slice(0, 200), startDate: iso(startOfDay(pStart)), endDate: iso(pEnd),
       sessions: [...keep, ...fresh], periodization: [...keepWeeks, ...periodization].map((w, i) => ({ ...w, weekNumber: i + 1 })), notes: j.notes ? String(j.notes).slice(0, 2000) : base.notes, source: 'ai', updatedAt: iso(now) };
-    if (sessions.length !== fresh.length) warnings.push(`${sessions.length - fresh.length} Einheiten lagen in der Vergangenheit und wurden nicht übernommen.`);
+    const past = sessions.filter((s) => toDate(s.date) < today).length;
+    if (past) warnings.push(`${past} Einheiten lagen in der Vergangenheit und wurden nicht übernommen.`);
+    if (merged) warnings.push(`${merged} feste Einheiten (z. B. Verein) bekommen die Zielwerte des Vorschlags, ohne doppelt eingetragen zu werden.`);
   } else {
     plan = { id: uuid(), name: String(j.name || 'Plan von KI').slice(0, 120), primaryGoal: String(j.primaryGoal || '').slice(0, 200), startDate: iso(start), endDate: iso(end), status: 'draft',
       weeklyFocus: [], sessions, notes: String(j.notes || '').slice(0, 2000), periodization, source: 'ai', createdAt: iso(now) };
