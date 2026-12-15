@@ -3,6 +3,7 @@
 import { sum, mean, groupBy, isNum } from '../util.js';
 import { dayKey, eachDay, startOfWeek, rangeIsValid, inRange, toDate, startOfDay, addDays, daysBetween } from '../dates.js';
 import { BODY_KINDS, completedMeters } from '../model.js';
+import { MICROS } from '../import/health.js';
 
 /** A day counts as logged only when at least one meal was entered. Expenditure is never inferred. */
 export function nutritionInsights(meals, measurements, targets, r) {
@@ -205,3 +206,30 @@ export function proposeNutritionTargets(data, { now = new Date(), goal = 'mainta
     ]
   };
 }
+
+/**
+ * Micronutrients per day in a range (from Apple Health day totals; see MICROS for units).
+ * Returns [{ key, label, unit, avg, days, min, max }] for every value with data, in catalogue order.
+ * The average counts only days that have this value – a missing day is "not recorded", not zero.
+ */
+export function microSummary(meals, range) {
+  const byDay = new Map();
+  // Whole calendar days: an Apple-Health day total is stored at 20:00 and still belongs to "today".
+  const from = dayKey(range.start); const to = dayKey(range.end);
+  for (const m of meals || []) {
+    if (!m.micros) continue;
+    const k0 = dayKey(m.date);
+    if (k0 < from || k0 > to) continue;
+    const k = dayKey(m.date); const d = byDay.get(k) || {};
+    for (const [key, v] of Object.entries(m.micros)) if (isNum(v)) d[key] = (d[key] || 0) + v;
+    byDay.set(k, d);
+  }
+  const days = [...byDay.values()];
+  return MICROS.map(([key, label, unit]) => {
+    const vals = days.map((d) => d[key]).filter(isNum);
+    return vals.length ? { key, label, unit, avg: mean(vals), days: vals.length, min: Math.min(...vals), max: Math.max(...vals) } : null;
+  }).filter(Boolean);
+}
+
+/** Digits for showing a micronutrient value in its unit. */
+export const microDigits = (v) => (Math.abs(v) >= 100 ? 0 : Math.abs(v) >= 10 ? 1 : 2);

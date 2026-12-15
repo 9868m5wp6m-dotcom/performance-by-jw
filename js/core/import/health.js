@@ -8,15 +8,60 @@ import { iso, dayKey } from '../dates.js';
 import { findDate } from './text.js';
 
 export const HEALTH_ORIGIN = 'appleHealth';
+
+/**
+ * Micronutrients and further nutrition values Apple Health can hold (e.g. written by Yazio).
+ * [key, label, canonical unit, label pattern on the folded (lower-case, no accents) Health type name].
+ * Order matters: more specific names first (fatty acids before fat, B12 before B1).
+ */
+export const MICROS = [
+  ['sugar', 'Zucker', 'g', /zucker|sugar/],
+  ['monoFat', 'Einfach ungesättigte Fettsäuren', 'g', /einfach ungesattigt|monounsaturated/],
+  ['polyFat', 'Mehrfach ungesättigte Fettsäuren', 'g', /mehrfach ungesattigt|polyunsaturated/],
+  ['satFat', 'Gesättigte Fettsäuren', 'g', /gesattigt|saturated/],
+  ['cholesterol', 'Cholesterin', 'mg', /cholester/],
+  ['sodium', 'Natrium', 'mg', /natrium|sodium/],
+  ['potassium', 'Kalium', 'mg', /kalium|potassium/],
+  ['calcium', 'Calcium', 'mg', /calcium|kalzium/],
+  ['magnesium', 'Magnesium', 'mg', /magnesium/],
+  ['iron', 'Eisen', 'mg', /eisen|\biron\b/],
+  ['zinc', 'Zink', 'mg', /zink|zinc/],
+  ['phosphorus', 'Phosphor', 'mg', /phosphor/],
+  ['iodine', 'Jod', 'µg', /\bjod\b|iod/],
+  ['selenium', 'Selen', 'µg', /selen/],
+  ['copper', 'Kupfer', 'mg', /kupfer|copper/],
+  ['manganese', 'Mangan', 'mg', /mangan/],
+  ['chromium', 'Chrom', 'µg', /\bchrom/],
+  ['molybdenum', 'Molybdän', 'µg', /molybd/],
+  ['chloride', 'Chlorid', 'mg', /chlorid/],
+  ['vitaminA', 'Vitamin A', 'µg', /vitamin ?a\b/],
+  ['vitaminB12', 'Vitamin B12', 'µg', /vitamin ?b ?12|cobalamin/],
+  ['vitaminB6', 'Vitamin B6', 'mg', /vitamin ?b ?6\b|pyridox/],
+  ['thiamin', 'Vitamin B1 (Thiamin)', 'mg', /thiamin|vitamin ?b ?1\b/],
+  ['riboflavin', 'Vitamin B2 (Riboflavin)', 'mg', /riboflavin|vitamin ?b ?2\b/],
+  ['niacin', 'Niacin', 'mg', /niacin|vitamin ?b ?3\b/],
+  ['pantothenicAcid', 'Pantothensäure', 'mg', /pantothen/],
+  ['biotin', 'Biotin', 'µg', /biotin/],
+  ['folate', 'Folat', 'µg', /folat|folsaure|folic|folate/],
+  ['vitaminC', 'Vitamin C', 'mg', /vitamin ?c\b/],
+  ['vitaminD', 'Vitamin D', 'µg', /vitamin ?d\b/],
+  ['vitaminE', 'Vitamin E', 'mg', /vitamin ?e\b/],
+  ['vitaminK', 'Vitamin K', 'µg', /vitamin ?k\b/],
+  ['water', 'Wasser', 'ml', /^wasser$|^water$|dietary water/]
+];
+export const MICRO_KEYS = MICROS.map((m) => m[0]);
+const MICRO_UNIT = Object.fromEntries(MICROS.map((m) => [m[0], m[2]]));
+const MASS = { g: 1, mg: 1e-3, ug: 1e-6, mcg: 1e-6 };
 const LB = 0.45359237;
 const num = (s) => Number(String(s).replace(/\s/g, '').replace(',', '.'));
 
-/** Which quantity a line describes: energy | protein | carbs | fat | fiber | weight | steps | caffeine | null. */
+/** Which quantity a line describes: energy | protein | carbs | fat | fiber | weight | steps | caffeine | a MICROS key | null. */
 export function classify(label, unit) {
   const l = fold(label);
   const u = fold(unit).replace(/\./g, '');
   if (/^(schritte?|steps?|schrittzahl|step ?count)$/.test(l.trim())) return 'steps';
   if (/koffein|caffeine/.test(l)) return 'caffeine';
+  if (!/aktiv|active|ruhe|resting|basal|verbrann|burn/.test(l)) for (const [key, , , re] of MICROS) if (re.test(l)) return key;
   if (/aktiv|active|ruhe|resting|basal|verbrann|burn|schritt|step|herz|heart/.test(l)) return null;
   if (/mager|lean|fettfrei|fat ?free|korperfett|body ?fat|bmi/.test(l)) return null;
   if (/protein|eiwei(ss|ß)/.test(l)) return 'protein';
@@ -34,7 +79,13 @@ export function classify(label, unit) {
 
 /** Converts a value to kcal / g / kg; returns NaN when the unit does not fit the quantity. */
 function convert(kind, value, unit) {
-  const u = fold(unit).replace(/\./g, '').trim();
+  const u = fold(String(unit).replace(/[µμ]/g, 'u')).replace(/\./g, '').trim();
+  if (MICRO_UNIT[kind]) {
+    const target = MICRO_UNIT[kind];
+    if (target === 'ml') return !u || u === 'ml' ? value : u === 'l' ? value * 1000 : /^(cl)$/.test(u) ? value * 10 : NaN;
+    const from = MASS[u || target.replace('µ', 'u')];
+    return from ? (value * from) / MASS[target.replace('µ', 'u')] : NaN;
+  }
   if (kind === 'energy') {
     if (!u || /^(kcal|cal|kalorien|kilokalorien)$/.test(u)) return value;
     if (/^kj$/.test(u)) return value / 4.184;
@@ -98,8 +149,9 @@ export function parseHealthExport(text) {
       d[kind] = (d[kind] || 0) + value; daily.set(key, d);
       continue;
     }
-    const d = days.get(key) || { day: key, energy: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, has: new Set() };
-    d[kind] += value; d.has.add(kind);
+    const d = days.get(key) || { day: key, energy: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, micros: {}, has: new Set() };
+    if (MICRO_UNIT[kind]) d.micros[kind] = (d.micros[kind] || 0) + value; else d[kind] += value;
+    d.has.add(kind);
     days.set(key, d);
   }
   const nutrition = [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
@@ -107,6 +159,7 @@ export function parseHealthExport(text) {
 }
 
 const KINDS = ['energy', 'protein', 'carbs', 'fat', 'fiber'];
+const ALL_KINDS = [...KINDS, ...MICRO_KEYS];
 
 /**
  * Merges a paste with values from earlier pastes (per day and quantity), so several separate Shortcuts
@@ -120,19 +173,27 @@ export function mergeWithBuffer(parsed, buffer = {}, now = new Date()) {
   const multi = parsed.nutrition.length > 1;
   parsed.nutrition.forEach((d, i) => {
     const b = buf[d.day] || {};
-    for (const k of KINDS) if (d.has.has(k) && !(i === 0 && multi && Number.isFinite(b[k]))) b[k] = d[k];
+    for (const k of ALL_KINDS) if (d.has.has(k) && !(i === 0 && multi && Number.isFinite(b[k]))) b[k] = MICRO_UNIT[k] ? d.micros[k] : d[k];
     buf[d.day] = b;
   });
   const keep = dayKey(new Date(now.getTime() - 21 * 86_400_000));
   for (const k of Object.keys(buf)) if (k < keep) delete buf[k];
   const nutrition = parsed.nutrition.map((d) => {
-    const b = buf[d.day]; const has = new Set(KINDS.filter((k) => Number.isFinite(b[k])));
-    return { day: d.day, energy: b.energy || 0, protein: b.protein || 0, carbs: b.carbs || 0, fat: b.fat || 0, fiber: b.fiber || 0, has };
+    const b = buf[d.day]; const has = new Set(ALL_KINDS.filter((k) => Number.isFinite(b[k])));
+    const micros = Object.fromEntries(MICRO_KEYS.filter((k) => Number.isFinite(b[k])).map((k) => [k, b[k]]));
+    return { day: d.day, energy: b.energy || 0, protein: b.protein || 0, carbs: b.carbs || 0, fat: b.fat || 0, fiber: b.fiber || 0, micros, has };
   });
   return { parsed: { ...parsed, nutrition }, buffer: buf };
 }
 
 const round1 = (v) => Math.round(v * 10) / 10;
+
+const round3 = (v) => (v >= 100 ? Math.round(v) : v >= 10 ? Math.round(v * 10) / 10 : Math.round(v * 100) / 100);
+/** Micronutrient day sums (canonical units, see MICROS), or null when Apple Health had none. */
+function microsOf(d) {
+  const e = Object.entries(d.micros || {}).filter(([k, v]) => d.has.has(k) && Number.isFinite(v) && v >= 0);
+  return e.length ? Object.fromEntries(e.map(([k, v]) => [k, round3(v)])) : null;
+}
 
 /** One meal record per day ("Tagessumme Apple Health"), so the nutrition page and analytics work unchanged. */
 export function dayTotalMeal(d) {
@@ -142,7 +203,7 @@ export function dayTotalMeal(d) {
     id: `ah-meal-${d.day}`, date: iso(new Date(y, m - 1, dd, 20, 0)), mealType: 'Abendessen',
     name: `Tagessumme Apple Health${missing.length ? ` (ohne ${missing.map((k) => ({ protein: 'Protein', carbs: 'KH', fat: 'Fett' })[k]).join(', ')})` : ''}`,
     calories: Math.round(d.energy), proteinGrams: round1(d.protein), carbohydrateGrams: round1(d.carbs), fatGrams: round1(d.fat),
-    fiberGrams: d.has.has('fiber') ? round1(d.fiber) : null, origin: HEALTH_ORIGIN, externalID: `ah-nutrition-${d.day}`, dayTotal: true
+    fiberGrams: d.has.has('fiber') ? round1(d.fiber) : null, ...(microsOf(d) ? { micros: microsOf(d) } : {}), origin: HEALTH_ORIGIN, externalID: `ah-nutrition-${d.day}`, dayTotal: true
   };
 }
 
@@ -165,7 +226,7 @@ export function planHealthImport(parsed, existing, { cutOldest = true } = {}) {
     const meal = dayTotalMeal(d);
     const prev = prevMeals.get(meal.externalID);
     if (cutOldest && i === 0 && days.length > 1 && prev) return;
-    if (prev && prev.calories === meal.calories && prev.proteinGrams === meal.proteinGrams && prev.carbohydrateGrams === meal.carbohydrateGrams && prev.fatGrams === meal.fatGrams) return;
+    if (prev && prev.calories === meal.calories && prev.proteinGrams === meal.proteinGrams && prev.carbohydrateGrams === meal.carbohydrateGrams && prev.fatGrams === meal.fatGrams && prev.fiberGrams === meal.fiberGrams && JSON.stringify(prev.micros || null) === JSON.stringify(meal.micros || null)) return;
     meals.push({ ...meal, id: prev?.id || meal.id, manualSameDay: manualDays.has(d.day) });
   });
   const times = (existing.measurements || []).filter((m) => m.kind === 'bodyWeight').map((m) => new Date(m.measuredAt).getTime());

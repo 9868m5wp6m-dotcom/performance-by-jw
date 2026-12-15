@@ -11,6 +11,7 @@ import { strengthDashboard } from './analytics/strength.js';
 import { allDataPoints } from './dataPoints.js';
 import { periodizationStatus } from './analytics/periodTargets.js';
 import { PARAMETERS, CATEGORIES } from './catalog.js';
+import { microSummary, microDigits } from './analytics/nutrition.js';
 
 export const AI_COACH_DEFAULTS = {
   goal: '', reminder: true, weekday: 0, time: '19:00', weeks: 1, lastReportAt: null,
@@ -252,6 +253,14 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
     }
   }
   if (avgRows.length) out.push('', '## Durchschnitt im Zeitraum vs. 4 Wochen davor', table(['Wert', 'Zeitraum Ø', 'Davor Ø', 'Änderung', 'Tage mit Daten'], avgRows));
+  if (sec.nutrition) {
+    const cur = microSummary(meals, r); const prev = new Map(microSummary(data.meals || [], r.baseline).map((x) => [x.key, x]));
+    if (cur.length) {
+      const rows = cur.map((x) => { const p = prev.get(x.key); return [`${x.label} (${x.unit}/Tag)`, fmt(x.avg, microDigits(x.avg)), p ? fmt(p.avg, microDigits(p.avg)) : '–', `${fmt(x.min, microDigits(x.min))} – ${fmt(x.max, microDigits(x.max))}`, `${x.days}/${r.days}`]; });
+      out.push('', '## Mikronährstoffe und weitere Nährwerte (Apple Health, z. B. aus Yazio)', table(['Nährstoff', 'Zeitraum Ø', 'Davor Ø', 'Spanne', 'Tage mit Daten'], rows),
+        '', 'Ø nur über Tage mit Wert. Bitte mit den Referenzwerten für mich vergleichen und sagen, ob etwas dauerhaft zu niedrig oder zu hoch ist.');
+    }
+  }
 
   // Training
   const usedActs = new Set();

@@ -7,6 +7,7 @@ import { captureView, isTabSwitch, navDirection, markEnter, glideSegment, enable
 import { handleRedirect, autoSync } from './data/whoop.js';
 import { autoSyncHevy } from './data/hevy.js';
 import { startAutoGithub } from './data/githubSync.js';
+import { autoHealthInbox } from './data/healthInbox.js';
 import { APP_VERSION } from './ui/pages/profile.js';
 import { loadSession } from './ui/pages/live.js';
 
@@ -157,7 +158,8 @@ async function boot() {
     toast(whoopLogin.ok ? 'Mit WHOOP verbunden. Die letzten 30 Tage werden abgerufen …' : whoopLogin.message, { error: !whoopLogin.ok, ms: 6000 });
   }
   hevySync();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') hevySync(); });
+  healthSync();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { hevySync(); healthSync(); } });
   let ghWarned = false;
   startAutoGithub(repo, { appVersion: APP_VERSION, onError: (e) => { if (e.status && !ghWarned) { ghWarned = true; toast(`GitHub-Sicherung: ${e.message}`, { error: true, ms: 6000 }); } } });
   autoSync(repo).then((r) => {
@@ -165,6 +167,12 @@ async function boot() {
     if (r?.approved) toast(`WHOOP: ${r.approved} neue Werte übernommen.`);
     else if (r?.queuedForReview) toast(`WHOOP: ${r.queuedForReview} neue Werte warten unter Profil → Import auf Freigabe.`, { ms: 5000 });
   }).catch((e) => { console.warn('WHOOP-Abruf', e); if (e.auth || whoopLogin?.ok) toast(e.auth ? 'WHOOP-Anmeldung abgelaufen. Bitte unter Profil → WHOOP neu verbinden.' : `WHOOP: ${e.message}`, { error: true, ms: 6000 }); });
+}
+
+function healthSync() {
+  autoHealthInbox(repo).then((r) => {
+    if (r && (r.days || r.weights || r.extras)) toast(`Apple Health: ${r.days} ${r.days === 1 ? 'Tag' : 'Tage'} Ernährung${r.weights ? `, ${r.weights} Gewichtswerte` : ''} übernommen.`);
+  }).catch((e) => console.warn('Apple-Health-Eingang', e));
 }
 
 function hevySync() {

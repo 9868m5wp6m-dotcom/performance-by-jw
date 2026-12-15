@@ -5,7 +5,8 @@ import { chart, progress } from '../charts.js';
 import { fmt, isNum, localeCompare } from '../../core/util.js';
 import { toDateInput, iso, formatDate, formatWeekdayDate, formatTime, lastDays, toDate, dayKey, fromDayKey, addDays } from '../../core/dates.js';
 import { MEAL_TYPES, ORIGIN_LABELS } from '../../core/model.js';
-import { nutritionInsights, proposeNutritionTargets } from '../../core/analytics/nutrition.js';
+import { nutritionInsights, proposeNutritionTargets, microSummary, microDigits } from '../../core/analytics/nutrition.js';
+import { MICROS } from '../../core/import/health.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 
 export function renderNutrition(view, { repo, params }) {
@@ -22,6 +23,11 @@ export function renderNutrition(view, { repo, params }) {
   const isToday = day === dayKey(new Date());
   const logged = ins.days.filter((d) => isNum(d.intakeCalories));
   const balance = ins.days.filter((d) => isNum(d.energyBalanceCalories));
+  const dayMicros = {};
+  for (const m of meals) for (const [k, v] of Object.entries(m.micros || {})) if (isNum(v)) dayMicros[k] = (dayMicros[k] || 0) + v;
+  const dayMicroRows = MICROS.filter(([k]) => isNum(dayMicros[k]));
+  const m7 = microSummary(data.meals, lastDays(7));
+  const m28 = new Map(microSummary(data.meals, lastDays(28)).map((x) => [x.key, x]));
 
   view.innerHTML = String(html`
     ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
@@ -39,7 +45,15 @@ export function renderNutrition(view, { repo, params }) {
         </div>
         <ul class="list" style="margin-top:8px">${meals.map((m) => html`<li><a class="list-item" href="#/nutrition/meal/${m.id}"><div class="li-main"><div class="li-title">${m.name}</div><div class="li-sub">${m.mealType} · ${formatTime(m.date)} · P ${fmt(m.proteinGrams)} g · KH ${fmt(m.carbohydrateGrams)} g · F ${fmt(m.fatGrams)} g</div></div><div class="li-value">${fmt(m.calories)} kcal</div></a></li>`)}</ul>`
       : html`<p class="muted small" style="margin-top:10px">Noch nichts eingetragen. Am einfachsten abends die Tagessumme aus YAZIO übernehmen (kcal, Eiweiß, KH, Fett). Ein leerer Tag gilt nicht als 0 kcal, sondern als „nicht erfasst“.</p>`}
+      ${dayMicroRows.length ? html`<details class="micro-day"><summary>Mikronährstoffe an diesem Tag (${dayMicroRows.length} Werte)</summary>
+        <table class="micro-table"><tbody>${dayMicroRows.map(([k, label, unit]) => html`<tr><td>${label}</td><td class="num">${fmt(dayMicros[k], microDigits(dayMicros[k]))} ${unit}</td></tr>`)}</tbody></table></details>` : ''}
       <a class="btn ${meals.length ? '' : 'primary'} grow day-total-btn" style="margin-top:12px;width:100%" href="#/nutrition/day?day=${day}&back=${encodeURIComponent(`#/nutrition?day=${day}`)}">${icon(meals.some((x) => x.dayTotal) ? 'edit' : 'plus')}${meals.some((x) => x.dayTotal) ? 'Tagessumme ändern' : 'Tagessumme eintragen'}</a>
+    </div>
+
+    <div class="card"><div class="card-head"><h2>Mikronährstoffe · 7 Tage</h2><a class="btn small" href="#/profile/health?back=${encodeURIComponent('#/nutrition')}">Apple Health</a></div>
+      ${m7.length ? html`<table class="micro-table"><thead><tr><th>Nährstoff</th><th class="num">Ø 7 Tage</th><th class="num">Ø 28 Tage</th></tr></thead><tbody>${m7.map((x) => html`<tr><td>${x.label}<div class="tiny muted">${x.days} von 7 Tagen</div></td><td class="num">${fmt(x.avg, microDigits(x.avg))} ${x.unit}</td><td class="num">${m28.has(x.key) ? `${fmt(m28.get(x.key).avg, microDigits(m28.get(x.key).avg))} ${x.unit}` : '–'}</td></tr>`)}</tbody></table>
+        <p class="note">Ø pro Tag, nur über Tage mit Wert. Kommt automatisch aus Apple Health (z. B. Yazio) und steht jede Woche im Bericht. Richtwerte zum Vergleich sind noch nicht hinterlegt.</p>`
+        : html`<p class="muted small">Noch keine Mikronährstoffe. Sie kommen automatisch aus Apple Health, sobald der Kurzbefehl eingerichtet ist (Eisen, Magnesium, Vitamin D, Zucker …).</p>`}
     </div>
 
     <div class="card"><div class="card-head"><h2>Ernährungsziel</h2><a class="btn small" href="#/nutrition/targets">${target ? 'Ändern' : 'Festlegen'}</a></div>

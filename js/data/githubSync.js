@@ -60,11 +60,45 @@ export async function fetchInboxPlan() {
   let f;
   try { f = await gh(`/contents/${INBOX_PLAN}`); } catch (e) { if (e.status === 404) return null; throw e; }
   if (!f || f.type !== 'file' || !f.content) return null;
-  const bin = atob(String(f.content).replace(/\s/g, ''));
-  const text = new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-  return { text, sha: f.sha, alreadyTaken: githubState().inboxPlanSha === f.sha };
+  return { text: decodeContent(f.content), sha: f.sha, alreadyTaken: githubState().inboxPlanSha === f.sha };
 }
 export function markInboxPlanTaken(sha) { save({ inboxPlanSha: sha, inboxPlanAt: new Date().toISOString() }); }
+
+function decodeContent(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  return new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+/** Folder where the iOS Shortcut uploads Apple Health values (one new text file per run). */
+export const INBOX_HEALTH = 'eingang/health';
+
+/**
+ * Lists Apple-Health files in the inbox that this device has not taken over yet (oldest first, at most `max`).
+ * Only reads; files stay in the repository (they are the raw record).
+ */
+export async function fetchHealthInbox({ max = 20 } = {}) {
+  if (!isConfigured()) return [];
+  let list;
+  try { list = await gh(`/contents/${INBOX_HEALTH}`); } catch (e) { if (e.status === 404) return []; throw e; }
+  const takenList = githubState().healthTaken || [];
+  const taken = new Set(takenList);
+  // Once the remembered list is full, anything older than its oldest name was handled long ago.
+  const floor = takenList.length >= 200 ? takenList[0] : '';
+  const files = (Array.isArray(list) ? list : []).filter((f) => f.type === 'file' && /\.(txt|csv)$/i.test(f.name) && !taken.has(f.name) && f.name > floor)
+    .sort((a, b) => a.name.localeCompare(b.name)).slice(0, max); // oldest first: a newer file then overwrites the same day
+  const out = [];
+  for (const f of files) {
+    const c = await gh(`/contents/${INBOX_HEALTH}/${encodeURIComponent(f.name)}`);
+    out.push({ name: f.name, text: c?.content ? decodeContent(c.content) : '' });
+  }
+  return out;
+}
+/** Remembers taken files (the newest 200 names; see the floor in fetchHealthInbox). */
+export function markHealthTaken(names, summary = null) {
+  const s = githubState();
+  const all = [...new Set([...(s.healthTaken || []), ...names])].sort().slice(-200);
+  save({ healthTaken: all, healthCheckAt: new Date().toISOString(), ...(names.length ? { healthLastName: names.at(-1), healthLastAt: new Date().toISOString(), ...(summary ? { healthLastSummary: summary } : {}) } : {}) });
+}
 
 /** Checks access and that the repository is private. */
 export async function testGithub() {

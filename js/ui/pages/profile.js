@@ -16,7 +16,7 @@ import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 import { githubState, isConfigured as githubConfigured } from '../../data/githubSync.js';
 
-export const APP_VERSION = '2.23.0';
+export const APP_VERSION = '2.24.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -36,7 +36,7 @@ export function renderProfile(view, { repo }) {
       ${item('#/profile/whoop', 'heart', 'WHOOP', isConnected() ? `verbunden${whoopState().lastSyncAt ? ` · zuletzt ${formatDateTime(whoopState().lastSyncAt)}` : ''}` : 'nicht verbunden – automatisch abrufen einrichten')}
       ${item('#/profile/hevy', 'strength', 'Hevy', hevyState().lastSyncAt && !hevyState().lastError ? `aktiv · zuletzt ${formatDateTime(hevyState().lastSyncAt)}` : hevyConfigured() && hevyState().lastError ? 'Fehler – bitte prüfen' : 'automatischer Import (Hevy Pro) – einrichten')}
       ${item('#/profile/github', 'upload', 'GitHub-Datensicherung', githubConfigured() && githubState().lastError ? 'Fehler – bitte prüfen' : githubConfigured() && githubState().lastSyncAt ? `aktiv · zuletzt ${formatDateTime(githubState().lastSyncAt)}` : 'automatisch in privates Repository sichern – einrichten')}
-      ${item('#/profile/health', 'food', 'Apple Health', repo.setting('healthImport') ? `Ernährung & Gewicht · zuletzt ${formatDateTime(repo.setting('healthImport').at)}` : 'Ernährung (z. B. Foodvisor) & Gewicht per Kurzbefehl')}
+      ${item('#/profile/health', 'food', 'Apple Health', repo.setting('healthImport') ? `Ernährung & Gewicht · zuletzt ${formatDateTime(repo.setting('healthImport').at)}` : 'Ernährung inkl. Mikronährstoffe (z. B. Yazio) & Gewicht per Kurzbefehl')}
       ${item('#/profile/import', 'upload', 'Datei-Import', pending ? `${pending} Werte warten auf Prüfung` : 'WHOOP-, Hevy- und Messwert-CSV')}
     </ul></div>
     <h2 class="section-title">Daten</h2>

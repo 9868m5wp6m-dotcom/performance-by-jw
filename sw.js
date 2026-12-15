@@ -1,6 +1,6 @@
 // Service worker: precaches the app shell for offline use. It never caches or sees user data
 // (user data lives in IndexedDB, not in HTTP responses). Bump CACHE_VERSION on every release.
-const CACHE_VERSION = 'pbjw-v2.23.0';
+const CACHE_VERSION = 'pbjw-v2.24.0';
 const ASSETS = [
   './',
   'datenschutz.html',
@@ -49,6 +49,7 @@ const ASSETS = [
   'js/core/import/health.js',
   'js/data/hevy.js',
   'js/data/githubSync.js',
+  'js/data/healthInbox.js',
   'js/core/dataSync.js',
   'js/ui/pages/hevy.js',
   'js/ui/pages/github.js',

@@ -30,7 +30,7 @@ test('classify: German/English names, units, exclusions', () => {
   assert.equal(classify('Eiweiß', 'g'), 'protein');
   assert.equal(classify('Fett gesamt', 'g'), 'fat');
   assert.equal(classify('Total Fat', 'g'), 'fat');
-  assert.equal(classify('Gesättigte Fettsäuren', 'g'), null);
+  assert.equal(classify('Gesättigte Fettsäuren', 'g'), 'satFat'); // since v2.24 a micronutrient, no longer ignored
   assert.equal(classify('Körperfettanteil', '%'), null);
   assert.equal(classify('Magermasse', 'kg'), null);
   assert.equal(classify('Gewicht', 'kg'), 'weight');
@@ -48,7 +48,7 @@ test('parseHealthExport sums per day, converts units, collects weights', () => {
   assert.equal(d12.fat, 60);
   assert.equal(Math.round(p.nutrition[2].energy), 500);
   assert.deepEqual(p.weights.map((w) => w.kg), [78.4, 78.5]);
-  assert.equal(p.report.ignored, 3); // saturated fat, active energy, garbage line
+  assert.equal(p.report.ignored, 2); // active energy, garbage line (saturated fat is a micronutrient since v2.24)
 });
 
 test('planHealthImport: valid records, oldest day kept, re-import updates instead of duplicating', () => {

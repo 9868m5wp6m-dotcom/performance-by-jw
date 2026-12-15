@@ -715,3 +715,10 @@ details.band-week > summary::marker { content: ''; }
 .strength-targets .st-ex { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .strength-targets .st-vol { font-variant-numeric: tabular-nums; text-align: right; }
 .strength-targets .st-load { color: var(--muted, #888); font-variant-numeric: tabular-nums; text-align: right; }
+.micro-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+.micro-table th, .micro-table td { padding: 7px 4px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.micro-table th { font-weight: 600; color: var(--text-secondary, #9aa3b5); font-size: 0.8rem; }
+.micro-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.micro-table tr:last-child td { border-bottom: 0; }
+.micro-day { margin-top: 10px; }
+.micro-day > summary { font-size: 0.9rem; }

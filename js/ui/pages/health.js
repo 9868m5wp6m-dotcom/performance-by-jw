@@ -1,10 +1,12 @@
-// Apple Health import via iOS Shortcut: nutrition day totals (e.g. from Foodvisor) and body weight.
+// Apple Health import via iOS Shortcut: nutrition day totals incl. micronutrients (e.g. from Yazio) and body weight.
 // Web apps cannot read Apple Health directly; the Shortcut collects the values, the user pastes them here.
 import { html, icon, topbar, toast, readFile } from '../dom.js';
 import { fmt } from '../../core/util.js';
 import { iso, formatDateTime, formatDate, fromDayKey } from '../../core/dates.js';
 import { parseHealthExport, planHealthImport, mergeWithBuffer } from '../../core/import/health.js';
 import { demoBanner, backTo } from './shared.js';
+import { githubState, isConfigured as githubReady, repoName, INBOX_HEALTH } from '../../data/githubSync.js';
+import { autoHealthInbox } from '../../data/healthInbox.js';
 
 export const EXAMPLE = 'Nahrungsenergie;2026-12-12T12:30:00+01:00;640;kcal\nProtein;2026-12-12T12:30:00+01:00;42,5;g\nGewicht;2026-12-12T07:10:00+01:00;78,4;kg';
 
@@ -25,11 +27,21 @@ export async function importHealthText(repo, text) {
 
 export function renderHealth(view, { repo, params, rerender }) {
   const last = repo.setting('healthImport');
+  const gh = githubState();
+  const ghOk = githubReady();
+  const [owner, repoN] = (repoName() || 'NAME/REPOSITORY').split('/');
+  const putUrl = `https://api.github.com/repos/${owner}/${repoN}/contents/${INBOX_HEALTH}/`;
   view.innerHTML = String(html`
     ${topbar('Apple Health', { back: backTo(params, '#/profile') })}
     ${demoBanner(repo)}
     <section class="section"><div class="card-head"><h2>${icon('food')} Ernährung & Gewicht übernehmen</h2>${last ? html`<span class="badge good">eingerichtet</span>` : ''}</div>
-      <p class="muted small">Kalorien, Protein, Kohlenhydrate, Fett und Körpergewicht aus Apple Health – z. B. aus Foodvisor. Ein Apple-Kurzbefehl sammelt die Werte, hier setzt du sie ein.</p>
+      <p class="muted small">Kalorien, Makros, Mikronährstoffe (z. B. Eisen, Magnesium, Vitamin D, Zucker) und Körpergewicht aus Apple Health – z. B. aus Yazio. Ein Apple-Kurzbefehl sammelt die Werte und lädt sie automatisch in dein privates Daten-Repository; die App holt sie beim Öffnen. Einfügen per Hand geht weiterhin.</p>
+      <div class="subcard"><div class="subcard-head">Automatisch über GitHub ${ghOk ? (gh.healthLastAt ? html`<span class="badge good">aktiv</span>` : html`<span class="badge">wartet auf erste Datei</span>`) : html`<span class="badge warn">GitHub fehlt</span>`}</div>
+        ${ghOk ? html`<p class="small">${gh.healthLastAt ? `Zuletzt übernommen: ${formatDateTime(gh.healthLastAt)} (${gh.healthLastName})` : 'Noch keine Datei vom Kurzbefehl angekommen.'}${gh.healthCheckAt ? ` · Zuletzt nachgesehen: ${formatDateTime(gh.healthCheckAt)}` : ''}</p>
+          ${gh.healthLastSummary?.problems?.length ? html`<p class="note">Probleme: ${gh.healthLastSummary.problems.join(' · ')}</p>` : ''}
+          <button class="btn small" id="ah-inbox" type="button" ${repo.mode === 'demo' ? 'disabled' : ''}>Jetzt nachsehen</button>`
+        : html`<p class="small">Zuerst unter <a href="#/profile/github">Profil → GitHub</a> dein privates Daten-Repository verbinden.</p>`}
+      </div>
       ${last ? html`<p class="small">Zuletzt: ${formatDateTime(last.at)} · ${fmt(last.days)} Tage Ernährung, ${fmt(last.weights)} Gewichtswerte${last.extras ? `, ${fmt(last.extras)} Schritt-/Koffeinwerte` : ''}${last.ignored ? ` · ${fmt(last.ignored)} Zeilen ignoriert` : ''}</p>` : ''}
       ${last?.mixedDays?.length ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">An ${fmt(last.mixedDays.length)} Tag(en) gibt es zusätzlich manuell erfasste Mahlzeiten (${last.mixedDays.map((d) => formatDate(fromDayKey(d))).join(', ')}). Sie werden zur Tagessumme addiert – bitte doppelte Einträge löschen.</div></div>` : ''}
       ${last?.skipped?.length ? html`<p class="note">Übersprungen: ${last.skipped.join(' · ')}</p>` : ''}
@@ -45,7 +57,7 @@ export function renderHealth(view, { repo, params, rerender }) {
     </section>
 
     <section class="section"><details ${last ? '' : 'open'}><summary><h2 style="display:inline">Kurzbefehl einrichten (einmalig, ca. 10 Min.)</h2></summary>
-      <p class="small muted">Voraussetzung: Foodvisor schreibt in Apple Health. Prüfen: Health-App → oben rechts auf dein <strong>Profilbild</strong> → <strong>Apps</strong> (unter Datenschutz) → <strong>Foodvisor</strong> → Schreibrechte für Energie, Protein, Kohlenhydrate, Fett an. Alternativ: Einstellungen → Apps → Health → Datenzugriff & Geräte → Foodvisor. Ob Daten ankommen, siehst du unter Health → <strong>Entdecken</strong> → Ernährung → Protein.</p>
+      <p class="small muted">Voraussetzung: deine Ernährungs-App (z. B. Yazio) schreibt in Apple Health. Prüfen: Health-App → oben rechts auf dein <strong>Profilbild</strong> → <strong>Apps</strong> → <strong>YAZIO</strong> → Schreibrechte für Energie, Makros und Mikronährstoffe an. Ob Daten ankommen, siehst du unter Health → <strong>Entdecken</strong> → Ernährung → Protein.</p>
       <ol class="steps small">
         <li>App <strong>Kurzbefehle</strong> öffnen → <strong>+</strong> → Name „PBJW Health“.</li>
         <li>Aktion zum <strong>Suchen von Health-Daten</strong> hinzufügen: in der Aktionssuche „Health“ eingeben und die Aktion mit „… suchen“ wählen (englisch „Find Health Samples“; der deutsche Name hängt von der iOS-Version ab).<br>
@@ -55,12 +67,22 @@ export function renderHealth(view, { repo, params, rerender }) {
           <code>Typ</code>;<code>Startdatum</code>;<code>Wert</code>;<code>Einheit</code><br>
           (also: Wiederholungsobjekt → Typ, ein Semikolon, Wiederholungsobjekt → Startdatum, Semikolon, … ). Beim Startdatum am besten Datumsformat <strong>ISO 8601</strong> wählen.</li>
         <li>Ebenfalls in die Wiederholung: <strong>„Zu Variable hinzufügen“</strong> → Variable <strong>Daten</strong>.</li>
-        <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Optional <strong>Ballaststoffe</strong>, <strong>Schritte</strong> und <strong>Koffein</strong> (je mit „Gruppieren nach: Tag“) – die landen im Check-in-Bereich „Alltag“ und in den Auswertungen.</li>
+        <li>Die Schritte 2–5 noch dreimal anlegen (lange auf die Aktion tippen → <strong>Duplizieren</strong>) und nur den Typ ändern: <strong>Protein</strong>, <strong>Kohlenhydrate</strong>, <strong>Fett gesamt</strong>. Für die Wochenauswertung zusätzlich je ein Block für die <strong>Mikronährstoffe</strong>, die du sehen willst, z. B. <strong>Zucker</strong>, <strong>Gesättigte Fettsäuren</strong>, <strong>Natrium</strong>, <strong>Eisen</strong>, <strong>Magnesium</strong>, <strong>Vitamin D</strong>, <strong>Calcium</strong>, <strong>Kalium</strong>, <strong>Zink</strong>, <strong>Vitamin C</strong>, <strong>Vitamin B12</strong>, <strong>Folat</strong> (alle Typen aus Apple Health werden erkannt). Optional <strong>Ballaststoffe</strong>, <strong>Schritte</strong> und <strong>Koffein</strong> (je mit „Gruppieren nach: Tag“) – die landen im Check-in-Bereich „Alltag“ und in den Auswertungen.</li>
         <li>Einmal mehr für <strong>Gewicht</strong> (Körpergewicht), hier ohne „Gruppieren“.</li>
         <li>Ganz am Ende: <strong>„In Zwischenablage kopieren“</strong> mit der Variable <strong>Daten</strong>.</li>
         <li>Testen: Kurzbefehl antippen, dann hier ins Feld lange tippen → <strong>„Einsetzen“</strong>.</li>
       </ol>
-      <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Danach in der App ins Feld lange tippen → „Einsetzen“.</p>
+      <h3>Automatisch hochladen (statt Einfügen)</h3>
+      <p class="small muted">Dafür braucht der Kurzbefehl einen <strong>eigenen</strong> GitHub-Schlüssel: github.com → Settings → Developer settings → Fine-grained tokens → Generate new token · Repository access: <strong>nur ${repoName() || 'dein Daten-Repository'}</strong> · Permissions: <strong>Contents: Read and write</strong> · Ablauf z. B. 1 Jahr. Den Schlüssel nur im Kurzbefehl eintragen – nirgends sonst, nie in einen Chat.</p>
+      <ol class="steps small">
+        <li>Am Ende des Kurzbefehls (statt oder nach „In Zwischenablage kopieren“): <strong>„Text kombinieren“</strong> → Variable <strong>Daten</strong>, Trennzeichen <strong>Neue Zeile</strong>.</li>
+        <li><strong>„Base64-Kodierung“</strong> → Modus <strong>Kodieren</strong>, Zeilenumbrüche <strong>Keine</strong>.</li>
+        <li><strong>„Datum formatieren“</strong> → Aktuelles Datum, Format <strong>Eigenes</strong>: <code>yyyy-MM-dd_HH-mm-ss</code></li>
+        <li><strong>„Inhalte von URL abrufen“</strong> mit der URL<br><code style="word-break:break-all">${putUrl}</code> + blaues Feld <strong>Formatiertes Datum</strong> + <code>.txt</code><br>
+          Methode <strong>PUT</strong> · Header <code>Authorization</code> = <code>Bearer </code> + dein Schlüssel · Header <code>Accept</code> = <code>application/vnd.github+json</code> · Haupttext <strong>JSON</strong>: <code>message</code> (Text) = <code>Apple Health</code>, <code>content</code> (Text) = blaues Feld <strong>Base64-kodiert</strong>.</li>
+        <li>Testen: Kurzbefehl ausführen, dann hier <strong>„Jetzt nachsehen“</strong> tippen.</li>
+      </ol>
+      <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Mit dem Hochladen oben kommt alles von selbst; sonst in der App ins Feld lange tippen → „Einsetzen“.</p>
       <details><summary>So sieht der Text aus, den der Kurzbefehl erzeugt</summary><pre class="small" style="white-space:pre-wrap">${EXAMPLE}</pre>
         <p class="note">Deutsche oder englische Typnamen, Komma oder Punkt, „kcal“/„kJ“/„g“/„kg“ und deutsche Datumsangaben werden erkannt. Andere Werte (Schritte, aktive Energie …) werden ignoriert.</p></details>
     </details></section>`);
@@ -70,7 +92,7 @@ export function renderHealth(view, { repo, params, rerender }) {
       const text = await getText();
       const r = await importHealthText(repo, text);
       const got = { energy: 'Kalorien', protein: 'Protein', carbs: 'Kohlenhydrate', fat: 'Fett', fiber: 'Ballaststoffe' };
-      const recv = r.kinds.map((k) => got[k]).join(', ');
+      const recv = r.kinds.map((k) => got[k]).filter(Boolean).join(', ');
       toast(r.days || r.weights || r.extras ? `Apple Health: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte${r.extras ? `, ${r.extras} Schritt-/Koffeinwerte` : ''} übernommen.` : r.skipped.length ? `${recv || 'Werte'} erhalten und gemerkt – ${r.skipped[0].split(': ')[1]}.` : 'Apple Health: alles schon aktuell.', { ms: 6000 });
     } catch (e) { toast(e.message, { error: true, ms: 7000 }); }
     rerender();
@@ -86,6 +108,14 @@ export function renderHealth(view, { repo, params, rerender }) {
     const t = e.clipboardData?.getData('text');
     if (t) { e.preventDefault(); box.value = t; run(async () => t); }
     else setTimeout(() => { if (box.value.trim()) run(async () => box.value); }, 50);
+  });
+  view.querySelector('#ah-inbox')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try {
+      const r = await autoHealthInbox(repo, { force: true });
+      toast(!r ? 'GitHub ist nicht eingerichtet.' : r.files ? `${r.files} Datei(en) vom Kurzbefehl: ${r.days} Tage Ernährung, ${r.weights} Gewichtswerte übernommen.${r.problems.length ? ` ${r.problems[0]}` : ''}` : 'Keine neue Datei vom Kurzbefehl.', { ms: 6000, error: Boolean(r?.problems?.length && !r.days) });
+    } catch (err) { toast(`GitHub: ${err.message}`, { error: true, ms: 6000 }); }
+    rerender();
   });
   view.querySelector('#ah-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) run(() => readFile(f)); });
 }

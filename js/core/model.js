@@ -248,6 +248,7 @@ export function validateMeal(m) {
     if (!isNum(m[key]) || m[key] < 0 || m[key] > 1500) fail('Makronährstoffe müssen zwischen 0 und 1500 g liegen.', key);
   }
   if (!optNum(m.fiberGrams) && !(isNum(m.fiberGrams) && m.fiberGrams >= 0 && m.fiberGrams < 300)) fail('Ballaststoffe sind unplausibel.', 'fiberGrams');
+  if (m.micros != null && (typeof m.micros !== 'object' || Object.values(m.micros).some((v) => !isNum(v) || v < 0 || v > 1e6))) fail('Mikronährstoffe sind unplausibel.', 'micros');
 }
 
 export function validateTargets(t) {
