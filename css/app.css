@@ -708,3 +708,10 @@ details.band-week > summary.band-row { display: grid; padding: 3px 0; color: var
 details.band-week > summary::before { display: none; }
 details.band-week > summary::marker { content: ''; }
 .food-row { margin-top: 12px; background: var(--surface-2); border-radius: 14px; padding: 10px 12px; }
+.strength-targets { margin: 4px 0 12px; }
+.strength-targets h3 { margin: 0 0 6px; font-size: 0.95rem; }
+.strength-targets .st-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.6em 8.2em; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--line, rgba(127,127,127,.2)); }
+.strength-targets .st-row:last-child { border-bottom: 0; }
+.strength-targets .st-ex { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.strength-targets .st-vol { font-variant-numeric: tabular-nums; text-align: right; }
+.strength-targets .st-load { color: var(--muted, #888); font-variant-numeric: tabular-nums; text-align: right; }

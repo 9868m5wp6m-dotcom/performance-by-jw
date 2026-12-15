@@ -166,6 +166,7 @@ export function sessionSummary(x) {
   const parts = [time, PLANNED_KIND[x.kind]];
   if (x.focus) parts.push(x.focus);
   if (x.kind === 'strength' && x.routineName) parts.push(`Routine ${x.routineName}`);
+  if (x.kind === 'strength' && x.strengthSets?.length) parts.push(`${x.strengthSets.length} Sätze`);
   if (x.kind === 'swimming' && x.plannedMeters) parts.push(`${fmt(x.plannedMeters)} m`);
   if (x.plannedDurationMinutes) parts.push(`${x.plannedDurationMinutes} min`);
   if (x.targetZone && x.kind !== 'strength') parts.push(x.targetZone);

@@ -151,7 +151,7 @@ export function renderPlanSession(view, { repo, params }) {
       <div class="field-row">${select({ label: 'Art', name: 'kind', value: s.kind, options: Object.entries(PLANNED_KIND) })}${select({ label: 'Status', name: 'status', value: s.status, options: Object.entries(PLANNED_STATUS) })}</div>
       ${sessionKindFields(s, repo.data.routines || [])}
       ${s.swimReps?.length ? html`<p class="note">Enthält ${s.swimReps.length} geplante Schwimmwiederholungen (${fmt(s.swimReps.reduce((a, r) => a + r.distanceMeters, 0))} m).</p>` : ''}
-      ${s.strengthSets?.length ? html`<p class="note">Enthält ${s.strengthSets.length} geplante Kraftsätze: ${[...new Set(s.strengthSets.map((x) => x.exercise))].join(', ')}.</p>` : ''}
+      ${s.strengthSets?.length ? strengthTargets(s.strengthSets) : ''}
       ${textarea({ label: 'Notizen', name: 'notes', value: s.notes })}
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button>${existing ? html`<button class="btn danger" type="button" id="del-session">${icon('trash')}Entfernen</button>` : ''}</div>
     </form>`);
@@ -287,3 +287,14 @@ export function renderPlanTargets(view, { repo, params }) {
 
 function readDateSafe(s) { try { return readDate(s, '00:00'); } catch { return new Date(); } }
 export { isNum, fail };
+
+/** Planned strength sets grouped per exercise: „Kreuzheben 4 × 6 · 135 kg (70 %)“. */
+export function strengthTargets(sets) {
+  const groups = [];
+  for (const x of sets) {
+    const g = groups.find((y) => y.exercise === x.exercise && y.reps === x.reps && y.weightKg === x.weightKg);
+    if (g) g.n++; else groups.push({ exercise: x.exercise, reps: x.reps, weightKg: x.weightKg, pct: x.percent1RM, note: x.loadNote, n: 1 });
+  }
+  const load = (g) => (g.weightKg > 0 ? `${g.note === 'Zusatzgewicht' ? '+' : ''}${fmt(g.weightKg, g.weightKg % 1 ? 1 : 0)} kg${g.pct ? ` (${g.pct} %)` : ''}` : g.note || 'ohne Zusatzlast');
+  return html`<div class="strength-targets"><h3>Zielvorgaben Kraft · ${sets.length} Arbeitssätze</h3><ul class="list compact">${groups.map((g) => html`<li class="st-row"><span class="st-ex">${g.exercise}</span><span class="st-vol">${g.n} × ${g.reps}</span><span class="st-load">${load(g)}</span></li>`)}</ul></div>`;
+}

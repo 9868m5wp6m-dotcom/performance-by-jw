@@ -2,7 +2,7 @@
 // sessions) and a strict parser that turns the JSON answer back into a training plan of this app.
 import { uuid, isNum, fmt, mean, sum } from './util.js';
 import { iso, startOfWeek, addDays, toDate, formatDate, dayKey, startOfDay } from './dates.js';
-import { validatePlan, PLANNED_KIND, COURSES } from './model.js';
+import { validatePlan, PLANNED_KIND, COURSES, makeStrengthSet } from './model.js';
 import { PHASE_TITLES } from './analytics/training.js';
 import { weeklyZones } from './analytics/zones.js';
 import { strengthDashboard } from './analytics/strength.js';
@@ -84,7 +84,7 @@ export function buildPlanPrompt(opts, data, now = new Date()) {
       weeks: [{ week: 1, phase: 'foundation|development|specific|taper|recovery', focus: 'Schwerpunkt', loadPercent: 90, zoneMinutes: { low: 360, moderate: 30, high: 30 },
         zoneMinutesBySport: { swimming: { low: 270, moderate: 25, high: 25 }, cardio: { low: 90, moderate: 5, high: 5 } },
         strengthFocus: 'z. B. Maximalkraft: 3–5 Wdh. @ 85–90 % 1RM, RIR 2, ca. 8 harte Sätze Beine / 8 Zug / 6 Druck',
-        sessions: [{ day: 'Mo', time: '07:00', kind: 'swimming|cardio|strength|recovery', title: 'Titel, z. B. Rad-Ergometer GA1', durationMinutes: 90, meters: 4000, zone: 'z. B. Z2 + 8×25 Z5', zoneMinutes: { low: 60, moderate: 10, high: 8 }, notes: 'Inhalt', routine: 'Name der Routine (optional)' }] }] }, null, 2),
+        sessions: [{ day: 'Mo', time: '07:00', kind: 'swimming|cardio|strength|recovery', title: 'Titel, z. B. Rad-Ergometer GA1', durationMinutes: 90, meters: 4000, zone: 'z. B. Z2 + 8×25 Z5', zoneMinutes: { low: 60, moderate: 10, high: 8 }, notes: 'Inhalt', routine: 'Name der Routine (optional)', sets: [{ exercise: 'nur bei strength, z. B. Kreuzheben', sets: 4, reps: 6, weightKg: 135, percent1RM: 70, note: 'optional, z. B. Zusatzgewicht' }] }] }] }, null, 2),
     '```');
   return out.join('\n');
 }
@@ -98,6 +98,23 @@ function extractJSON(text) {
 }
 const int = (v, lo, hi) => { const n = Math.round(Number(String(v ?? '').replace(',', '.'))); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const zones = (z) => (z && typeof z === 'object' ? { low: int(z.low, 0, 3000) ?? 0, moderate: int(z.moderate, 0, 3000) ?? 0, high: int(z.high, 0, 3000) ?? 0 } : null);
+
+/** Planned strength targets: [{ exercise, sets, reps, weightKg, percent1RM?, note? }] → one planned working set per set. */
+function planSets(list) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const x of list.slice(0, 20)) {
+    const exercise = String(x?.exercise || '').trim().slice(0, 80);
+    const n = int(x?.sets, 1, 10); const reps = int(x?.reps, 1, 50);
+    if (!exercise || !n || !reps) continue;
+    const w = Number(x.weightKg); const pct = int(x.percent1RM, 30, 110);
+    const note = x.note ? String(x.note).slice(0, 40) : null;
+    for (let i = 1; i <= n && out.length < 60; i++) {
+      out.push({ ...makeStrengthSet({ exercise, setNumber: i, reps, weightKg: Number.isFinite(w) && w >= 0 && w <= 500 ? Math.round(w * 2) / 2 : 0, setType: 'working' }), ...(pct ? { percent1RM: pct } : {}), ...(note ? { loadNote: note } : {}) });
+    }
+  }
+  return out;
+}
 
 /** Parses the AI answer into a plan. `base` (existing plan) keeps id/status and past sessions. */
 export function parsePlanAnswer(text, { base = null, fallbackStart = null, now = new Date() } = {}) {
@@ -125,7 +142,7 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
       const notes = [s.notes, s.routine ? `Routine: ${s.routine}` : ''].filter(Boolean).join(' · ');
       sessions.push({ id: uuid(), date: iso(date), kind, title: String(s.title || PLANNED_KIND[kind]).slice(0, 120), focus: String(s.zone || '').slice(0, 120),
         plannedMeters: kind === 'swimming' ? int(s.meters, 0, 30000) ?? 0 : 0, plannedDurationMinutes: int(s.durationMinutes, 1, 600),
-        swimReps: [], strengthSets: [], notes: notes.slice(0, 1000), status: 'scheduled', targetZone: String(s.zone || '').slice(0, 120), zoneTargets: zones(s.zoneMinutes), routineName: s.routine ? String(s.routine).slice(0, 80) : null });
+        swimReps: [], strengthSets: kind === 'strength' ? planSets(s.sets) : [], notes: notes.slice(0, 1000), status: 'scheduled', targetZone: String(s.zone || '').slice(0, 120), zoneTargets: zones(s.zoneMinutes), routineName: s.routine ? String(s.routine).slice(0, 80) : null });
     }
   });
   const end = addDays(start, 7 * weeks.length - 1);
@@ -147,7 +164,7 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
       if (k.status === 'scheduled') {
         Object.assign(k, { title: s.title && s.title !== k.title ? `${k.title} – ${s.title}`.slice(0, 120) : k.title, plannedMeters: s.plannedMeters || k.plannedMeters || 0,
           plannedDurationMinutes: s.plannedDurationMinutes ?? k.plannedDurationMinutes ?? null, targetZone: s.targetZone || k.targetZone || '', focus: s.focus || k.focus || '',
-          zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', routineName: k.routineName || s.routineName || null, edited: true });
+          zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', strengthSets: s.strengthSets?.length ? s.strengthSets : k.strengthSets || [], routineName: k.routineName || s.routineName || null, edited: true });
         merged++;
       }
       slot.delete(`${dayKey(s.date)}|${s.kind}`);
