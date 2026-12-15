@@ -169,9 +169,10 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
       const k = slot.get(`${dayKey(s.date)}|${s.kind}`);
       if (!k) return true;
       if (k.status === 'scheduled') {
-        Object.assign(k, { title: mergeTitle(k.title, s.title), plannedMeters: s.plannedMeters || k.plannedMeters || 0,
+        // A rhythm slot keeps only its own name ("Kraft 1"); an earlier plan's part is replaced, not stacked.
+        Object.assign(k, { title: mergeTitle(k.origin === 'rhythm' ? String(k.title || '').split(' – ')[0] : k.title, s.title), plannedMeters: s.plannedMeters || k.plannedMeters || 0,
           plannedDurationMinutes: s.plannedDurationMinutes ?? k.plannedDurationMinutes ?? null, targetZone: s.targetZone || k.targetZone || '', focus: s.focus || k.focus || '',
-          zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', strengthSets: s.strengthSets?.length ? s.strengthSets : k.strengthSets || [], routineName: k.routineName || s.routineName || null, edited: true });
+          zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', strengthSets: s.strengthSets?.length ? s.strengthSets : k.strengthSets || [], routineName: s.routineName || k.routineName || null, edited: true });
         merged++;
       }
       slot.delete(`${dayKey(s.date)}|${s.kind}`);

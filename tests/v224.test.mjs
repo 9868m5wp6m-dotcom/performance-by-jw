@@ -86,3 +86,13 @@ test('weekly strength-set target: parsed from the plan, actual = completed worki
   const row = periodizationStatus(plan, data, new Date('2026-12-15T20:00:00')).rows[0];
   assert.equal(row.actual.strengthSets, 2);
 });
+
+test('re-import: a fixed rhythm slot gets the new plan part instead of stacking titles', async () => {
+  const { parsePlanAnswer } = await import('../js/core/planAI.js');
+  const text = JSON.stringify({ startDate: '2026-12-14', weeks: [{ phase: 'foundation', sessions: [{ day: 'Mi', kind: 'strength', title: 'Kraft 1 – Training 2 26/27', routine: 'Training 2 26/27', sets: [{ exercise: 'Beinpresse', sets: 2, reps: 10, weightKg: 80 }] }] }] });
+  const first = parsePlanAnswer(text, { now: new Date('2026-12-14T08:00:00') }).plan;
+  const base = { ...first, sessions: [{ id: 'k', date: '2026-12-16T17:00:00', kind: 'strength', title: 'Kraft 1 – Kraft Unterkörper + Zug', origin: 'rhythm', fixed: true, status: 'scheduled', plannedMeters: 0, swimReps: [], strengthSets: [], notes: 'alt' }] };
+  const k = parsePlanAnswer(text, { base, now: new Date('2026-12-15T08:00:00') }).plan.sessions.find((x) => x.id === 'k');
+  assert.equal(k.title, 'Kraft 1 – Training 2 26/27');
+  assert.equal(k.strengthSets.length, 2); assert.equal(k.routineName, 'Training 2 26/27');
+});
