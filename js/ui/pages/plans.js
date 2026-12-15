@@ -49,6 +49,13 @@ export function renderPlanDetail(view, { repo, params }) {
   const phases = plan.periodization || [];
   const pstat = periodizationStatus(plan, data, new Date());
   const cw = pstat.rows.find((r) => r.current) || null;
+  // Swim meters of the current week (Mon–Sun): planned in this plan vs. entered swims.
+  const wkStart = startOfWeek(new Date()); const wkEnd = addDays(wkStart, 7);
+  const inWk = (d) => toDate(d) >= wkStart && toDate(d) < wkEnd;
+  const wk = {
+    planned: plan.sessions.filter((x) => x.kind === 'swimming' && x.status !== 'skipped' && inWk(x.date)).reduce((t, x) => t + plannedSessionMeters(x), 0),
+    actual: (data.swims || []).filter((x) => !x.planned && inWk(x.date)).reduce((t, x) => t + x.reps.filter((r) => r.completed).reduce((u, r) => u + r.distanceMeters, 0), 0)
+  };
   const hasTargets = pstat.rows.some((r) => r.targets);
   const curRow = pstat.rows.find((r) => r.current);
 
@@ -66,10 +73,10 @@ export function renderPlanDetail(view, { repo, params }) {
         ${metric('Plan/Ist-Treffer', `${fmt(audit.matchPercent)} %`, { sub: `${audit.matchedSessions} zugeordnet` })}
       </div>
       <div class="stack" style="margin-top:12px">
-        ${progress('Schwimmmeter bis heute', `${fmt(a.actualSwimMeters)} von ${fmt(a.dueSwimMeters)} m`, a.dueSwimMeters ? (a.actualSwimMeters / a.dueSwimMeters) * 100 : null)}
+        ${progress(`Schwimmmeter diese Woche${cw ? ` (Woche ${cw.week.weekNumber})` : ''}`, `${fmt(wk.actual)} von ${fmt(wk.planned)} m`, wk.planned ? (wk.actual / wk.planned) * 100 : null)}
         ${cw && isNum(cw.targets?.strengthSets) ? progress(`Kraftsätze diese Woche (Woche ${cw.week.weekNumber})`, `${fmt(cw.actual?.strengthSets || 0)} von ${fmt(cw.targets.strengthSets)}`, ((cw.actual?.strengthSets || 0) / (cw.targets.strengthSets || 1)) * 100) : ''}
         ${cw && isNum(cw.targets?.strengthSets) ? '' : progress('Kraftsätze bis heute', a.dueStrengthSets ? `${fmt(a.actualStrengthSets)} von ${fmt(a.dueStrengthSets)}` : `${fmt(a.actualStrengthSets)} (bisher keine Sätze geplant)`, a.dueStrengthSets ? (a.actualStrengthSets / a.dueStrengthSets) * 100 : null)}
-        <p class="note" style="margin:0">Ganzer Plan: ${fmt(a.plannedSwimMeters)} m Schwimmen · ${fmt(a.plannedStrengthSets)} Kraftsätze. Schwimmmeter zählen, sobald die Einheit mit Metern eingetragen ist – WHOOP liefert keine Beckenmeter.</p>
+        <p class="note" style="margin:0">Seit Planbeginn: ${fmt(a.actualSwimMeters)} von ${fmt(a.dueSwimMeters)} m geschwommen. Ganzer Plan: ${fmt(a.plannedSwimMeters)} m Schwimmen · ${fmt(a.plannedStrengthSets)} Kraftsätze. Schwimmmeter zählen, sobald die Einheit mit Metern eingetragen ist – WHOOP liefert keine Beckenmeter.</p>
       </div>
       <p class="note"><a href="#/coach/plan">Regelbasierter Plan-Check</a> · Zuordnung 1:1 je Tag und Art: Jede tatsächliche Einheit wird höchstens einer geplanten zugeordnet. ${audit.extraActualSessions} zusätzliche Einheiten ohne Plan, ${audit.unmatchedPlannedSessions} geplante ohne Ist-Einheit.</p>
     </div>
