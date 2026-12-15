@@ -99,6 +99,12 @@ function extractJSON(text) {
 const int = (v, lo, hi) => { const n = Math.round(Number(String(v ?? '').replace(',', '.'))); return Number.isFinite(n) && n >= lo && n <= hi ? n : null; };
 const zones = (z) => (z && typeof z === 'object' ? { low: int(z.low, 0, 3000) ?? 0, moderate: int(z.moderate, 0, 3000) ?? 0, high: int(z.high, 0, 3000) ?? 0 } : null);
 
+/** "Wasser 1" + "Technik" → "Wasser 1 – Technik"; a part already in the title is not added again (re-imports). */
+export function mergeTitle(kept, fresh) {
+  const parts = [...new Set(`${kept || ''} – ${fresh || ''}`.split(' – ').map((x) => x.trim()).filter(Boolean))];
+  return parts.join(' – ').slice(0, 120);
+}
+
 /** Planned strength targets: [{ exercise, sets, reps, weightKg, percent1RM?, note? }] → one planned working set per set. */
 function planSets(list) {
   if (!Array.isArray(list)) return [];
@@ -162,7 +168,7 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
       const k = slot.get(`${dayKey(s.date)}|${s.kind}`);
       if (!k) return true;
       if (k.status === 'scheduled') {
-        Object.assign(k, { title: s.title && s.title !== k.title ? `${k.title} – ${s.title}`.slice(0, 120) : k.title, plannedMeters: s.plannedMeters || k.plannedMeters || 0,
+        Object.assign(k, { title: mergeTitle(k.title, s.title), plannedMeters: s.plannedMeters || k.plannedMeters || 0,
           plannedDurationMinutes: s.plannedDurationMinutes ?? k.plannedDurationMinutes ?? null, targetZone: s.targetZone || k.targetZone || '', focus: s.focus || k.focus || '',
           zoneTargets: s.zoneTargets || k.zoneTargets || null, notes: s.notes || k.notes || '', strengthSets: s.strengthSets?.length ? s.strengthSets : k.strengthSets || [], routineName: k.routineName || s.routineName || null, edited: true });
         merged++;

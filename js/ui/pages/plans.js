@@ -59,14 +59,15 @@ export function renderPlanDetail(view, { repo, params }) {
     <a class="card row-link rhythm-link" href="#/training/plan/${plan.id}/rhythm"><span class="tile-icon">${icon('calendar')}</span><div class="li-main"><div class="li-title">Wochenrhythmus</div><div class="li-sub">${plan.weekRhythm?.length ? sortRhythm(plan.weekRhythm).map((e) => `${WEEKDAY_SHORT[e.weekday]} ${e.title}`).join(' · ') : 'Festlegen, was an welchem Wochentag ansteht (z. B. Mo Kraft, Di Verein)'}</div></div><span class="chev">${icon('chevron')}</span></a>
     <div class="card"><h2>Umsetzung</h2>
       <div class="metrics">
-        ${metric('Fällige Einheiten', fmt(a.plannedSessions), { sub: 'bis heute' })}
-        ${metric('Erledigt', fmt(a.completedSessions), { sub: `${fmt(a.completionPercent)} %` })}
+        ${metric('Fällige Einheiten', fmt(a.dueSessions), { sub: `bis heute · ${fmt(a.plannedSessions)} im Plan` })}
+        ${metric('Erledigt', fmt(a.completedSessions), { sub: `${fmt(a.dueCompletionPercent)} % der fälligen` })}
         ${metric('Ausgefallen', fmt(a.skippedSessions))}
         ${metric('Plan/Ist-Treffer', `${fmt(audit.matchPercent)} %`, { sub: `${audit.matchedSessions} zugeordnet` })}
       </div>
       <div class="stack" style="margin-top:12px">
-        ${progress('Schwimmmeter', `${fmt(a.actualSwimMeters)} von ${fmt(a.plannedSwimMeters)} m`, a.swimMeterCompletionPercent)}
-        ${progress('Kraftsätze', `${fmt(a.actualStrengthSets)} von ${fmt(a.plannedStrengthSets)}`, a.strengthSetCompletionPercent)}
+        ${progress('Schwimmmeter bis heute', `${fmt(a.actualSwimMeters)} von ${fmt(a.dueSwimMeters)} m`, a.dueSwimMeters ? (a.actualSwimMeters / a.dueSwimMeters) * 100 : null)}
+        ${progress('Kraftsätze bis heute', a.dueStrengthSets ? `${fmt(a.actualStrengthSets)} von ${fmt(a.dueStrengthSets)}` : `${fmt(a.actualStrengthSets)} (bisher keine Sätze geplant)`, a.dueStrengthSets ? (a.actualStrengthSets / a.dueStrengthSets) * 100 : null)}
+        <p class="note" style="margin:0">Ganzer Plan: ${fmt(a.plannedSwimMeters)} m Schwimmen · ${fmt(a.plannedStrengthSets)} Kraftsätze. Schwimmmeter zählen, sobald die Einheit mit Metern eingetragen ist – WHOOP liefert keine Beckenmeter.</p>
       </div>
       <p class="note"><a href="#/coach/plan">Regelbasierter Plan-Check</a> · Zuordnung 1:1 je Tag und Art: Jede tatsächliche Einheit wird höchstens einer geplanten zugeordnet. ${audit.extraActualSessions} zusätzliche Einheiten ohne Plan, ${audit.unmatchedPlannedSessions} geplante ohne Ist-Einheit.</p>
     </div>
@@ -145,6 +146,10 @@ export function renderPlanSession(view, { repo, params }) {
   const d = toDate(s.date);
   view.innerHTML = String(html`
     ${topbar(existing ? s.title : 'Geplante Einheit', { back: `#/training/plan/${plan.id}` })}
+    ${existing && s.kind === 'swimming' && s.status === 'scheduled' && toDate(s.date) <= new Date(new Date().setHours(23, 59, 59, 999)) ? (() => {
+      const act = (repo.data.activities || []).find((a) => a.sport === 'swimming' && dayKey(a.start) === dayKey(s.date));
+      return html`<a class="btn primary" style="width:100%;margin-bottom:12px" href="#/training/swim/new?plan=${s.id}${act ? `&whoop=${act.id}` : ''}&back=${encodeURIComponent(`#/training/plan/${plan.id}`)}">${icon('check')}Geschwommen – Meter eintragen</a>`;
+    })() : ''}
     <form class="card form" id="ps-form" novalidate>
       ${input({ label: 'Titel', name: 'title', value: s.title, required: true })}
       <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(s.date), required: true, min: toDateInput(plan.startDate), max: toDateInput(plan.endDate) })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, required: true })}</div>

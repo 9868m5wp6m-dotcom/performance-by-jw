@@ -174,8 +174,9 @@ function planRange(plan) {
   return { start: startOfDay(plan.startDate), end: addSeconds(addDays(startOfDay(plan.endDate), 1), -1) };
 }
 
-export function trainingAdherence(plan, data) {
+export function trainingAdherence(plan, data, now = new Date()) {
   const r = planRange(plan);
+  const todayEnd = addSeconds(addDays(startOfDay(now), 1), -1);
   const swims = actualSwims(data, r);
   const strength = strengthIn(data, r);
   const planned = plan.sessions.filter((s) => s.kind !== 'recovery');
@@ -184,11 +185,16 @@ export function trainingAdherence(plan, data) {
   const plannedSwimMeters = sum(planned.filter((s) => s.kind === 'swimming').map(plannedSessionMeters));
   const plannedStrengthSets = sum(planned.filter((s) => s.kind === 'strength').map((s) => (s.strengthSets || []).length));
   const actualSwimMeters = sum(swims.map(completedMeters));
+  // "Due" = planned up to the end of today; future sessions are not missing yet.
+  const due = planned.filter((s) => toDate(s.date) <= todayEnd);
+  const dueSwimMeters = sum(due.filter((s) => s.kind === 'swimming').map(plannedSessionMeters));
+  const dueStrengthSets = sum(due.filter((s) => s.kind === 'strength').map((s) => (s.strengthSets || []).length));
   const actualStrengthSets = sum(strength.map(completedSetCount));
   return {
     plannedSessions: planned.length, completedSessions: completed.length, skippedSessions: skipped.length,
     completionPercent: planned.length ? (completed.length / planned.length) * 100 : 0,
     plannedSwimMeters, actualSwimMeters, plannedStrengthSets, actualStrengthSets,
+    dueSessions: due.length, dueCompletionPercent: due.length ? (completed.length / due.length) * 100 : 0, dueSwimMeters, dueStrengthSets,
     swimMeterCompletionPercent: plannedSwimMeters > 0 ? (actualSwimMeters / plannedSwimMeters) * 100 : null,
     strengthSetCompletionPercent: plannedStrengthSets > 0 ? (actualStrengthSets / plannedStrengthSets) * 100 : null
   };

@@ -3,7 +3,7 @@ import { html, icon, topbar, toast, metric, $$ } from '../dom.js';
 import { input, select, textarea, checkbox, formValues, showError, readNumber, readTime, readTimes, readDate, fail, RPE_OPTIONS } from '../forms.js';
 import { sessionMinutes } from '../../core/dataPoints.js';
 import { fmt, fmtSwimTime, isNum, mean, uuid } from '../../core/util.js';
-import { toDateInput, iso, formatWeekdayDate } from '../../core/dates.js';
+import { toDateInput, iso, formatWeekdayDate, dayKey } from '../../core/dates.js';
 import { STROKES, INTENSITIES, INTENSITY_ORDER, START_TYPES, makeSwimRep, makeSwimStart } from '../../core/model.js';
 import { bindDelete, backTo, activityCard } from './shared.js';
 import { activityFor } from '../../core/import/whoop.js';
@@ -65,9 +65,19 @@ export function renderSwimEditor(view, { repo, params }) {
   const profile = repo.profile();
   const isPlanned = existing ? Boolean(existing.planned) : params.query.planned === '1';
   const fromWhoop = !existing && params.query.whoop ? repo.get('activities', params.query.whoop) : null;
+  // The planned swim of that day (from ?plan=<sessionId>, else the first scheduled swim on the WHOOP day) – for title and meters.
+  const planHit = existing ? null : (() => {
+    for (const p of repo.data.plans || []) {
+      const hit = params.query.plan ? (p.sessions || []).find((x) => x.id === params.query.plan)
+        : fromWhoop ? (p.sessions || []).find((x) => x.kind === 'swimming' && x.status === 'scheduled' && dayKey(x.date) === dayKey(fromWhoop.start)) : null;
+      if (hit) return { plan: p, session: hit };
+    }
+    return null;
+  })();
   const s = existing ? structuredClone(existing) : {
-    id: null, date: iso(fromWhoop ? fromWhoop.start : new Date()), courseMeters: profile.preferredPoolMeters || 25, title: fromWhoop ? 'Schwimmen' : '', planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
+    id: null, date: iso(fromWhoop ? fromWhoop.start : planHit ? planHit.session.date : new Date()), courseMeters: profile.preferredPoolMeters || 25, title: planHit?.session.title || (fromWhoop ? 'Schwimmen' : ''), planned: isPlanned, reps: [], notes: '', rpe: null, perceivedFatigue: null, technique: ''
   };
+  const planMeters = planHit?.session.plannedMeters || 0;
   let reps = s.reps.map((r) => makeSwimRep(r));
   let starts = (s.starts || []).map((x) => makeSwimStart(x));
   const d = new Date(s.date);
@@ -77,8 +87,10 @@ export function renderSwimEditor(view, { repo, params }) {
   view.innerHTML = String(html`
     ${topbar(existing ? s.title : isPlanned ? 'Geplante Einheit' : 'Schwimmeinheit erfassen', { back: backTo(params, '#/training/swim' + (isPlanned ? '?planned=1' : '')) })}
     ${existing ? html`<p class="muted small" style="margin-top:-8px">${formatWeekdayDate(s.date)}</p>${s.planned ? '' : activityCard(activityFor(s, 'swim', repo.data.activities))}` : ''}
-    ${fromWhoop ? html`<div class="banner-strip">${icon('heart')}<div class="grow small">Details zur WHOOP-Einheit vom ${formatWeekdayDate(fromWhoop.start)} nachtragen. Puls und Zonen hängen automatisch dran. Alles hier ist optional – auch ohne Eintrag zählt die Einheit in deinen Wochenwerten.</div></div>${activityCard(fromWhoop)}` : ''}
+    ${fromWhoop ? html`<div class="banner-strip">${icon('heart')}<div class="grow small">Details zur WHOOP-Einheit vom ${formatWeekdayDate(fromWhoop.start)} nachtragen. Puls und Zonen hängen automatisch dran und zählen auch ohne Eintrag. Die Meter kennt WHOOP nicht – die zählen erst, wenn du sie hier einträgst.</div></div>` : ''}
     <form class="form" id="swim-form" novalidate>
+      ${!existing && !isPlanned ? html`<div class="card form total-meters"><h2 style="margin:0">Meter</h2>${input({ label: 'Geschwommene Meter gesamt', name: 'totalMeters', value: '', type: 'integer', placeholder: planMeters ? `geplant: ${fmt(planMeters)}` : 'z. B. 3000', hint: 'Reicht allein – Einzelwiederholungen weiter unten sind optional.' })}
+        ${planMeters ? html`<button type="button" class="btn" id="as-planned">${icon('check')}Wie geplant: ${fmt(planMeters)} m</button>` : ''}</div>` : ''}
       <div class="card form">
         ${input({ label: 'Titel', name: 'title', value: s.title, required: true, placeholder: 'z. B. Sprint-Set 50 m' })}
         <div class="field-row">${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(s.date), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: time, required: true })}</div>
@@ -125,9 +137,11 @@ export function renderSwimEditor(view, { repo, params }) {
         <button class="btn primary grow" type="submit">${icon('check')}Speichern</button>
         ${existing ? html`<button class="btn danger" type="button" id="delete">${icon('trash')}Löschen</button>` : ''}
       </div>
-    </form>`);
+    </form>
+    ${fromWhoop ? activityCard(fromWhoop) : ''}`);
 
   const form = view.querySelector('#swim-form');
+  view.querySelector('#as-planned')?.addEventListener('click', () => { const f = form.querySelector('[name="totalMeters"]'); f.value = String(planMeters); f.dispatchEvent(new Event('input', { bubbles: true })); });
   const repsEl = view.querySelector('#reps');
 
   const readReps = (strict) => $$('[data-rep]', repsEl).map((card, i) => {
@@ -265,8 +279,15 @@ export function renderSwimEditor(view, { repo, params }) {
         reps: readReps(true).map(({ splitsText, ...r }) => r),
         starts: v.planned ? [] : readStarts(true)
       };
-      if (!record.reps.length && !record.starts.length && !(record.sprintMeters > 0)) fail('Bitte Sprintmeter, mindestens eine Wiederholung oder einen Startsprung erfassen.', 'bCount');
+      const total = v.totalMeters !== undefined ? readNumber(v.totalMeters, { field: 'totalMeters', label: 'Meter gesamt', integer: true, min: 1, max: 10000 }) : null;
+      if (total && !record.reps.length) record.reps = [makeSwimRep({ distanceMeters: total, completed: !record.planned, notes: 'Gesamtumfang (ohne Einzelwiederholungen)' })];
+      if (!record.reps.length && !record.starts.length && !(record.sprintMeters > 0)) fail('Bitte die Meter gesamt, Sprintmeter, mindestens eine Wiederholung oder einen Startsprung erfassen.', total === null && v.totalMeters !== undefined ? 'totalMeters' : 'bCount');
       const saved = await repo.save('swims', record);
+      // The planned session of that day counts as done.
+      if (planHit && !record.planned && planHit.session.status === 'scheduled' && dayKey(record.date) === dayKey(planHit.session.date)) {
+        const p = repo.get('plans', planHit.plan.id);
+        if (p) await repo.save('plans', { ...p, sessions: p.sessions.map((x) => (x.id === planHit.session.id ? { ...x, status: 'completed' } : x)) });
+      }
       toast('Schwimmeinheit gespeichert.');
       location.hash = backTo(params, `#/training/swim${saved.planned ? '?planned=1' : ''}`);
     } catch (err) { showError(form, err); }

@@ -56,3 +56,20 @@ test('health inbox: lists only new files, oldest first, reads them, remembers ta
   globalThis.fetch = async () => ({ ok: false, status: 404, headers: { get: () => null }, json: async () => ({}) });
   assert.deepEqual(await fetchHealthInbox(), [], 'no folder yet → nothing');
 });
+
+test('plan merge title: no doubled parts on re-import', async () => {
+  const { mergeTitle } = await import('../js/core/planAI.js');
+  assert.equal(mergeTitle('Wasser 1', 'Technik + aerobe Basis'), 'Wasser 1 – Technik + aerobe Basis');
+  assert.equal(mergeTitle('Wasser 1 – Technik + aerobe Basis', 'Technik + aerobe Basis'), 'Wasser 1 – Technik + aerobe Basis');
+  assert.equal(mergeTitle('Wasser 1 – Technik + aerobe Basis – Technik + aerobe Basis', 'Technik + aerobe Basis'), 'Wasser 1 – Technik + aerobe Basis');
+});
+
+test('adherence: due counts only sessions up to today', async () => {
+  const { trainingAdherence } = await import('../js/core/analytics/training.js');
+  const plan = { startDate: '2026-12-14T00:00:00', endDate: '2026-12-27T00:00:00', sessions: [
+    { id: 'a', date: '2026-12-14T17:00:00', kind: 'strength', status: 'completed', strengthSets: [], plannedMeters: 0 },
+    { id: 'b', date: '2026-12-15T19:30:00', kind: 'swimming', status: 'scheduled', plannedMeters: 3200, strengthSets: [] },
+    { id: 'c', date: '2026-12-17T19:30:00', kind: 'swimming', status: 'scheduled', plannedMeters: 3100, strengthSets: [] }] };
+  const a = trainingAdherence(plan, { swims: [], strength: [] }, new Date('2026-12-15T21:00:00'));
+  assert.equal(a.plannedSessions, 3); assert.equal(a.dueSessions, 2); assert.equal(a.dueSwimMeters, 3200); assert.equal(a.dueCompletionPercent, 50);
+});
