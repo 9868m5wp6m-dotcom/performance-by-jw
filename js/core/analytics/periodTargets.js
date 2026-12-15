@@ -9,8 +9,8 @@
 import { isNum, sum } from '../util.js';
 import { startOfWeek, addDays, toDate, inRange, dayKey } from '../dates.js';
 import { weeklyZones } from './zones.js';
-import { TARGET_KEYS } from '../model.js';
-export { TARGET_KEYS, validateWeekTargets } from '../model.js';
+import { TARGET_KEYS, COUNT_TARGETS } from '../model.js';
+export { TARGET_KEYS, COUNT_TARGETS, validateWeekTargets } from '../model.js';
 
 /**
  * Fixed land factors (deliberately conservative): aerobic land minutes (Z2–3) count × 0.8, anaerobic
@@ -18,7 +18,7 @@ export { TARGET_KEYS, validateWeekTargets } from '../model.js';
  * water Z1 counts, because heart rate in the pool runs ~7–12 bpm lower and rests between sets are training time.
  */
 export const LAND_FACTORS = { aerobic: 0.8, anaerobic: 0.4 };
-export const TARGET_LABELS = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob (Z4–5)', sprintMeters: 'Sprintmeter' };
+export const TARGET_LABELS = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob (Z4–5)', sprintMeters: 'Sprintmeter', strengthSets: 'Kraftsätze' };
 
 const hasAny = (t) => t && TARGET_KEYS.some((k) => isNum(t[k]));
 
@@ -28,10 +28,14 @@ const hasAny = (t) => t && TARGET_KEYS.some((k) => isNum(t[k]));
  */
 export function weekTargets(week) {
   if (!week) return null;
-  if (hasAny(week.targets)) return { aerobicMin: week.targets.aerobicMin ?? null, anaerobicMin: week.targets.anaerobicMin ?? null, sprintMeters: week.targets.sprintMeters ?? null, source: 'own' };
+  const t = week.targets || {};
   const z = week.zoneTargets;
-  if (z && [z.low, z.moderate, z.high].some(isNum)) return { aerobicMin: (z.low || 0) + (z.moderate || 0), anaerobicMin: z.high ?? null, sprintMeters: null, source: 'zones' };
-  return null;
+  const hasZones = z && [z.low, z.moderate, z.high].some(isNum);
+  const ownEndurance = isNum(t.aerobicMin) || isNum(t.anaerobicMin);
+  if (!hasAny(t) && !hasZones) return null;
+  // Own values win per key; endurance minutes fall back to the AI zone targets (locker + mittel = aerob, hart = anaerob).
+  if (ownEndurance || !hasZones) return { aerobicMin: t.aerobicMin ?? null, anaerobicMin: t.anaerobicMin ?? null, sprintMeters: t.sprintMeters ?? null, strengthSets: t.strengthSets ?? null, source: 'own' };
+  return { aerobicMin: (z.low || 0) + (z.moderate || 0), anaerobicMin: z.high ?? null, sprintMeters: t.sprintMeters ?? null, strengthSets: t.strengthSets ?? null, source: 'zones' };
 }
 
 /** Sprint meters of a logged (not planned) swim session: the entered total, else completed sprint repetitions. */
@@ -68,6 +72,18 @@ export function weightedEnduranceWeeks(activities, { weeks = 12, endingAt = new 
   });
 }
 
+/** Completed working sets (warm-ups not counted) per week (Monday start) keyed by dayKey(weekStart). */
+export function strengthSetsByWeek(workouts) {
+  const map = new Map();
+  for (const w of workouts || []) {
+    const n = (w.sets || []).filter((s) => s.completed && s.setType !== 'warmup').length;
+    if (!n) continue;
+    const k = dayKey(startOfWeek(w.date));
+    map.set(k, (map.get(k) || 0) + n);
+  }
+  return map;
+}
+
 /** Sprint meters per week (Monday start) keyed by dayKey(weekStart). */
 export function sprintMetersByWeek(swims) {
   const map = new Map();
@@ -91,13 +107,14 @@ export function periodizationStatus(plan, data, now = new Date()) {
   const nWeeks = Math.max(1, Math.round((startOfWeek(now) - first) / (7 * 86_400_000)) + 1);
   const weeks = new Map(weightedEnduranceWeeks(data.activities, { weeks: Math.min(104, nWeeks), endingAt: now }).map((w) => [dayKey(w.weekStart), w]));
   const sprint = sprintMetersByWeek(data.swims);
+  const sets = strengthSetsByWeek(data.strength);
   const thisWeek = dayKey(startOfWeek(now));
   const rows = phases.map((week) => {
     const k = dayKey(startOfWeek(week.startDate));
     const started = toDate(week.startDate) <= now;
     const w = weeks.get(k);
     const actual = started ? {
-      aerobicMin: w ? round(w.aerobic) : 0, anaerobicMin: w ? round(w.anaerobic) : 0, sprintMeters: sprint.get(k) || 0,
+      aerobicMin: w ? round(w.aerobic) : 0, anaerobicMin: w ? round(w.anaerobic) : 0, sprintMeters: sprint.get(k) || 0, strengthSets: sets.get(k) || 0,
       swim: w ? w.swim : { aerobic: 0, anaerobic: 0 }, land: w ? w.land : { aerobic: 0, anaerobic: 0 }
     } : null;
     return { week, targets: weekTargets(week), actual, current: k === thisWeek };
@@ -131,7 +148,7 @@ export function scaleTargets(base, week) {
   const f = (v, k) => {
     if (!isNum(v)) return null;
     const x = k === 'aerobicMin' || !keepIntensity ? v * load : v;
-    return k === 'sprintMeters' ? Math.max(0, Math.round(x / 25) * 25) : round5(x);
+    return k === 'sprintMeters' ? Math.max(0, Math.round(x / 25) * 25) : k === 'strengthSets' ? Math.max(0, Math.round(x)) : round5(x);
   };
   return Object.fromEntries(TARGET_KEYS.map((k) => [k, f(base[k], k)]));
 }

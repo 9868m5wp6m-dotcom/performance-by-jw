@@ -405,12 +405,14 @@ export function isValidVBT(v) {
 
 // ---------- Plans ----------
 /** Weekly periodization targets: aerobic minutes (Z1–3), anaerobic minutes (Z4–5), sprint meters. */
-export const TARGET_KEYS = ['aerobicMin', 'anaerobicMin', 'sprintMeters'];
+export const TARGET_KEYS = ['aerobicMin', 'anaerobicMin', 'sprintMeters', 'strengthSets'];
+/** Targets counted in pieces/meters (whole numbers), not minutes. */
+export const COUNT_TARGETS = { sprintMeters: { max: 20000, unit: 'm' }, strengthSets: { max: 500, unit: 'Sätze' } };
 /** Null when valid (or absent), otherwise the reason. */
 export function validateWeekTargets(t) {
   if (t === null || t === undefined) return null;
   if (typeof t !== 'object') return 'Wochenziele sind ungültig.';
-  if (TARGET_KEYS.some((k) => t[k] !== null && t[k] !== undefined && !(Number.isInteger(t[k]) && t[k] >= 0 && t[k] <= (k === 'sprintMeters' ? 20000 : 3000)))) return 'Wochenziele: ganze, nicht negative Zahlen (Minuten bis 3000, Sprintmeter bis 20000).';
+  if (TARGET_KEYS.some((k) => t[k] !== null && t[k] !== undefined && !(Number.isInteger(t[k]) && t[k] >= 0 && t[k] <= (COUNT_TARGETS[k]?.max ?? 3000)))) return 'Wochenziele: ganze, nicht negative Zahlen (Minuten bis 3000, Sprintmeter bis 20000, Kraftsätze bis 500).';
   return null;
 }
 

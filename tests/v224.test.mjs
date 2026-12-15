@@ -73,3 +73,16 @@ test('adherence: due counts only sessions up to today', async () => {
   const a = trainingAdherence(plan, { swims: [], strength: [] }, new Date('2026-12-15T21:00:00'));
   assert.equal(a.plannedSessions, 3); assert.equal(a.dueSessions, 2); assert.equal(a.dueSwimMeters, 3200); assert.equal(a.dueCompletionPercent, 50);
 });
+
+test('weekly strength-set target: parsed from the plan, actual = completed working sets, endurance falls back to zones', async () => {
+  const { parsePlanAnswer } = await import('../js/core/planAI.js');
+  const { periodizationStatus, weekTargets } = await import('../js/core/analytics/periodTargets.js');
+  const text = JSON.stringify({ startDate: '2026-12-14', weeks: [{ phase: 'foundation', strengthSets: 58, zoneMinutes: { low: 200, moderate: 60, high: 20 }, sessions: [] }, { phase: 'foundation', sessions: [] }] });
+  const plan = parsePlanAnswer(text, { now: new Date('2026-12-14T08:00:00') }).plan;
+  assert.equal(plan.periodization[0].targets.strengthSets, 58);
+  assert.equal(plan.periodization[1].targets, undefined, 'no field → no target (not 0)');
+  assert.deepEqual(weekTargets(plan.periodization[0]), { aerobicMin: 260, anaerobicMin: 20, sprintMeters: null, strengthSets: 58, source: 'zones' });
+  const data = { activities: [], swims: [], strength: [{ date: '2026-12-14T17:00:00', sets: [{ completed: true, setType: 'warmup' }, { completed: true, setType: null }, { completed: true, setType: 'failure' }, { completed: false }] }] };
+  const row = periodizationStatus(plan, data, new Date('2026-12-15T20:00:00')).rows[0];
+  assert.equal(row.actual.strengthSets, 2);
+});

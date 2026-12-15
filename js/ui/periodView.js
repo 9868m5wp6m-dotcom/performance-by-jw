@@ -7,7 +7,7 @@ import { TARGET_KEYS, TARGET_LABELS, LAND_FACTORS, targetPercent } from '../core
 import { fmtMin } from './zonesView.js';
 
 export const fmtFactor = (f) => String(Math.round(f * 100) / 100).replace('.', ',');
-const fmtVal = (k, v) => (!isNum(v) ? '–' : k === 'sprintMeters' ? `${fmt(v)} m` : fmtMin(v));
+export const fmtVal = (k, v) => (!isNum(v) ? '–' : k === 'sprintMeters' ? `${fmt(v)} m` : k === 'strengthSets' ? `${fmt(v)}` : fmtMin(v));
 
 /** Target vs. actual bars for one week (row from periodizationStatus / currentPeriodWeek). */
 export function weekTargetBars(row) {
@@ -22,10 +22,10 @@ export function sourceNote(row = null) {
   const l = row?.actual?.land;
   const split = l && (l.aerobic + l.anaerobic + (l.z1 || 0)) > 0
     ? ` Diese Woche an Land: ${fmtMin(l.aerobic)} aerob + ${fmtMin(l.anaerobic)} hart, zählt als ${fmtMin(l.counted)}.` : '';
-  return html`<p class="note">Ist aus WHOOP-Zonen. Wasser: aerob = Z1–3, anaerob = Z4–5 (ab 80 % HFmax, eine Näherung an die Schwelle). Rad, Ergo & Lauf: aerob erst ab Z2 und × ${fmtFactor(LAND_FACTORS.aerobic)}, anaerob × ${fmtFactor(LAND_FACTORS.anaerobic)} (10 min hart an Land = ${fmtFactor(10 * LAND_FACTORS.anaerobic)} min).${split} Sprintmeter aus deinen Schwimmeinheiten, weil kurze Sprints den Puls kaum hochtreiben.</p>`;
+  return html`<p class="note">Ist aus WHOOP-Zonen. Wasser: aerob = Z1–3, anaerob = Z4–5 (ab 80 % HFmax, eine Näherung an die Schwelle). Rad, Ergo & Lauf: aerob erst ab Z2 und × ${fmtFactor(LAND_FACTORS.aerobic)}, anaerob × ${fmtFactor(LAND_FACTORS.anaerobic)} (10 min hart an Land = ${fmtFactor(10 * LAND_FACTORS.anaerobic)} min).${split} Sprintmeter aus deinen Schwimmeinheiten, weil kurze Sprints den Puls kaum hochtreiben. Kraftsätze = abgeschlossene Arbeitssätze aus Hevy (ohne Aufwärmsätze).</p>`;
 }
 
-const SHORT = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob', sprintMeters: 'Sprint' };
+const SHORT = { aerobicMin: 'Aerob', anaerobicMin: 'Anaerob', sprintMeters: 'Sprint', strengthSets: 'Sätze' };
 
 /** Table of all weeks: week with phase and load, then target / actual per key (narrow enough for phones). */
 export function periodTable(status) {

@@ -8,7 +8,7 @@ import { PLAN_STATUS, PLANNED_KIND, PLANNED_STATUS, plannedSessionMeters } from 
 import { trainingAdherence, auditTrainingPlan, plannedTrainingPreview, weeklyTrainingTrend, buildPeriodization, periodizationIsValid, PHASE_TITLES } from '../../core/analytics/training.js';
 import { TRAINING_TABS, PLAN_SUBTABS } from './training.js';
 import { bindDelete } from './shared.js';
-import { periodizationStatus, scaleTargets, TARGET_KEYS, TARGET_LABELS, validateWeekTargets } from '../../core/analytics/periodTargets.js';
+import { periodizationStatus, scaleTargets, TARGET_KEYS, TARGET_LABELS, COUNT_TARGETS, validateWeekTargets } from '../../core/analytics/periodTargets.js';
 import { periodTable, sourceNote, weekTargetBars } from '../periodView.js';
 import { fmtMin } from '../zonesView.js';
 import { sortRhythm, WEEKDAY_SHORT } from '../../core/weekRhythm.js';
@@ -48,6 +48,7 @@ export function renderPlanDetail(view, { repo, params }) {
   }
   const phases = plan.periodization || [];
   const pstat = periodizationStatus(plan, data, new Date());
+  const cw = pstat.rows.find((r) => r.current) || null;
   const hasTargets = pstat.rows.some((r) => r.targets);
   const curRow = pstat.rows.find((r) => r.current);
 
@@ -66,7 +67,8 @@ export function renderPlanDetail(view, { repo, params }) {
       </div>
       <div class="stack" style="margin-top:12px">
         ${progress('Schwimmmeter bis heute', `${fmt(a.actualSwimMeters)} von ${fmt(a.dueSwimMeters)} m`, a.dueSwimMeters ? (a.actualSwimMeters / a.dueSwimMeters) * 100 : null)}
-        ${progress('Kraftsätze bis heute', a.dueStrengthSets ? `${fmt(a.actualStrengthSets)} von ${fmt(a.dueStrengthSets)}` : `${fmt(a.actualStrengthSets)} (bisher keine Sätze geplant)`, a.dueStrengthSets ? (a.actualStrengthSets / a.dueStrengthSets) * 100 : null)}
+        ${cw && isNum(cw.targets?.strengthSets) ? progress(`Kraftsätze diese Woche (Woche ${cw.week.weekNumber})`, `${fmt(cw.actual?.strengthSets || 0)} von ${fmt(cw.targets.strengthSets)}`, ((cw.actual?.strengthSets || 0) / (cw.targets.strengthSets || 1)) * 100) : ''}
+        ${cw && isNum(cw.targets?.strengthSets) ? '' : progress('Kraftsätze bis heute', a.dueStrengthSets ? `${fmt(a.actualStrengthSets)} von ${fmt(a.dueStrengthSets)}` : `${fmt(a.actualStrengthSets)} (bisher keine Sätze geplant)`, a.dueStrengthSets ? (a.actualStrengthSets / a.dueStrengthSets) * 100 : null)}
         <p class="note" style="margin:0">Ganzer Plan: ${fmt(a.plannedSwimMeters)} m Schwimmen · ${fmt(a.plannedStrengthSets)} Kraftsätze. Schwimmmeter zählen, sobald die Einheit mit Metern eingetragen ist – WHOOP liefert keine Beckenmeter.</p>
       </div>
       <p class="note"><a href="#/coach/plan">Regelbasierter Plan-Check</a> · Zuordnung 1:1 je Tag und Art: Jede tatsächliche Einheit wird höchstens einer geplanten zugeordnet. ${audit.extraActualSessions} zusätzliche Einheiten ohne Plan, ${audit.unmatchedPlannedSessions} geplante ohne Ist-Einheit.</p>
@@ -188,7 +190,7 @@ export function renderPeriodization(view, { repo, params }) {
   try { base = Object.fromEntries(TARGET_KEYS.map((k) => [k, q[k] ? readTarget(q[k], k, TARGET_LABELS[k]) : null])); } catch { base = null; }
   const weeks = buildPeriodization(t).map((w) => ({ ...w, targets: base ? scaleTargets(base, w) : null }));
   const withTargets = weeks.some((w) => w.targets);
-  const cellT = (w, k) => (isNum(w.targets?.[k]) ? (k === 'sprintMeters' ? `${fmt(w.targets[k])} m` : fmtMin(w.targets[k])) : '–');
+  const cellT = (w, k) => (isNum(w.targets?.[k]) ? (k === 'sprintMeters' ? `${fmt(w.targets[k])} m` : k === 'strengthSets' ? fmt(w.targets[k]) : fmtMin(w.targets[k])) : '–');
   view.innerHTML = String(html`
     ${topbar('Periodisierung', { back: '#/training/plan' })}
     <form class="card form" id="per-form" novalidate>
@@ -196,14 +198,14 @@ export function renderPeriodization(view, { repo, params }) {
       <div class="field-row">${input({ label: 'Startwoche', name: 'start', type: 'date', value: toDateInput(t.startDate), required: true })}${input({ label: 'Wochen (2–52)', name: 'weeks', value: t.numberOfWeeks, type: 'integer', required: true })}</div>
       <div class="field-row">${input({ label: 'Entlastung alle … Wochen (2–8)', name: 'rec', value: t.recoveryEvery, type: 'integer', required: true })}${input({ label: 'Taper-Wochen', name: 'taper', value: t.taperWeeks, type: 'integer', required: true })}</div>
       <div class="eyebrow" style="margin-top:4px">Normalwoche (optional)</div>
-      <div class="field-row three">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: k, value: q[k] || '', type: k === 'sprintMeters' ? 'integer' : 'text', placeholder: k === 'sprintMeters' ? 'm' : 'z. B. 6 h' }))}</div>
+      <div class="field-row">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: k, value: q[k] || '', type: COUNT_TARGETS[k] ? 'integer' : 'text', placeholder: COUNT_TARGETS[k]?.unit || 'z. B. 6 h' }))}</div>
       <p class="hint" style="margin-top:-6px">Wird je Woche nach Phase umgerechnet; im Plan später pro Woche änderbar.</p>
       <button class="btn" type="submit">Vorschau aktualisieren</button>
     </form>
     <div class="card"><h2>Vorschau</h2>
-      ${periodizationIsValid(t) ? html`<div class="table-wrap"><table><thead><tr><th>Woche</th>${withTargets ? '' : html`<th>Phase</th><th class="num">Ziel-Last</th>`}${withTargets ? html`<th class="num">Aerob</th><th class="num">Anaerob</th><th class="num">Sprint</th>` : html`<th>Fokus</th>`}</tr></thead>
+      ${periodizationIsValid(t) ? html`<div class="table-wrap"><table><thead><tr><th>Woche</th>${withTargets ? '' : html`<th>Phase</th><th class="num">Ziel-Last</th>`}${withTargets ? html`<th class="num">Aerob</th><th class="num">Anaerob</th><th class="num">Sprint</th><th class="num">Sätze</th>` : html`<th>Fokus</th>`}</tr></thead>
         <tbody>${weeks.map((w) => withTargets
-          ? html`<tr><td>${w.weekNumber} · ${formatShortDate(w.startDate)}<div class="muted tiny">${w.phaseTitle} · ${w.targetLoadPercent} %</div></td><td class="num">${cellT(w, 'aerobicMin')}</td><td class="num">${cellT(w, 'anaerobicMin')}</td><td class="num">${cellT(w, 'sprintMeters')}</td></tr>`
+          ? html`<tr><td>${w.weekNumber} · ${formatShortDate(w.startDate)}<div class="muted tiny">${w.phaseTitle} · ${w.targetLoadPercent} %</div></td><td class="num">${cellT(w, 'aerobicMin')}</td><td class="num">${cellT(w, 'anaerobicMin')}</td><td class="num">${cellT(w, 'sprintMeters')}</td><td class="num">${cellT(w, 'strengthSets')}</td></tr>`
           : html`<tr><td>${w.weekNumber} · ${formatDate(w.startDate)}</td><td>${w.phaseTitle}</td><td class="num">${w.targetLoadPercent} %</td><td style="white-space:normal">${w.focus}</td></tr>`)}</tbody></table></div>
         <p class="note">Ziel-Last ist ein relativer Planungswert (100 % = normale Trainingswoche), kein gemessener Belastungsscore.</p>
         <button class="btn primary" id="create" type="button">${icon('plus')}Als Planentwurf übernehmen</button>`
@@ -237,7 +239,7 @@ export function parseMinutes(value, { field, label }) {
   if (m > 3000) fail(`${label}: höchstens 3000 Minuten pro Woche.`, field);
   return m;
 }
-const readTarget = (v, k, label) => (k === 'sprintMeters' ? readNumber(v, { field: label, label, integer: true, min: 0, max: 20000 }) : parseMinutes(v, { field: label, label }));
+const readTarget = (v, k, label) => (COUNT_TARGETS[k] ? readNumber(v, { field: label, label, integer: true, min: 0, max: COUNT_TARGETS[k].max }) : parseMinutes(v, { field: label, label }));
 const showTarget = (k, v) => (v === null || v === undefined ? '' : String(v));
 
 export function renderPlanTargets(view, { repo, params }) {
@@ -251,13 +253,13 @@ export function renderPlanTargets(view, { repo, params }) {
     <form class="form" id="tg-form" novalidate>
       <div class="card form"><h2>Normalwoche</h2>
         <p class="muted small" style="margin-top:-4px">Was du in einer normalen Woche (100 % Last) schaffen willst. „Verteilen“ rechnet das auf alle Wochen um: Aerob folgt der Wochenlast der Phase, anaerob und Sprint ebenso – nur im Taper bleiben sie gleich (Umfang runter, Intensität halten). Danach kannst du jede Woche einzeln anpassen.</p>
-        <div class="field-row three">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: `base_${k}`, value: showTarget(k, base[k]), type: k === 'sprintMeters' ? 'integer' : 'text', placeholder: k === 'sprintMeters' ? 'm' : 'z. B. 6 h' }))}</div>
+        <div class="field-row">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: `base_${k}`, value: showTarget(k, base[k]), type: COUNT_TARGETS[k] ? 'integer' : 'text', placeholder: COUNT_TARGETS[k]?.unit || 'z. B. 6 h' }))}</div>
         <button class="btn" type="button" id="spread">Auf alle Wochen verteilen</button>
       </div>
       <div class="card"><h2>Pro Woche</h2>
         <p class="muted small" style="margin-top:-4px">Minuten als Zahl (360), in Stunden (6 h) oder als 6:00. Leer = kein Ziel.</p>
         ${weeks.length ? html`<div class="stack">${weeks.map((w, i) => html`<div class="subcard"><div class="subcard-head">Woche ${w.weekNumber} · ${formatDate(w.startDate)} <div class="muted tiny" style="font-weight:400">${w.phaseTitle} · Last ${w.targetLoadPercent} %</div></div>
-          <div class="field-row three">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: `w${i}_${k}`, value: showTarget(k, w.targets?.[k]), type: k === 'sprintMeters' ? 'integer' : 'text', optional: false }))}</div></div>`)}</div>`
+          <div class="field-row">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: `w${i}_${k}`, value: showTarget(k, w.targets?.[k]), type: COUNT_TARGETS[k] ? 'integer' : 'text', optional: false }))}</div></div>`)}</div>`
         : html`<p class="muted small">Dieser Plan hat noch kein Periodisierungsgerüst. Erstelle eines unter Pläne → „Periodisierung entwerfen“ oder mit der KI.</p>`}
       </div>
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button></div>

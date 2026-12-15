@@ -316,8 +316,8 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
     }
     const pst = (data.plans || []).filter((p) => p.status === 'active').map((p) => periodizationStatus(p, data, now).rows.filter((x) => x.actual && toDate(x.week.endDate) >= r.start && toDate(x.week.startDate) <= r.end)).flat();
     if (pst.some((x) => x.targets)) {
-      out.push('', '### Wochenziele der Periodisierung (Ziel / Ist; Wasser voll, Land aerob ab Z2 × 0,8, Land anaerob × 0,4)', table(['Woche', 'Phase', 'Aerob min', 'Anaerob min (Z4–5)', 'Sprintmeter'],
-        pst.map((x) => [`${x.week.weekNumber} ab ${dayLabel(x.week.startDate)}`, x.week.phaseTitle || '', `${n(x.targets?.aerobicMin)} / ${n(x.actual.aerobicMin)}`, `${n(x.targets?.anaerobicMin)} / ${n(x.actual.anaerobicMin)}`, `${n(x.targets?.sprintMeters)} / ${n(x.actual.sprintMeters)}`])));
+      out.push('', '### Wochenziele der Periodisierung (Ziel / Ist; Wasser voll, Land aerob ab Z2 × 0,8, Land anaerob × 0,4)', table(['Woche', 'Phase', 'Aerob min', 'Anaerob min (Z4–5)', 'Sprintmeter', 'Kraftsätze'],
+        pst.map((x) => [`${x.week.weekNumber} ab ${dayLabel(x.week.startDate)}`, x.week.phaseTitle || '', `${n(x.targets?.aerobicMin)} / ${n(x.actual.aerobicMin)}`, `${n(x.targets?.anaerobicMin)} / ${n(x.actual.anaerobicMin)}`, `${n(x.targets?.sprintMeters)} / ${n(x.actual.sprintMeters)}`, `${n(x.targets?.strengthSets)} / ${n(x.actual.strengthSets)}`])));
     }
     const sd = strengthDashboard(data, now, { days: 90 });
     const maxRows = sd.lifts.filter((l) => l.period || l.own || l.all).slice(0, 12).map((l) => [l.label, l.period ? n(l.period.e1rm, 1) : '–', l.all ? n(l.all.e1rm, 1) : '–', l.own ? `${n(l.own.e1rm, 1)} (${dayLabel(l.own.date)})` : '–', isNum(l.rel) ? n(l.rel, 2) : '–']);

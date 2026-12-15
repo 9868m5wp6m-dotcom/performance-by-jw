@@ -138,7 +138,8 @@ export function parsePlanAnswer(text, { base = null, fallbackStart = null, now =
     periodization.push({ weekNumber: i + 1, startDate: iso(ws), endDate: iso(addDays(ws, 6)), phase, phaseTitle: PHASE_TITLES[phase], focus: String(w.focus || '').slice(0, 200),
       targetLoadPercent: int(w.loadPercent, 20, 200) ?? 100, isRecoveryWeek: phase === 'recovery', zoneTargets: zones(w.zoneMinutes),
       zoneTargetsBySport: w.zoneMinutesBySport && typeof w.zoneMinutesBySport === 'object' ? { swimming: zones(w.zoneMinutesBySport.swimming || w.zoneMinutesBySport.swim), cardio: zones(w.zoneMinutesBySport.cardio) } : null,
-      strengthFocus: w.strengthFocus ? String(w.strengthFocus).slice(0, 300) : '' });
+      strengthFocus: w.strengthFocus ? String(w.strengthFocus).slice(0, 300) : '',
+      ...(w.strengthSets != null && w.strengthSets !== '' && int(w.strengthSets, 0, 500) !== null ? { targets: { aerobicMin: null, anaerobicMin: null, sprintMeters: null, strengthSets: int(w.strengthSets, 0, 500) } } : {}) });
     for (const s of Array.isArray(w.sessions) ? w.sessions : []) {
       const kind = KIND_ALIASES[String(s.kind || '').toLowerCase()];
       if (!kind) { warnings.push(`Woche ${i + 1}: Einheit „${s.title || '?'}“ ohne gültige Art übersprungen.`); continue; }

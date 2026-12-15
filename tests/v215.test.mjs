@@ -33,15 +33,15 @@ test('weighted weeks: water Z1–3 full, land Z2–3 × 0.8 (Z1 not counted), la
 });
 
 test('week targets: own targets, else derived from AI zone targets', () => {
-  assert.deepEqual(weekTargets({ targets: { aerobicMin: 300, anaerobicMin: 40, sprintMeters: null } }), { aerobicMin: 300, anaerobicMin: 40, sprintMeters: null, source: 'own' });
-  assert.deepEqual(weekTargets({ zoneTargets: { low: 200, moderate: 30, high: 25 } }), { aerobicMin: 230, anaerobicMin: 25, sprintMeters: null, source: 'zones' });
+  assert.deepEqual(weekTargets({ targets: { aerobicMin: 300, anaerobicMin: 40, sprintMeters: null } }), { aerobicMin: 300, anaerobicMin: 40, sprintMeters: null, strengthSets: null, source: 'own' }); // strengthSets since v2.25
+  assert.deepEqual(weekTargets({ zoneTargets: { low: 200, moderate: 30, high: 25 } }), { aerobicMin: 230, anaerobicMin: 25, sprintMeters: null, strengthSets: null, source: 'zones' });
   assert.equal(weekTargets({}), null);
 });
 
 test('scaling a normal week: load for aerobic; taper keeps anaerobic and sprint', () => {
   const base = { aerobicMin: 360, anaerobicMin: 40, sprintMeters: 600 };
-  assert.deepEqual(scaleTargets(base, { phase: 'recovery', targetLoadPercent: 65 }), { aerobicMin: 235, anaerobicMin: 25, sprintMeters: 400 });
-  assert.deepEqual(scaleTargets(base, { phase: 'taper', targetLoadPercent: 60 }), { aerobicMin: 215, anaerobicMin: 40, sprintMeters: 600 });
+  assert.deepEqual(scaleTargets(base, { phase: 'recovery', targetLoadPercent: 65 }), { aerobicMin: 235, anaerobicMin: 25, sprintMeters: 400, strengthSets: null });
+  assert.deepEqual(scaleTargets(base, { phase: 'taper', targetLoadPercent: 60 }), { aerobicMin: 215, anaerobicMin: 40, sprintMeters: 600, strengthSets: null });
   assert.equal(scaleTargets({}, { phase: 'taper', targetLoadPercent: 60 }), null);
 });
 
