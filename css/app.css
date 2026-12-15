@@ -656,8 +656,8 @@ section[id] { scroll-margin-top: 12px; }
 .kind-bar.strength { background: #e76624; }
 .kind-bar.cardio { background: #00a888; }
 .kind-bar.recovery { background: #4fd164; }
-.rhythm-link { gap: 12px; margin-bottom: 12px; }
-.rhythm-link .tile-icon { width: 36px; height: 36px; flex: 0 0 auto; }
+.rhythm-link, .inbox-link { gap: 12px; margin-bottom: 12px; }
+.rhythm-link .tile-icon, .inbox-link .tile-icon { width: 36px; height: 36px; flex: 0 0 auto; }
 .rhythm-day { padding-top: 12px; padding-bottom: 12px; }
 .rhythm-day .card-head { margin-bottom: 4px; }
 .rhythm-day h2 { font-size: 1rem; }

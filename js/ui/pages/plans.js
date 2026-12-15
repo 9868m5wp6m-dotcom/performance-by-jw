@@ -14,6 +14,7 @@ import { fmtMin } from '../zonesView.js';
 import { sortRhythm, WEEKDAY_SHORT } from '../../core/weekRhythm.js';
 import { sessionKindFields, wireKindFields, readKindFields } from './planRhythm.js';
 import { sessionSummary } from './home.js';
+import { isConfigured as githubReady, githubState } from '../../data/githubSync.js';
 
 export function renderPlanList(view, { repo }) {
   const plans = repo.data.plans.slice().sort((a, b) => (a.status === 'active' ? -1 : 0) - (b.status === 'active' ? -1 : 0) || toDate(b.startDate) - toDate(a.startDate));
@@ -54,6 +55,7 @@ export function renderPlanDetail(view, { repo, params }) {
     ${topbar(plan.name, { back: '#/training/plan', actions: html`<a class="btn small" href="#/training/plan/ai?plan=${plan.id}">${icon('sparkle')}Mit KI</a><a class="btn small" href="#/training/plan/${plan.id}/edit">${icon('edit')}Bearbeiten</a>` })}
     <p class="muted small" style="margin-top:-8px">${PLAN_STATUS[plan.status]} · ${formatDate(plan.startDate)} – ${formatDate(plan.endDate)}${plan.primaryGoal ? ` · Ziel: ${plan.primaryGoal}` : ''}</p>
     ${plan.weeklyFocus?.length ? html`<div class="chips" style="margin-bottom:12px">${plan.weeklyFocus.map((f) => html`<span class="badge accent">${f}</span>`)}</div>` : ''}
+    ${githubReady() ? html`<a class="card row-link inbox-link" href="#/training/plan/ai?plan=${plan.id}&inbox=1"><span class="tile-icon">${icon('download')}</span><div class="li-main"><div class="li-title">Plan von Claude holen</div><div class="li-sub">${githubState().inboxPlanAt ? `Zuletzt übernommen am ${formatDate(githubState().inboxPlanAt)}` : 'Neuen Plan aus deinem Daten-Repo übernehmen (mit Vorschau)'}</div></div><span class="chev">${icon('chevron')}</span></a>` : ''}
     <a class="card row-link rhythm-link" href="#/training/plan/${plan.id}/rhythm"><span class="tile-icon">${icon('calendar')}</span><div class="li-main"><div class="li-title">Wochenrhythmus</div><div class="li-sub">${plan.weekRhythm?.length ? sortRhythm(plan.weekRhythm).map((e) => `${WEEKDAY_SHORT[e.weekday]} ${e.title}`).join(' · ') : 'Festlegen, was an welchem Wochentag ansteht (z. B. Mo Kraft, Di Verein)'}</div></div><span class="chev">${icon('chevron')}</span></a>
     <div class="card"><h2>Umsetzung</h2>
       <div class="metrics">

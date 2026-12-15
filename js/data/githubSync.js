@@ -51,6 +51,21 @@ async function gh(path, { method = 'GET', body } = {}) {
   throw err(`GitHub antwortet mit Fehler ${res.status}.`);
 }
 
+/** Path in the private data repository where Claude leaves a plan for the athlete to take over. */
+export const INBOX_PLAN = 'eingang/plan.json';
+
+/** Reads the plan file from the inbox. Returns null when there is none. Nothing is changed in the repository. */
+export async function fetchInboxPlan() {
+  if (!isConfigured()) throw new Error('GitHub-Sicherung ist noch nicht eingerichtet (Profil → GitHub).');
+  let f;
+  try { f = await gh(`/contents/${INBOX_PLAN}`); } catch (e) { if (e.status === 404) return null; throw e; }
+  if (!f || f.type !== 'file' || !f.content) return null;
+  const bin = atob(String(f.content).replace(/\s/g, ''));
+  const text = new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  return { text, sha: f.sha, alreadyTaken: githubState().inboxPlanSha === f.sha };
+}
+export function markInboxPlanTaken(sha) { save({ inboxPlanSha: sha, inboxPlanAt: new Date().toISOString() }); }
+
 /** Checks access and that the repository is private. */
 export async function testGithub() {
   const info = await gh('');
