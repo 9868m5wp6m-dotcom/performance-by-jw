@@ -14,6 +14,7 @@ import { racePerformance, competitionPreparation, bestRaceTimes } from './race.j
 import { vbtPerformance } from './vbt.js';
 import { nutritionInsights } from './nutrition.js';
 import { performanceInsights } from './insights.js';
+import { relationships, findingText } from './patterns.js';
 
 const PRIORITY_RANK = { high: 0, medium: 1, low: 2 };
 export const CATEGORY_LABELS = { training: 'Training', recovery: 'Recovery', nutrition: 'Ernährung', dataQuality: 'Datenqualität', performance: 'Leistung' };
@@ -523,10 +524,22 @@ export function coachAnswer(question, data, now = new Date()) {
       [], 'Lokale, regelbasierte Auswertung – kein generatives Sprachmodell.');
   }
   if (containsAny(n, ['zusammenhang', 'korrelation', 'muster'])) {
-    const rep = performanceInsights(data, lastDays(Math.max(days, 30), now));
-    if (!rep.correlations.length) return msg('Für explorative Zusammenhänge fehlen noch genügend Tage, an denen beide Werte vorliegen (mindestens 5 Wertepaare je Zusammenhang).', rep.suppressed.map((s) => `${s.title}: ${s.sampleCount} Wertepaare`), 'Korrelation bedeutet keine Kausalität.');
-    return msg(`Explorative Zusammenhänge (${Math.max(days, 30)} Tage):\n` + rep.correlations.slice(0, 5).map((c) => `• ${c.title}: r = ${fmt(c.coefficient, 2)} (n = ${c.sampleCount})`).join('\n'),
-      rep.limitations, 'Korrelationen zeigen gemeinsame Veränderung, keine Ursache. Kleine Stichproben schwanken stark.');
+    // same, stricter analysis as the "Zusammenhänge" tab: ≥ MIN_PAIRS days, carry-over and training
+    // load accounted for, false-discovery-rate correction – so chat and tab never disagree
+    const rel = relationships(data, { days: 180, now });
+    const note = 'Zusammenhang bedeutet keine Ursache. Gleiche Berechnung wie im Reiter „Zusammenhänge“.';
+    const basis = [`Zeitraum: letzte ${rel.days} Tage${rel.illDays ? ` (ohne ${rel.illDays} Krankheitstage)` : ''}.`,
+      `Ein Paar wird erst ab ${rel.minPairs} Tagen mit beiden Werten geprüft.`,
+      'Trainingsbelastung und Tag-zu-Tag-Ähnlichkeit werden herausgerechnet; Zufallstreffer bei vielen Prüfungen werden korrigiert.'];
+    if (!rel.tested) {
+      return msg(`Für Zusammenhänge fehlen noch Daten: Es braucht mindestens ${rel.minPairs} Tage, an denen beide Werte vorliegen.`,
+        [...rel.tooFew.slice(0, 4).map((x) => `${x.predictor} ↔ ${x.outcome}: ${x.n} von ${x.needed} Tagen`), ...basis], note);
+    }
+    if (!rel.relevant.length) {
+      return msg(`Ich habe ${rel.tested} mögliche Zusammenhänge geprüft. Keiner ist bisher deutlich genug, um ihn von Zufall zu unterscheiden.`, basis, note);
+    }
+    return msg(`Zusammenhänge in deinen Daten (${rel.relevant.length} von ${rel.tested} geprüften):\n` +
+      rel.relevant.slice(0, 5).map((f) => `• ${f.confirmed ? 'Bestätigt' : 'Hinweis, noch nicht bestätigt'} (${f.n} Tage): ${findingText(f)}`).join('\n'), basis, note);
   }
   if (containsAny(n, ['vergleich', 'vorperiode', 'vorherigen'])) {
     const rep = trainingPeriodComparison(data, { endingAt: now, daysPerPeriod: 28 });

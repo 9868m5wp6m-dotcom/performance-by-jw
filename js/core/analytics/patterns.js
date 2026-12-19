@@ -331,12 +331,28 @@ export function athleteProfile(data, { now = new Date(), points = null } = {}) {
 
   const rel = relationships(data, { now, points: pts });
   const top = rel.relevant.slice(0, 4);
-  return { sections, patterns: top, minDataNote: 'Merkmale erscheinen erst, wenn genügend Daten vorhanden sind (meist ab 10 Werten).' };
+  return { sections, patterns: top, minDataNote: `Merkmale erscheinen erst, wenn genügend Daten vorhanden sind (Zusammenhänge ab ${MIN_PAIRS} gemeinsamen Tagen, Profilwerte meist ab 10 Werten).` };
 }
+
+/** Two-sided tail probability P(|T| ≥ t) of Student's t with `df` degrees of freedom. */
+function tTail(t, df) { return ibeta(df / 2, 0.5, df / (df + t * t)); }
+/** P(T ≤ t) for Student's t. */
+export function tCdf(t, df) { const tail = tTail(Math.abs(t), df) / 2; return t >= 0 ? 1 - tail : tail; }
+/** Quantile of Student's t (bisection; p in (0.5, 1)). */
+export function tQuantile(p, df) {
+  let lo = 0; let hi = 1000;
+  for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (tCdf(mid, df) < p) lo = mid; else hi = mid; }
+  return (lo + hi) / 2;
+}
+export const MIN_FOR_PROBABILITY = 6;
 
 /**
  * Trend forecast for one event + course: weighted linear trend of official times over the last
- * 2 seasons (recent results weigh more), prediction at `date`, ±1 SD band and goal probability.
+ * 2 seasons (recent results weigh more), prediction at `date` and goal probability.
+ * The band is a ~68 % prediction interval (like ±1 SD) that honestly widens when there are few
+ * results: residual spread corrected for the 2 fitted parameters (effective n of the weights,
+ * Kish), Student-t instead of the normal distribution, plus the uncertainty of the trend line
+ * itself. The goal probability is only given from MIN_FOR_PROBABILITY results on.
  */
 export function forecastEvent(races, { event, course, date, target = null, now = new Date() }) {
   const list = (races || []).filter((r) => normalizeEvent(r.event) === normalizeEvent(event) && r.course === course && (r.resultType === 'official' || r.resultType === 'trainingTest') && toDate(r.date) >= addDays(now, -730) && toDate(r.date) <= toDate(now))
@@ -356,22 +372,20 @@ export function forecastEvent(races, { event, course, date, target = null, now =
   const cap = (best * 0.005) / 30;
   slope = Math.max(-cap, Math.min(cap, slope));
   const resid = ys.map((y, i) => y - (my + slope * (xs[i] - mx)));
-  const sd = Math.max(best * 0.005, Math.sqrt(resid.reduce((a, r, i) => a + w[i] * r * r, 0) / sw));
+  // effective sample size of the weights (Kish) and degrees of freedom after fitting level + slope
+  const nEff = (sw * sw) / w.reduce((a, v) => a + v * v, 0);
+  const df = Math.max(1, nEff - 2);
+  const sdRaw = Math.sqrt((resid.reduce((a, r, i) => a + w[i] * r * r, 0) / sw) * (nEff / df));
+  const sd = Math.max(best * 0.005, sdRaw);
   const atX = (toDate(date).getTime() - t0) / 86_400_000;
   const horizon = Math.max(0, atX - xs[xs.length - 1]);
   const predicted = my + slope * (atX - mx);
-  const band = sd * (1 + Math.min(1, horizon / 180));
-  const prob = isNum(target) ? normCdf((target - predicted) / band) : null;
+  const lineUnc = Math.sqrt(1 + 1 / nEff + (den > 0 ? ((atX - mx) ** 2 * sw) / den / nEff : 0));
+  const scale = sd * lineUnc * (1 + Math.min(1, horizon / 180));
+  const band = scale * tQuantile(0.8413, df);
+  const prob = isNum(target) && list.length >= MIN_FOR_PROBABILITY ? tCdf((target - predicted) / scale, df) : null;
   const confidence = list.length >= 6 && horizon <= 120 ? 'mittel' : 'gering';
-  return { enough: true, n: list.length, nTests: list.filter((r) => r.resultType === 'trainingTest').length, predicted, low: predicted - band, high: predicted + band, slopePerMonth: slope * 30, best, latest: list[list.length - 1], probability: prob, confidence, horizonDays: Math.round(horizon), points: list.map((r) => ({ date: r.date, time: r.timeSeconds })) };
-}
-
-function normCdf(z) {
-  // Abramowitz-Stegun approximation
-  const t = 1 / (1 + 0.2316419 * Math.abs(z));
-  const d = 0.3989423 * Math.exp((-z * z) / 2);
-  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
-  return z > 0 ? 1 - p : p;
+  return { enough: true, n: list.length, nTests: list.filter((r) => r.resultType === 'trainingTest').length, predicted, low: predicted - band, high: predicted + band, slopePerMonth: slope * 30, best, latest: list[list.length - 1], probability: prob, probabilityNeeds: isNum(target) && list.length < MIN_FOR_PROBABILITY ? MIN_FOR_PROBABILITY : null, confidence, horizonDays: Math.round(horizon), points: list.map((r) => ({ date: r.date, time: r.timeSeconds })) };
 }
 
 /** Forecasts for every event with a goal or ≥ 3 official results; goals use their competition date. */

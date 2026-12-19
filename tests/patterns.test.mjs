@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { periodRange, periodReport, anomalies } from '../js/core/analytics/reports.js';
-import { spearman, relationships, findingText, athleteProfile, forecastEvent, forecasts } from '../js/core/analytics/patterns.js';
+import { spearman, relationships, findingText, athleteProfile, forecastEvent, forecasts, tQuantile, tCdf, MIN_PAIRS } from '../js/core/analytics/patterns.js';
 import { generateSampleData } from '../js/core/sample.js';
 
 const now = new Date('2026-12-10T18:00:00');
@@ -63,8 +63,33 @@ test('forecast: trend, cap and goal probability', () => {
   assert.equal(f.enough, true);
   assert.ok(f.predicted < 23.8 && f.predicted > 23.8 - 23.8 * 0.005 * 3.2, 'improves, but at most ~0.5 %/month');
   assert.ok(f.low < f.predicted && f.high > f.predicted);
-  assert.ok(f.probability > 0 && f.probability < 1);
+  assert.equal(f.probability, null, 'no goal probability from only 4 results');
+  assert.equal(f.probabilityNeeds, 6);
+  const more = [
+    { event: '50 m Freistil', course: '25m', resultType: 'official', date: '2025-06-10T10:00:00Z', timeSeconds: 24.9 },
+    { event: '50 m Freistil', course: '25m', resultType: 'official', date: '2025-10-10T10:00:00Z', timeSeconds: 24.7 },
+    { event: '50 m Freistil', course: '25m', resultType: 'official', date: '2026-03-10T10:00:00Z', timeSeconds: 24.5 },
+    ...races
+  ];
+  const g = forecastEvent(more, { event: '50 m Freistil', course: '25m', date: '2027-01-10T10:00:00Z', target: 23.5, now });
+  assert.ok(g.probability > 0 && g.probability < 1);
+  assert.equal(g.probabilityNeeds, null);
+  assert.ok(g.high - g.low < f.high - f.low, 'more results → narrower band');
+  const three = forecastEvent(races.slice(1), { event: '50 m Freistil', course: '25m', date: '2027-01-10T10:00:00Z', now });
+  assert.ok(three.high - three.low > f.high - f.low, 'fewer results → wider band');
   assert.equal(forecastEvent(races.slice(0, 2), { event: '50 m Freistil', course: '25m', date: '2027-01-10', now }).enough, false);
   const list = forecasts({ races, goals: [] }, { now });
   assert.equal(list.length, 1);
+});
+
+test('student t helpers match table values', () => {
+  assert.ok(Math.abs(tQuantile(0.975, 10) - 2.228) < 0.002);
+  assert.ok(Math.abs(tQuantile(0.8413, 1) - 1.837) < 0.002);
+  assert.ok(Math.abs(tCdf(0, 4) - 0.5) < 1e-9);
+  assert.ok(Math.abs(tCdf(-2.228, 10) - 0.025) < 0.001);
+});
+
+test('profile note names the real minimum for relationships', () => {
+  const p = athleteProfile({ measurements: [], swims: [], strength: [], wellness: [], races: [], goals: [] }, { now: new Date('2026-12-01T10:00:00Z') });
+  assert.ok(p.minDataNote.includes(String(MIN_PAIRS)));
 });
