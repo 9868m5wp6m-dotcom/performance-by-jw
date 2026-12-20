@@ -16,7 +16,7 @@ export function renderNutrition(view, { repo, params }) {
   const meals = data.meals.filter((m) => dayKey(m.date) === day).sort((a, b) => toDate(a.date) - toDate(b.date));
   const tot = (k) => meals.reduce((a, m) => a + (m[k] || 0), 0);
   const r14 = lastDays(14);
-  const ins = nutritionInsights(data.meals, data.measurements, target, r14);
+  const ins = nutritionInsights(data.meals, data.measurements, target, r14, data.supplementIntakes || []);
   const proposal = proposeNutritionTargets(data);
   const prevDay = dayKey(addDays(fromDayKey(day), -1));
   const nextDay = dayKey(addDays(fromDayKey(day), 1));
@@ -49,6 +49,8 @@ export function renderNutrition(view, { repo, params }) {
         <table class="micro-table"><tbody>${dayMicroRows.map(([k, label, unit]) => html`<tr><td>${label}</td><td class="num">${fmt(dayMicros[k], microDigits(dayMicros[k]))} ${unit}</td></tr>`)}</tbody></table></details>` : ''}
       <a class="btn ${meals.length ? '' : 'primary'} grow day-total-btn" style="margin-top:12px;width:100%" href="#/nutrition/day?day=${day}&back=${encodeURIComponent(`#/nutrition?day=${day}`)}">${icon(meals.some((x) => x.dayTotal) ? 'edit' : 'plus')}${meals.some((x) => x.dayTotal) ? 'Tagessumme ändern' : 'Tagessumme eintragen'}</a>
     </div>
+
+    <a class="list-item" href="#/supplements"><span class="tile-icon" style="width:34px;height:34px">${icon('pill')}</span><div class="li-main"><div class="li-title">Supplemente</div><div class="li-sub">${ins.days.find((d) => d.key === day)?.supplementEntries ? `${ins.days.find((d) => d.key === day).supplementEntries} Einnahmen heute · ${fmt(ins.days.find((d) => d.key === day).supplementCalories)} kcal davon` : 'Nachschlagen und Einnahmen eintragen'}</div></div><span class="chev">${icon('chevron')}</span></a>
 
     <div class="card"><div class="card-head"><h2>Mikronährstoffe · 7 Tage</h2><a class="btn small" href="#/profile/health?back=${encodeURIComponent('#/nutrition')}">Apple Health</a></div>
       ${m7.length ? html`<table class="micro-table"><thead><tr><th>Nährstoff</th><th class="num">Ø 7 Tage</th><th class="num">Ø 28 Tage</th></tr></thead><tbody>${m7.map((x) => html`<tr><td>${x.label}<div class="tiny muted">${x.days} von 7 Tagen</div></td><td class="num">${fmt(x.avg, microDigits(x.avg))} ${x.unit}</td><td class="num">${m28.has(x.key) ? `${fmt(m28.get(x.key).avg, microDigits(m28.get(x.key).avg))} ${x.unit}` : '–'}</td></tr>`)}</tbody></table>

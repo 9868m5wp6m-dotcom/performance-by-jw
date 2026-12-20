@@ -26,6 +26,7 @@ import { renderRoutineAI } from './pages/routineAI.js';
 import { renderStrengthImport } from './pages/strengthImport.js';
 import { renderPlanAI } from './pages/planAI.js';
 import { renderSupplementSettings } from './pages/supplements.js';
+import { renderSupplements, renderSubstance, renderIntakeEditor } from './pages/supplementsHub.js';
 import { renderProfile, renderProfileEdit, renderReminders, renderData, renderImport, renderQuality, renderDemo, renderPrivacy } from './pages/profile.js';
 
 const ID = '(?<id>[A-Za-z0-9-]+)';
@@ -76,6 +77,10 @@ export const routes = [
   r('/nutrition/meal/new', 'home', 'Mahlzeit', renderMealEditor),
   r(`/nutrition/meal/${ID}`, 'home', 'Mahlzeit', renderMealEditor),
   r('/nutrition/targets', 'home', 'Ernährungsziel', renderTargets),
+  r('/supplements', 'home', 'Supplemente', renderSupplements),
+  r('/supplements/intake/new', 'home', 'Einnahme', renderIntakeEditor),
+  r(`/supplements/intake/${ID}`, 'home', 'Einnahme', renderIntakeEditor),
+  r('/supplements/s/(?<id>[A-Za-z0-9]+)', 'home', 'Supplement', renderSubstance),
   r('/body', 'analysis', 'Körper', (view, ctx) => renderAnalysis(view, { ...ctx, params: { ...ctx.params, tab: 'body' } })),
   r('/measurements', 'profile', 'Messwerte', renderMeasurements),
   r('/body/new', 'home', 'Körpermessung', renderBodyEntry),

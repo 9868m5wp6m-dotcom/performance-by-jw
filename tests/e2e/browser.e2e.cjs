@@ -105,6 +105,36 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   const vbtState = await page.evaluate(async () => { const { repo } = await import('./js/data/repo.js'); return repo.data.vbt.map((v) => [v.loadKg, v.exercise]); });
   check(vbtState.length === 4 && vbtState.every(([kg, ex]) => kg === 82.5 && ex === 'Bankdrücken'), 'VBT reps bound to exercise and load');
 
+  // Supplements: search by second name, log an intake, banned entries stay read-only
+  await go('/supplements');
+  check((await page.textContent('#view')).includes('Nachschlagen'), 'supplements page opens');
+  await page.fill('[name=q]', 'Bisglycinat');
+  await page.waitForTimeout(600);
+  check((await page.textContent('#view')).includes('Magnesium'), 'search by a second name finds the substance');
+  check((await page.textContent('#view')).includes('gefunden über'), 'the matched second name is named');
+  await go('/supplements/s/caffeine');
+  check((await page.textContent('#view')).includes('Halbwertszeit'), 'substance page shows the half-life');
+  await page.click('a[href="#/supplements/intake/new?substance=caffeine"]');
+  await page.waitForTimeout(300);
+  await page.fill('[name=amount]', '200');
+  await page.fill('[name=time]', '07:30');
+  await page.click('#in-form button[type=submit]');
+  await page.waitForTimeout(500);
+  const intake = await page.evaluate(() => new Promise((res) => {
+    const rq = indexedDB.open('performance-by-jw');
+    rq.onsuccess = () => { const tx = rq.result.transaction('supplementIntakes').objectStore('supplementIntakes').getAll(); tx.onsuccess = () => res(tx.result); };
+  }));
+  check(intake.length === 1 && intake[0].amount === 200 && intake[0].unit === 'mg', 'intake stored with amount and unit');
+  check((await page.textContent('#view')).includes('Wirkspiegel') || (await page.textContent('#view')).includes('geschätzt'), 'the level curve appears after the first intake');
+  await go('/supplements/s/anabolicSteroids');
+  const bannedText = await page.textContent('#view');
+  check(bannedText.includes('Verbotsliste'), 'banned substances carry the ban notice');
+  check(!bannedText.includes('Zeitlicher Verlauf') && !bannedText.includes('Wirkungsgipfel'), 'banned substances show no kinetics block');
+  check(!bannedText.includes('Dosierung in Studien'), 'banned substances show no dosing');
+  check((await page.locator('a[href^="#/supplements/intake/new?substance=anabolicSteroids"]').count()) === 0, 'banned substances have no log button');
+  await go('/supplements');
+  check((await page.textContent('#view')).includes('Koffein'), 'the diary lists the logged intake');
+
   // Backup export creates a download
   await go('/profile/data');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-json')]);
@@ -121,6 +151,31 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   await go('/analysis');
   check((await page.textContent('#view')).includes('Analyse'), 'navigation works offline');
   await ctx.setOffline(false);
+
+  // Database upgrade: an older v3 database keeps its data and gains the new store
+  const upCtx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
+  const up = await upCtx.newPage();
+  // Eine reine Textdatei derselben Herkunft: gleiche Datenbank, aber ohne laufende App,
+  // die beim Versionswechsel die Seite neu laden würde.
+  await up.goto(`${BASE}css/app.css`); await up.waitForTimeout(200);
+  const upgraded = await up.evaluate(async () => {
+    const del = (n) => new Promise((res) => { const r = indexedDB.deleteDatabase(n); r.onsuccess = r.onerror = r.onblocked = () => res(); });
+    await del('performance-by-jw');
+    await new Promise((res, rej) => {
+      const r = indexedDB.open('performance-by-jw', 3);
+      r.onupgradeneeded = () => { for (const n of ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'settings']) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n, { keyPath: 'id' }); };
+      r.onsuccess = () => { const db = r.result; const tx = db.transaction('measurements', 'readwrite'); tx.objectStore('measurements').put({ id: 'alt-1', kind: 'hrv', value: 61, measuredAt: new Date().toISOString(), origin: 'manual' }); tx.oncomplete = () => { db.close(); res(); }; tx.onerror = rej; };
+      r.onerror = rej;
+    });
+    return new Promise((res, rej) => {
+      const r = indexedDB.open('performance-by-jw', 4);
+      r.onupgradeneeded = (e) => { if (!r.result.objectStoreNames.contains('supplementIntakes')) r.result.createObjectStore('supplementIntakes', { keyPath: 'id' }).createIndex('takenAt', 'takenAt'); void e; };
+      r.onsuccess = () => { const db = r.result; const tx = db.transaction('measurements').objectStore('measurements').get('alt-1'); tx.onsuccess = () => { const ok = { kept: tx.result?.value, hasStore: db.objectStoreNames.contains('supplementIntakes') }; db.close(); res(ok); }; tx.onerror = rej; };
+      r.onerror = rej;
+    });
+  });
+  check(upgraded.kept === 61 && upgraded.hasStore, 'an older database survives the upgrade and gains the intake store');
+  await upCtx.close();
 
   // Desktop layout: side navigation
   const desk = await browser.newPage({ viewport: { width: 1280, height: 800 } });

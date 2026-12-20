@@ -135,7 +135,8 @@ function draw(el, spec) {
       const n = Math.max(2, Math.min(6, Math.floor(iw / 70)));
       for (let i = 0; i < n; i++) {
         const v = xMin + pad + ((xMax - xMin - 2 * pad) * i) / (n - 1);
-        xTicks.push({ pos: X(v), label: spec.xTime ? dfShort.format(new Date(v)) : (spec.xFormat || defaultFormat)(v) });
+        // Eigenes Format hat Vorrang, auch auf der Zeitachse (z. B. Uhrzeiten innerhalb eines Tages).
+        xTicks.push({ pos: X(v), label: spec.xFormat ? spec.xFormat(v) : spec.xTime ? dfShort.format(new Date(v)) : defaultFormat(v) });
       }
     }
   }

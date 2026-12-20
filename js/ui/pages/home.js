@@ -137,6 +137,7 @@ export function openCapture(repo) {
       ${item('#/measurement/new?kind=hrv&from=home', 'plus', 'Messwert', 'HRV, Ruhepuls …')}
       ${item('#/nutrition/day?from=home', 'food', 'Tagessumme', 'kcal, Eiweiß, KH, Fett')}
       ${item('#/nutrition/meal/new?from=home', 'food', 'Mahlzeit')}
+      ${item('#/supplements/intake/new?from=home', 'pill', 'Supplement', 'Einnahme eintragen')}
     </div>
     <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Schließen</button></div>`, { label: 'Erfassen' });
 }

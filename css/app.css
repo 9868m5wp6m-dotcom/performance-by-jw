@@ -724,3 +724,6 @@ details.band-week > summary::marker { content: ''; }
 .micro-table tr:last-child td { border-bottom: 0; }
 .micro-day { margin-top: 10px; }
 .micro-day > summary { font-size: 0.9rem; }
+
+/* Supplemente: Statuszeile über dem Eintrag */
+.badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
