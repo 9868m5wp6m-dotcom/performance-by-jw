@@ -24,7 +24,7 @@ test('catalog: ids, names and aliases are unique', () => {
 });
 
 test('catalog: every entry carries the required fields', () => {
-  assert.ok(SUBSTANCES.length >= 30, `nur ${SUBSTANCES.length} Einträge`);
+  assert.ok(SUBSTANCES.length >= 70, `nur ${SUBSTANCES.length} Einträge`);
   for (const s of SUBSTANCES) {
     assert.ok(s.name && s.mechanism && s.explain, `${s.id}: Text fehlt`);
     assert.ok(CATEGORIES[s.category], `${s.id}: unbekannte Kategorie ${s.category}`);

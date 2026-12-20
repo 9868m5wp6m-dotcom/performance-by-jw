@@ -113,7 +113,7 @@ export function renderSubstance(view, { repo, params }) {
 
     <div class="card"><h2>Was belegt ist</h2>
       <ul class="note-list">${(s.effects || []).map((e) => html`<li>${e.text} <span class="badge">${e.evidence} · ${EVIDENCE_LABELS[e.evidence]}</span></li>`)}</ul>
-      ${s.wadaClass ? html`<p class="small"><strong>WADA-Klasse:</strong> ${s.wadaClass}</p>` : ''}
+      ${s.doping?.wadaClass ? html`<p class="small"><strong>WADA-Klasse:</strong> ${s.doping.wadaClass}</p>` : ''}
     </div>
 
     ${banned ? '' : html`<div class="card"><h2>Zeitlicher Verlauf</h2>

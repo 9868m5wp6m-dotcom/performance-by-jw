@@ -837,5 +837,624 @@ export const SUBSTANCE_DATA = [
     contamination: 'hoch',
     explain: 'Higenamin ist der wichtigste Eintrag in dieser Liste für jemanden, der nie dopen will. Es ist verboten, es wirkt kaum, und es steckt trotzdem in frei verkäuflichen Pre-Workout-Produkten – manchmal nur versteckt als Pflanzenname wie „Nandina domestica“ oder „Tinospora cordifolia“.\n\nEs hat bereits zu Sperren geführt, bei Sportlern, die lediglich ein Trainingsbooster-Pulver gekauft hatten.\n\nPraktische Regel: Pre-Workout-Mischungen mit langen Pflanzenlisten sind für dich das größte unbeabsichtigte Dopingrisiko. Produkte der Kölner Liste sind geprüft.',
     sources: ['wada', 'koelnerListe']
+  },
+  // ---------- Paket 2 ----------
+  {
+    id: 'bcaa',
+    name: 'BCAA (verzweigtkettige Aminosäuren)',
+    aliases: ['BCAAs', 'Verzweigtkettige Aminosäuren', 'Leucin Isoleucin Valin', '2:1:1'],
+    category: 'macronutrient',
+    unit: 'g',
+    mechanism: 'Die drei Aminosäuren Leucin, Isoleucin und Valin. Leucin schaltet den Muskelaufbau-Schalter mTOR an; die drei werden anders als die übrigen Aminosäuren direkt im Muskel verbrannt.',
+    effects: [
+      { text: 'Senkt Muskelkater und den Muskelschaden-Marker Kreatinkinase nach harten Einheiten.', evidence: 'B' },
+      { text: 'Verbessert die Leistung selbst nicht.', evidence: 'A' },
+      { text: 'Bringt zusätzlich nichts, wenn über den Tag genug Eiweiß gegessen wird.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien meist 5–20 g pro Tag im Verhältnis 2:1:1. Wichtiger ist die Eiweißmenge des ganzen Tages.', src: 'srBcaa' },
+    sideEffects: 'Gut verträglich. Bei großen Mengen auf nüchternen Magen Übelkeit.',
+    interactions: 'Konkurriert mit Tryptophan um den Transport ins Gehirn – deshalb die Theorie, BCAA könnten zentrale Ermüdung verzögern. Belegt ist das nicht.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'BCAA sind das Beispiel für ein Mittel, das zu Recht aus der Mode kommt. Die Übersicht systematischer Übersichtsarbeiten findet einen echten, aber kleinen Effekt auf Muskelkater und Kreatinkinase – und keinen auf die Leistung.\n\nDer entscheidende Punkt: Wer genug Eiweiß isst, hat die drei Aminosäuren ohnehin im Körper. 30 g Whey enthalten etwa 6 g BCAA. Ein zusätzliches BCAA-Pulver ist dann teures Nichts.\n\nSinnvoll wird es am ehesten bei sehr niedriger Eiweißzufuhr, etwa in einer starken Diät – und dann sind komplette Aminosäuren (EAA) die bessere Wahl.',
+    sources: ['srBcaa', 'ioc']
+  },
+  {
+    id: 'eaa',
+    name: 'EAA (essenzielle Aminosäuren)',
+    aliases: ['Essenzielle Aminosäuren', 'Essential Amino Acids', 'Aminosäurenkomplex'],
+    category: 'macronutrient',
+    unit: 'g',
+    mechanism: 'Alle neun Aminosäuren, die der Körper nicht selbst bauen kann. Nur wenn alle da sind, kann neues Muskeleiweiß entstehen.',
+    effects: [
+      { text: 'Regt den Muskelaufbau an, ähnlich wie dieselbe Menge Eiweiß aus Nahrung.', evidence: 'B' },
+      { text: 'Vollständiger als BCAA, weil auch die übrigen sechs enthalten sind.', evidence: 'B' },
+      { text: 'Kein Vorteil gegenüber ausreichend Eiweiß über den Tag.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Gut verträglich, Geschmack oft bitter.',
+    interactions: 'Keine bekannten.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'EAA sind die sinnvollere Variante von BCAA: Muskeleiweiß braucht alle neun essenziellen Aminosäuren, nicht nur drei.\n\nFür dich dürfte das trotzdem selten nötig sein. Eine Portion Whey oder eine normale eiweißreiche Mahlzeit liefert dasselbe, meist günstiger. Interessant sind EAA vor allem, wenn fester Essen schwerfällt, etwa direkt nach einer harten Einheit.\n\nEine eigene gute Dosisempfehlung aus Studien ist hier bewusst nicht hinterlegt.',
+    sources: ['ioc']
+  },
+  {
+    id: 'betaine',
+    name: 'Betain (TMG)',
+    aliases: ['Trimethylglycin', 'TMG', 'Betaine', 'Rübenextrakt'],
+    category: 'performance',
+    unit: 'g',
+    mechanism: 'Gibt Methylgruppen ab und wirkt als Osmolyt, der Zellen bei Belastung stabil hält. Der genaue Weg zur Leistungswirkung ist unklar.',
+    effects: [
+      { text: 'Verbessert die Maximalkraft, vor allem im Unterkörper, nach mindestens 7 Tagen Einnahme.', evidence: 'B' },
+      { text: 'Verbessert die Sprunghöhe leicht.', evidence: 'C' },
+      { text: 'Kein Effekt auf Oberkörperkraft, Sprintleistung oder Kraftausdauer.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 2,5 g pro Tag über mindestens 7 Tage. Einzelgaben kurz vor dem Training wirkten nicht.', src: 'maBetaine' },
+    sideEffects: 'Selten Magen-Darm-Beschwerden, fischiger Körpergeruch bei hohen Mengen.',
+    interactions: 'Keine bekannten für Sportdosen.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Betain ist ein Mittel mit kleinem, aber in der Meta-Analyse messbarem Effekt auf die Maximalkraft – und zwar nur bei Einnahme über mehrere Tage, nicht als Einzeldosis vor dem Wettkampf.\n\nFür Sprintschwimmen ist der Nutzen deshalb unklar: Die gefundene Wirkung betraf Beinkraft und Sprunghöhe im Krafttraining, nicht die Schwimmzeit.\n\nEs gibt keine belegte Halbwertszeit für die Sportwirkung, deshalb zeichnet die App dazu keine Kurve.',
+    sources: ['maBetaine']
+  },
+  {
+    id: 'glycerol',
+    name: 'Glycerin (Hyperhydration)',
+    aliases: ['Glycerol', 'Glyzerin', 'Hyperhydration'],
+    category: 'performance',
+    unit: 'g',
+    mechanism: 'Bindet Wasser im Körper und erhöht so vor der Belastung den gesamten Wasserbestand. Gedacht für Hitze und lange Belastungen.',
+    effects: [
+      { text: 'Verbessert Zeit bis zur Erschöpfung und Zeitfahrleistung geringfügig bis mäßig.', evidence: 'B' },
+      { text: 'Senkt Herzfrequenz und Körpertemperatur nicht messbar.', evidence: 'B' },
+      { text: 'Für kurze Belastungen wie Sprintschwimmen nicht untersucht.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien vor der Belastung zusammen mit viel Flüssigkeit; die Protokolle unterscheiden sich stark, Natrium wirkte ähnlich gut.', src: 'maHyperhydration' },
+    sideEffects: 'Übelkeit, Kopfschmerz, Gewichtszunahme durch Wasser, Harndrang.',
+    interactions: 'Zusammen mit Natrium verstärkt sich die Wasserbindung.',
+    doping: { status: 'erlaubt', note: 'Seit 2018 nicht mehr verboten. War davor als Maskierungsmittel gelistet.' },
+    contamination: 'gering',
+    explain: 'Glycerin war jahrelang verboten, weil es das Blut verdünnt und damit Dopingtests stören kann. Seit 2018 ist es wieder erlaubt.\n\nDer Nutzen betrifft lange Belastungen in der Hitze – Radfahren, Laufen, Triathlon. Für ein 50-m-Rennen ist zusätzliches Körperwasser eher Ballast.\n\nDie Meta-Analyse fand übrigens, dass schlicht Natrium ähnlich gut wirkte wie Glycerin.',
+    sources: ['maHyperhydration']
+  },
+  {
+    id: 'ecdysterone',
+    name: 'Ecdysteron',
+    aliases: ['Beta-Ecdysteron', '20-Hydroxyecdyson', 'Ecdysterone', 'Spinatextrakt', 'Quinoa-Extrakt'],
+    category: 'performance',
+    unit: 'mg',
+    mechanism: 'Pflanzliches Steroidhormon aus Spinat und Quinoa. Wirkt im Labor über den Östrogenrezeptor Beta muskelaufbauend, ohne an den Androgenrezeptor zu binden.',
+    effects: [
+      { text: 'In einer kontrollierten Studie über 10 Wochen mehr Muskelmasse und mehr Bankdrücken-Kraft als Placebo.', evidence: 'C' },
+      { text: 'Keine Hinweise auf Leber- oder Nierenschäden in dieser Studie.', evidence: 'C' },
+      { text: 'Insgesamt sehr wenige Humanstudien.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'In der vorliegenden Studie keine auffälligen. Langzeitdaten fehlen völlig.',
+    interactions: 'Nicht untersucht.',
+    doping: { status: 'erlaubt', note: 'Zurzeit nicht verboten, steht aber im WADA-Beobachtungsprogramm. Die Studienautoren haben selbst vorgeschlagen, es als anaboles Mittel zu verbieten – das kann sich also ändern.' },
+    contamination: 'mittel',
+    explain: 'Ecdysteron ist der interessanteste Grenzfall im Katalog: ein frei verkäufliches Pflanzenextrakt mit einem in einer Studie gemessenen Muskelaufbau-Effekt, der größer war als in manchen Studien zu verbotenen Mitteln.\n\nGenau deshalb beobachtet die WADA es. Was heute erlaubt ist, kann auf der nächsten Verbotsliste stehen – und eine Dopingsperre richtet sich nach der Liste zum Zeitpunkt der Kontrolle.\n\nAußerdem: Viele verkaufte Produkte enthalten laut Analysen deutlich weniger Wirkstoff als angegeben. Eine Dosisempfehlung steht hier bewusst nicht.',
+    sources: ['ctEcdysterone', 'wada']
+  },
+  {
+    id: 'glycine',
+    name: 'Glycin',
+    aliases: ['Glycine', 'Glykokoll', 'Aminoessigsäure'],
+    category: 'recovery',
+    unit: 'g',
+    mechanism: 'Aminosäure, die im Gehirn hemmend wirkt und die Durchblutung der Haut erhöht. Dadurch sinkt die Körperkerntemperatur – genau das passiert normalerweise beim Einschlafen.',
+    effects: [
+      { text: 'Verbessert die selbst empfundene Schlafqualität bei Menschen mit Einschlafproblemen.', evidence: 'C' },
+      { text: 'Senkt die Körperkerntemperatur, was das Einschlafen erleichtert.', evidence: 'C' },
+      { text: 'Wenige, kleine Studien, teils von einem Hersteller durchgeführt.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 3 g etwa eine Stunde vor dem Zubettgehen.', src: 'revGlycine' },
+    sideEffects: 'Gut verträglich, süßlicher Geschmack, selten weicher Stuhl.',
+    interactions: 'Keine bekannten.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Glycin ist ein leiser Kandidat für die Nacht vor einem Wettkampf. Der beschriebene Mechanismus passt gut: Einschlafen hängt daran, dass die Körperkerntemperatur fällt, und Glycin beschleunigt genau das.\n\nDie Belege sind allerdings dünn: wenige kleine Studien, und ein Teil davon stammt von der Firma, die Glycin verkauft. Deshalb hier Stufe C.\n\nAnders als Melatonin verschiebt Glycin nicht die innere Uhr. Es ist eher eine Einschlafhilfe als ein Zeitgeber.',
+    sources: ['revGlycine']
+  },
+  {
+    id: 'valerian',
+    name: 'Baldrian',
+    aliases: ['Valeriana officinalis', 'Valerian', 'Baldrianwurzel'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Wurzelextrakt, der vermutlich über das GABA-System beruhigend wirkt. Der genaue Wirkstoff ist nicht geklärt.',
+    effects: [
+      { text: 'Verbessert die selbst berichtete Schlafqualität in mehreren Studien.', evidence: 'C' },
+      { text: 'Die Meta-Analyse fand Hinweise auf Publikationsverzerrung – positive Studien wurden eher veröffentlicht.', evidence: 'C' },
+      { text: 'Bei Angst kein belegter Effekt.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'In den Studien kaum Nebenwirkungen. Selten Kopfschmerz, morgendliche Müdigkeit, Magenbeschwerden.',
+    interactions: 'Kann die Wirkung anderer beruhigender Mittel und von Alkohol verstärken.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Baldrian ist das klassische Beispiel für „könnte helfen, der Beweis ist aber wackelig“. Die Meta-Analyse über 16 Studien mit knapp 1100 Menschen fand eine Verbesserung der Schlafqualität – und gleichzeitig deutliche Hinweise darauf, dass negative Studien gar nicht erst veröffentlicht wurden.\n\nDosierungen, Präparate und Behandlungsdauern unterschieden sich zwischen den Studien so stark, dass sich daraus keine belastbare Empfehlung ableiten lässt. Deshalb steht hier keine.\n\nImmerhin: Nebenwirkungen traten praktisch nicht auf.',
+    sources: ['maValerian', 'nmaHerbs']
+  },
+  {
+    id: 'lavender',
+    name: 'Lavendelöl (Silexan)',
+    aliases: ['Silexan', 'Lavendel', 'Lavandula angustifolia', 'Lasea'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Standardisiertes Lavendelöl in Kapseln. Wirkt vermutlich über Kalziumkanäle an Nervenzellen beruhigend, ohne abhängig zu machen.',
+    effects: [
+      { text: 'In der Netzwerk-Meta-Analyse das wirksamste pflanzliche Mittel bei Angst.', evidence: 'B' },
+      { text: 'Verbessert zusätzlich Schlaf und depressive Verstimmung.', evidence: 'B' },
+      { text: 'Gut verträglich.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Aufstoßen mit Lavendelgeschmack ist die häufigste Nebenwirkung.',
+    interactions: 'Keine wesentlichen bekannt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Silexan ist in der Netzwerk-Meta-Analyse über 29 Studien und 12 pflanzliche Mittel der klarste Gewinner bei Angst gewesen – deutlicher als Baldrian, Kamille oder L-Theanin.\n\nFür dich könnte das bei Wettkampfnervosität interessant sein, nicht als Leistungsmittel. Wichtig: Angst vor einem Rennen ist normal und nicht automatisch behandlungsbedürftig.\n\nIn Deutschland ist Silexan ein zugelassenes Arzneimittel, kein Nahrungsergänzungsmittel. Das ist ein Qualitätsvorteil, heißt aber auch: mit Beipackzettel und Apotheke.',
+    sources: ['nmaHerbs']
+  },
+  {
+    id: 'passionflower',
+    name: 'Passionsblume',
+    aliases: ['Passiflora incarnata', 'Passionflower', 'Passionsblumenkraut'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Pflanzenextrakt mit beruhigender Wirkung, vermutlich ebenfalls über das GABA-System.',
+    effects: [
+      { text: 'Hinweise auf eine angstlösende Wirkung, in der Gesamtauswertung aber nicht sicher nachweisbar.', evidence: 'C' },
+      { text: 'Wird oft mit Baldrian oder Melisse kombiniert, was die Zuordnung der Wirkung erschwert.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Müdigkeit, selten Schwindel.',
+    interactions: 'Verstärkt möglicherweise beruhigende Mittel.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Die Passionsblume steckt in fast jedem Schlaftee und in vielen Beruhigungspräparaten. In der Netzwerk-Meta-Analyse kam sie über die Schwelle zur statistischen Sicherheit nicht hinaus, war aber in einzelnen Teilauswertungen auffällig genug, dass die Autoren weitere Studien empfehlen.\n\nEhrlich gesagt: Hier ist der Abstand zwischen Bekanntheit und Beleglage besonders groß.',
+    sources: ['nmaHerbs']
+  },
+  {
+    id: 'chamomile',
+    name: 'Kamille',
+    aliases: ['Matricaria', 'Chamomile', 'Kamillenextrakt', 'Kamillentee'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Pflanzenextrakt, dessen Bestandteil Apigenin im Labor an Benzodiazepin-Bindungsstellen andockt.',
+    effects: [
+      { text: 'Gegenüber Placebo bei Angst kein nachweisbarer Unterschied.', evidence: 'B' },
+      { text: 'Bei Schlaf wenig belastbare Daten.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Selten allergische Reaktionen, vor allem bei Korbblütler-Allergie.',
+    interactions: 'Kann in hohen Mengen die Blutgerinnung beeinflussen.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Kamille ist bewusst mit im Katalog, obwohl die Beleglage schlecht ist: In der Netzwerk-Meta-Analyse war sie gegenüber Placebo nicht überlegen.\n\nDas heißt nicht, dass ein Kamillentee abends nichts bringt. Der Ablauf – hinsetzen, warmes Getränk, Bildschirm aus – wirkt vermutlich mehr als die Pflanze. Das ist kein Nachteil, nur eine andere Erklärung.',
+    sources: ['nmaHerbs']
+  },
+  {
+    id: 'saffron',
+    name: 'Safran',
+    aliases: ['Crocus sativus', 'Saffron', 'Safranextrakt', 'Crocin'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Gewürzextrakt, der vermutlich den Serotonin- und Dopaminhaushalt beeinflusst.',
+    effects: [
+      { text: 'Hinweise auf eine stimmungsaufhellende und angstlösende Wirkung, statistisch nicht gesichert.', evidence: 'C' },
+      { text: 'Einzelne Netzwerke der Meta-Analyse stützen den Effekt, die Gesamtauswertung nicht.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'In Studiendosen gut verträglich. Sehr hohe Mengen sind giftig.',
+    interactions: 'Vorsicht zusammen mit Antidepressiva.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Safran ist das teuerste Gewürz der Welt – und genau deshalb bei Nahrungsergänzungsmitteln besonders häufig gestreckt oder gefälscht.\n\nDie Studienlage zur Stimmung ist interessant, aber nicht gesichert. Für den Sport gibt es nichts Brauchbares.',
+    sources: ['nmaHerbs']
+  },
+  {
+    id: 'ginkgo',
+    name: 'Ginkgo biloba',
+    aliases: ['Ginkgo', 'Ginko', 'Fächerblattbaum', 'EGb 761'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Blattextrakt, der die Fließeigenschaften des Blutes und die Durchblutung kleiner Gefäße verbessern soll.',
+    effects: [
+      { text: 'In der Netzwerk-Meta-Analyse bei Angst wirksam, aber nur in kleinen Studien.', evidence: 'C' },
+      { text: 'Schlechteste Verträglichkeit aller verglichenen Pflanzenmittel.', evidence: 'B' },
+      { text: 'Für Sportleistung kein Beleg.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Magen-Darm-Beschwerden, Kopfschmerz. Wichtiger: erhöhte Blutungsneigung.',
+    interactions: 'Verstärkt blutverdünnende Mittel wie ASS oder Marcumar. Vor Operationen absetzen.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Ginkgo ist in der Netzwerk-Meta-Analyse ein zwiespältiger Fall: bei Angst wirksam, aber als am schlechtesten verträglich eingestuft.\n\nDas relevanteste Risiko ist die Blutungsneigung. Für einen jungen gesunden Sportler ist der Nutzen nicht erkennbar und das Risiko unnötig.',
+    sources: ['nmaHerbs']
+  },
+  {
+    id: 'rhodiola',
+    name: 'Rosenwurz',
+    aliases: ['Rhodiola rosea', 'Rhodiola', 'Goldene Wurzel', 'SHR-5', 'Arktische Wurzel'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Wurzelextrakt, der als Adaptogen gilt: Er soll die Stressreaktion dämpfen. Gemessen wurde eine geringere Kortisol-Antwort nach dem Aufwachen.',
+    effects: [
+      { text: 'Verringert Erschöpfung und verbessert die Konzentration bei stressbedingter Müdigkeit.', evidence: 'B' },
+      { text: 'Dämpft die Kortisol-Antwort nach dem Aufwachen.', evidence: 'C' },
+      { text: 'Auf Kraft und Sprintleistung nur kleine, uneinheitliche Effekte.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In der Studie zu stressbedingter Erschöpfung 576 mg standardisierter Extrakt SHR-5 täglich über 28 Tage.', src: 'rctRhodiola' },
+    sideEffects: 'In den Studien keine ernsten. Gelegentlich Unruhe oder Schlafstörungen bei abendlicher Einnahme.',
+    interactions: 'Möglicherweise mit Antidepressiva. Vorher ärztlich klären.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Rosenwurz gehört zu den wenigen pflanzlichen Mitteln mit einer sauberen Phase-III-Studie: 60 Menschen mit Erschöpfungssyndrom, doppelblind, 28 Tage. Ergebnis: weniger Erschöpfung, bessere Konzentration, geringere Kortisol-Antwort.\n\nFür den Sport ist die Lage schwächer. Eine neuere Studie an Bankdrücken und Bankziehen fand überwiegend winzige Effekte – mit einem Hinweis, der zur Vorsicht mahnt: Zwei der Autoren arbeiten beim Hersteller des Extrakts.\n\nWichtig ist der standardisierte Extrakt. „Rhodiola“ auf der Packung sagt wenig über den tatsächlichen Gehalt.',
+    sources: ['rctRhodiola']
+  },
+  {
+    id: 'curcumin',
+    name: 'Curcumin (Kurkuma)',
+    aliases: ['Kurkuma', 'Turmeric', 'Curcuma longa', 'Gelbwurz', 'Curcuminoide'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Farbstoff der Kurkumawurzel mit entzündungshemmender Wirkung. Wird in Darm und Leber sehr schnell abgebaut, sodass kaum etwas ins Blut gelangt.',
+    effects: [
+      { text: 'Allein eingenommen gelangt fast nichts ins Blut – gemessen oft nicht nachweisbar.', evidence: 'A' },
+      { text: 'Zusammen mit Piperin (schwarzer Pfeffer) steigt die Aufnahme beim Menschen um das 20-Fache.', evidence: 'B' },
+      { text: 'Hinweise auf weniger Muskelkater nach ungewohnter Belastung.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In der Aufnahmestudie 2 g Curcumin, mit und ohne 20 mg Piperin. Ohne Piperin war im Blut kaum etwas messbar.', src: 'pkCurcumin' },
+    sideEffects: 'Magen-Darm-Beschwerden bei hohen Mengen. Selten Leberwerterhöhungen.',
+    interactions: 'Piperin hemmt den Abbau vieler Medikamente – das erhöht nicht nur Curcumin, sondern auch deren Spiegel.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Curcumin ist das Lehrbuchbeispiel dafür, dass eine Wirkung im Reagenzglas nichts über die Wirkung im Menschen sagt. Im Labor hemmt es beeindruckend viele Entzündungswege – im Blut kommt nach einer normalen Kapsel fast nichts an.\n\nDie Studie von 1998 zeigte: nach 2 g Curcumin allein war im Blut kaum etwas messbar, zusammen mit 20 mg Piperin stieg die Aufnahme um 2000 Prozent. Deshalb enthalten gute Präparate Piperin oder eine andere Formulierung.\n\nAchtung bei Medikamenten: Piperin wirkt, weil es den Abbau in der Leber hemmt. Das betrifft auch andere Wirkstoffe.',
+    sources: ['pkCurcumin']
+  },
+  {
+    id: 'ginseng',
+    name: 'Ginseng',
+    aliases: ['Panax ginseng', 'Koreanischer Ginseng', 'Roter Ginseng', 'Ginsenoside'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Wurzelextrakt mit Ginsenosiden. Als Adaptogen gegen Müdigkeit beworben; der Wirkweg beim Menschen ist nicht geklärt.',
+    effects: [
+      { text: 'Hinweise auf weniger Müdigkeit, Studien klein und uneinheitlich.', evidence: 'C' },
+      { text: 'Für Ausdauer- oder Kraftleistung kein verlässlicher Beleg.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Schlafstörungen, Kopfschmerz, Blutdruckanstieg.',
+    interactions: 'Kann Blutzucker senken und mit blutverdünnenden Mitteln wechselwirken.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten. Mischpräparate mit Ginseng enthalten aber manchmal nicht deklarierte Stimulanzien.' },
+    contamination: 'mittel',
+    explain: 'Ginseng wird seit Jahrhunderten als Kraftwurzel verkauft. Das IOC-Konsenspapier zählt ihn zu den Mitteln ohne überzeugende Belege für Leistungssteigerung.\n\nDas größere praktische Problem sind Mischprodukte: „Energie-Komplexe“ mit Ginseng, Guarana und einer langen Pflanzenliste sind genau die Sorte Produkt, bei der versteckte Stimulanzien aufgetaucht sind.',
+    sources: ['ioc']
+  },
+  {
+    id: 'greenTea',
+    name: 'Grüntee-Extrakt (EGCG)',
+    aliases: ['EGCG', 'Epigallocatechingallat', 'Green Tea Extract', 'Grüntee', 'Catechine'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Catechine aus grünem Tee, meist als EGCG. Sollen Fettverbrennung und Stoffwechsel leicht anregen, oft zusammen mit dem enthaltenen Koffein.',
+    effects: [
+      { text: 'Effekt auf Körperfett sehr klein und in der Praxis kaum bedeutsam.', evidence: 'B' },
+      { text: 'Ein Teil der beobachteten Wirkung geht auf das enthaltene Koffein zurück.', evidence: 'B' },
+      { text: 'Für Leistung kein Beleg.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Hochdosierte Extrakte können die Leber schädigen – dazu gibt es in Europa behördliche Warnungen. Grüner Tee als Getränk ist davon nicht betroffen.',
+    interactions: 'Hemmt die Eisenaufnahme. Nicht zusammen mit einem Eisenpräparat einnehmen.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten. Kann aber Koffein enthalten, ohne dass es deklariert ist.' },
+    contamination: 'mittel',
+    explain: 'Grüntee als Getränk und hochdosierter Grüntee-Extrakt sind zwei verschiedene Dinge. Die EFSA hat sich mit Leberschäden durch konzentriertes EGCG befasst, nachdem Fälle gemeldet wurden.\n\nDer Nutzen für Körperfett ist in Studien so klein, dass er neben Training und Ernährung keine Rolle spielt.\n\nFür dich relevanter: Grüntee hemmt die Eisenaufnahme. Wer Eisen nimmt, sollte Abstand halten.',
+    sources: ['efsa', 'ioc']
+  },
+  {
+    id: 'vitaminB12',
+    name: 'Vitamin B12',
+    aliases: ['Cobalamin', 'Methylcobalamin', 'Cyanocobalamin', 'B-12'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Nötig für die Blutbildung und die Nervenhüllen. Kommt praktisch nur in tierischen Lebensmitteln vor.',
+    effects: [
+      { text: 'Bei Mangel: Blutarmut, Müdigkeit, Nervenschäden – Auffüllen hilft eindeutig.', evidence: 'A' },
+      { text: 'Ohne Mangel keine Leistungssteigerung.', evidence: 'A' },
+      { text: 'Bei rein pflanzlicher Ernährung zwingend nötig.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Sehr gut verträglich, Überschuss wird ausgeschieden.',
+    interactions: 'Metformin und Magensäureblocker senken die Aufnahme über Jahre.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten. Die Injektion fällt aber unter die Mengenbegrenzung für Infusionen.' },
+    contamination: 'gering',
+    explain: 'B12 ist einer der wenigen Mikronährstoffe, bei denen ein Mangel wirklich häufig ist – vor allem bei vegetarischer und veganer Ernährung, und er entwickelt sich über Jahre, weil die Leber einen großen Vorrat hat.\n\nDas ist ein Blutwert, den man messen lässt, statt zu raten. Ein Mangel macht genau das, was Sportler gern dem Training zuschreiben: Müdigkeit und schlechte Erholung.\n\nOhne Mangel bringt zusätzliches B12 nichts. Die Spritze beim Arzt ist nur bei nachgewiesenem Mangel oder Aufnahmestörung sinnvoll.',
+    sources: ['efsa', 'ioc']
+  },
+  {
+    id: 'folate',
+    name: 'Folsäure (Vitamin B9)',
+    aliases: ['Folat', 'Folacin', 'Vitamin B9', 'Methylfolat', '5-MTHF'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Nötig für Zellteilung und Blutbildung. Arbeitet eng mit B12 zusammen.',
+    effects: [
+      { text: 'Bei Mangel Blutarmut; Auffüllen hilft.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Hohe Mengen können einen B12-Mangel verdecken, während die Nervenschäden weiterlaufen.',
+    interactions: 'Einige Medikamente (z. B. Methotrexat) wirken gegen Folsäure.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Folsäure ist vor allem in der Schwangerschaft ein Thema. Für dich ist sie eher ein Beispiel dafür, warum man Vitamine nicht blind kombiniert: Viel Folsäure kann die Blutarmut durch B12-Mangel kaschieren, während die Nerven weiter Schaden nehmen.\n\nIn normaler Mischkost ist ein Mangel selten.',
+    sources: ['efsa']
+  },
+  {
+    id: 'vitaminB6',
+    name: 'Vitamin B6',
+    aliases: ['Pyridoxin', 'Pyridoxal', 'P5P', 'Pyridoxalphosphat'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Hilfsstoff für über 100 Enzyme im Eiweißstoffwechsel und bei der Bildung von Botenstoffen wie Serotonin.',
+    effects: [
+      { text: 'Bei Mangel Hautveränderungen, Blutarmut, Nervenstörungen.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'A' },
+      { text: 'Dauerhaft hohe Mengen schädigen die Nerven.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Über längere Zeit hochdosiert: Taubheit und Kribbeln in Händen und Füßen, teils bleibend. Das ist der Grund für die behördliche Obergrenze.',
+    interactions: 'Kann die Wirkung des Parkinson-Mittels Levodopa verringern.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'B6 ist der wichtigste Beleg dafür, dass „wasserlöslich“ nicht automatisch „unbedenklich“ heißt. Hochdosierte B6-Präparate haben Nervenschäden verursacht, die nicht immer vollständig zurückgehen.\n\nIn vielen Kombipräparaten steckt B6 in Mengen weit über dem Bedarf. Wer mehrere solcher Produkte nimmt, summiert unbemerkt.\n\nGenau dafür ist die Spalte mit den Tagessummen in dieser App gedacht.',
+    sources: ['efsa']
+  },
+  {
+    id: 'selenium',
+    name: 'Selen',
+    aliases: ['Selenium', 'Natriumselenit', 'Selenomethionin'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Baustein von Enzymen, die Zellen vor oxidativem Stress schützen, und wichtig für die Schilddrüse.',
+    effects: [
+      { text: 'Bei Mangel gestörte Schilddrüsenfunktion und schlechterer Zellschutz.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' },
+      { text: 'Der Abstand zwischen Bedarf und Giftigkeit ist klein.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Überdosierung: Knoblauchgeruch im Atem, Haarausfall, brüchige Nägel, Nervenstörungen.',
+    interactions: 'Hohe Mengen Vitamin C können die Aufnahme bestimmter Selenformen verringern.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Selen ist der Mineralstoff mit dem kleinsten Sicherheitsabstand: Der Bedarf liegt im Bereich von Mikrogramm, und ab etwa dem Vierfachen wird es ungesund.\n\nIn Europa sind die Böden selenarm, trotzdem ist ein echter Mangel bei normaler Ernährung selten. Paranüsse sind so selenreich, dass ein paar Stück am Tag schon die Obergrenze erreichen können.\n\nFazit: nicht raten, sondern bei Verdacht messen lassen.',
+    sources: ['efsa']
+  },
+  {
+    id: 'iodine',
+    name: 'Jod',
+    aliases: ['Iodine', 'Kaliumiodid', 'Jodid', 'Seetang', 'Kelp'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Baustein der Schilddrüsenhormone, die den gesamten Energieumsatz steuern.',
+    effects: [
+      { text: 'Bei Mangel Schilddrüsenvergrößerung und Leistungsabfall.', evidence: 'A' },
+      { text: 'Zu viel Jod kann die Schilddrüse ebenfalls stören.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Über- wie Unterversorgung stören die Schilddrüse. Algenpräparate enthalten teils extrem hohe Mengen.',
+    interactions: 'Wichtig bei bestehender Schilddrüsenerkrankung – dann nur nach ärztlicher Absprache.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Jod ist in Deutschland durch jodiertes Speisesalz weitgehend abgedeckt. Problematisch sind Algen- und Kelp-Präparate: Dort schwankt der Jodgehalt enorm, und Vergiftungsfälle sind beschrieben.\n\nWer eine Schilddrüsenerkrankung hat, sollte Jodpräparate grundsätzlich mit der Ärztin oder dem Arzt besprechen.',
+    sources: ['efsa']
+  },
+  {
+    id: 'potassium',
+    name: 'Kalium',
+    aliases: ['Potassium', 'Kaliumcitrat', 'Kaliumchlorid'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Wichtigstes Mineral innerhalb der Zellen. Steuert zusammen mit Natrium die elektrische Erregbarkeit von Nerven und Muskeln.',
+    effects: [
+      { text: 'Bei Mangel Muskelschwäche und Herzrhythmusstörungen.', evidence: 'A' },
+      { text: 'Hohe Zufuhr über Lebensmittel senkt den Blutdruck leicht.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Hochdosierte Präparate können den Herzrhythmus gefährlich stören, besonders bei eingeschränkter Nierenfunktion.',
+    interactions: 'Bestimmte Blutdruckmittel (ACE-Hemmer, Sartane) und Entwässerungsmittel heben den Kaliumspiegel.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Kalium ist der Fall, in dem Lebensmittel eindeutig besser sind als Kapseln: Kartoffeln, Bananen, Hülsenfrüchte liefern reichlich, ohne dass der Spiegel sprunghaft steigt.\n\nHochdosierte Kaliumpräparate sind nicht harmlos. Beim Schwitzen verliert der Körper deutlich mehr Natrium als Kalium – wer nach langen Einheiten etwas ersetzt, braucht in erster Linie Salz.',
+    sources: ['efsa']
+  },
+  {
+    id: 'peaProtein',
+    name: 'Erbsenprotein',
+    aliases: ['Pea Protein', 'Erbsenisolat', 'Veganes Protein', 'Pflanzenprotein'],
+    category: 'macronutrient',
+    unit: 'g',
+    mechanism: 'Pflanzliches Eiweißpulver aus gelben Erbsen. Etwas weniger Leucin und Methionin als Molkeneiweiß.',
+    effects: [
+      { text: 'Bei gleicher Eiweißmenge ähnlicher Muskelaufbau wie mit Molkeneiweiß.', evidence: 'B' },
+      { text: 'Wegen des niedrigeren Leucingehalts braucht es etwas größere Portionen.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Gut verträglich, laktosefrei. Geschmack erdig.',
+    interactions: 'Keine bekannten.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Erbsenprotein ist die gängigste vegane Alternative zu Whey. Bei vergleichbarer Eiweißmenge sind die Ergebnisse in Studien ähnlich.\n\nDas Verunreinigungsrisiko ist hier wie bei allen Pulvern das eigentliche Thema: Schwermetalle aus dem Boden sind bei Pflanzenproteinen eher ein Thema als bei Molke. Produkte der Kölner Liste sind zusätzlich auf Dopingsubstanzen geprüft.',
+    sources: ['ioc', 'koelnerListe']
+  },
+  {
+    id: 'mct',
+    name: 'MCT-Öl',
+    aliases: ['Mittelkettige Triglyceride', 'MCT', 'C8', 'Caprylsäure', 'Kokosöl-Extrakt'],
+    category: 'macronutrient',
+    unit: 'ml',
+    mechanism: 'Mittelkettige Fette, die ohne Umweg über die Lymphe direkt in die Leber gelangen und dort schnell zu Energie oder Ketonen werden.',
+    effects: [
+      { text: 'Liefert schnell verfügbare Energie, ohne den Blutzucker zu erhöhen.', evidence: 'B' },
+      { text: 'Für Ausdauerleistung kein überzeugender Beleg.', evidence: 'C' },
+      { text: 'Fett als Wettkampfenergie ist Kohlenhydraten bei hoher Intensität unterlegen.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Durchfall und Bauchkrämpfe, schon ab kleinen Mengen. Langsam steigern.',
+    interactions: 'Keine bekannten.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'MCT-Öl hat durch die Keto-Welle Aufmerksamkeit bekommen. Für Sprintschwimmen ist es nicht der richtige Brennstoff: Bei hoher Intensität arbeitet der Muskel fast ausschließlich mit Kohlenhydraten, nicht mit Fett.\n\nDie Magen-Darm-Nebenwirkungen sind kein Randthema – vor einem Wettkampf wäre MCT ein unnötiges Risiko.',
+    sources: ['ioc']
+  },
+  {
+    id: 'tribulus',
+    name: 'Tribulus terrestris',
+    aliases: ['Erdsternchen', 'Burzeldorn', 'Tribulus', 'Testo-Booster'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Pflanzenextrakt, der als „Testosteron-Booster“ verkauft wird. Ein Mechanismus beim Menschen ist nicht belegt.',
+    effects: [
+      { text: 'Erhöht den Testosteronspiegel bei gesunden Männern nicht.', evidence: 'B' },
+      { text: 'Verbessert Kraft oder Muskelmasse nicht.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Magenbeschwerden. Einzelne Berichte über Leber- und Nierenschäden bei hohen Mengen.',
+    interactions: 'Kann den Blutzucker senken.',
+    doping: { status: 'erlaubt', note: 'Nicht selbst verboten – aber „Testo-Booster“-Mischungen sind eine bekannte Quelle nicht deklarierter Steroide.' },
+    contamination: 'hoch',
+    explain: 'Tribulus ist bewusst drin, obwohl es nicht wirkt. Es ist das beste Beispiel für die Produktgruppe „Testo-Booster“, in der wiederholt echte anabole Steroide gefunden wurden, ohne dass sie auf der Packung standen.\n\nFür dich ist die Botschaft: Das Risiko bei diesen Produkten liegt nicht in der beworbenen Pflanze, sondern in dem, was ungenannt daneben in der Kapsel steckt. Das sind die Fälle, in denen Sportler unverschuldet gesperrt werden.',
+    sources: ['ioc', 'koelnerListe']
+  },
+  {
+    id: 'insulin',
+    name: 'Insulin',
+    aliases: ['Insulinanaloga', 'Humaninsulin'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Hormon, das Zucker und Aminosäuren in die Zellen schleust. Im Doping zusammen mit anderen Mitteln eingesetzt, um den Aufbau zu verstärken.',
+    effects: [
+      { text: 'Fördert die Einlagerung von Nährstoffen in die Muskelzelle.', evidence: 'A' },
+      { text: 'Bei Gesunden lebensgefährlich: Unterzuckerung kann zu Krampfanfall, Hirnschaden und Tod führen.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Schwere Unterzuckerung mit Bewusstlosigkeit, bleibenden Hirnschäden und Todesfällen. Für Menschen ohne Diabetes besteht kein medizinischer Grund.',
+    interactions: 'Mit allem, was den Blutzucker senkt, auch mit Alkohol und langem Training.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten. Für Menschen mit Diabetes ist eine medizinische Ausnahmegenehmigung möglich.', wadaClass: 'S4 – Hormone und Stoffwechsel-Modulatoren' },
+    contamination: 'gering',
+    explain: 'Insulin ist unter den Dopingmitteln dasjenige mit dem schnellsten Weg ins Krankenhaus. Ein Fehler in der Menge wirkt innerhalb von Minuten bis Stunden, und die Gegenmaßnahme – Zucker – muss sofort verfügbar sein.\n\nEs gibt dokumentierte Todesfälle bei Sportlern.\n\nAus demselben Grund wie bei allen verbotenen Einträgen stehen hier keine Mengen, keine Halbwertszeiten und keine Nachweiszeiten.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'betaBlocker',
+    name: 'Betablocker',
+    aliases: ['Propranolol', 'Metoprolol', 'Bisoprolol', 'Beta-Blocker'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Blockieren die Wirkung von Adrenalin am Herzen. Puls und Zittern nehmen ab, die Hand wird ruhiger.',
+    effects: [
+      { text: 'Senken Herzfrequenz und körperliche Zeichen von Nervosität.', evidence: 'A' },
+      { text: 'Vorteil nur in Sportarten, die Ruhe und Zielgenauigkeit verlangen.', evidence: 'B' },
+      { text: 'Senken die Ausdauerleistung deutlich.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Niedriger Blutdruck, Schwindel, Müdigkeit, Atemprobleme bei Asthma, deutlich geringere Ausdauerleistung.',
+    interactions: 'Mit Blutdruck- und Asthmamitteln.',
+    doping: { status: 'im-wettkampf-verboten', note: 'Nur in bestimmten Sportarten verboten, zum Beispiel Bogenschießen, Schießen, Billard, Darts und Golf. Im Schwimmen steht es nicht auf der Liste – und würde dort auch schaden statt helfen.', wadaClass: 'P1 – Betablocker (nur bestimmte Sportarten)' },
+    contamination: 'gering',
+    explain: 'Betablocker sind der Beweis dafür, dass die Verbotsliste nicht nach „stark“ sortiert ist, sondern nach „unfairer Vorteil in dieser Sportart“. Im Schießen ist eine ruhige Hand alles – im Schwimmen bremst ein gedämpfter Puls dich aus.\n\nDeshalb sind sie nur in wenigen Sportarten verboten.\n\nWichtig für dich als Information: Wer ein Herzmittel verordnet bekommt, muss das im Wettkampfsport trotzdem prüfen lassen. Die NADA-Datenbank sagt für jedes Medikament, ob es erlaubt ist.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'salbutamol',
+    name: 'Beta-2-Mimetika (Asthmasprays)',
+    aliases: ['Salbutamol', 'Formoterol', 'Terbutalin', 'Asthmaspray', 'Albuterol'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Erweitern die Bronchien. In hohen Mengen, vor allem als Tablette oder Spritze, wirken sie zusätzlich aufbauend und fettabbauend.',
+    effects: [
+      { text: 'Als Spray in erlaubten Mengen wirksam gegen Belastungsasthma, ohne Leistungsvorteil bei Gesunden.', evidence: 'A' },
+      { text: 'In hohen Mengen systemisch aufbauende Wirkung.', evidence: 'B' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Zittern, Herzklopfen, Unruhe, Muskelkrämpfe. Bei hohen systemischen Mengen Herzrhythmusstörungen.',
+    interactions: 'Verstärkt die Wirkung anderer Stimulanzien.',
+    doping: { status: 'grenzwert', note: 'Salbutamol, Formoterol und Salmeterol sind als Spray bis zu einer festgelegten Höchstmenge erlaubt. Darüber hinaus und in allen anderen Formen verboten. Es gilt zusätzlich ein Grenzwert im Urin – deshalb unbedingt die aktuelle NADA-Information lesen.', wadaClass: 'S3 – Beta-2-Agonisten' },
+    contamination: 'gering',
+    explain: 'Asthmasprays sind der häufigste Grund, warum Leistungssportler überhaupt mit der Verbotsliste in Berührung kommen. Belastungsasthma ist unter Schwimmern besonders verbreitet – Chlor und kalte, feuchte Luft reizen die Atemwege.\n\nDie Regel ist eng: bestimmte Wirkstoffe, nur als Spray, nur bis zu einer Höchstmenge je Zeitraum. Wer mehr braucht, braucht eine medizinische Ausnahmegenehmigung, und die muss vorher beantragt werden.\n\nDeshalb ist dieser Eintrag hier als „Grenzwert“ markiert und nicht als schlicht verboten. Mengen stehen hier trotzdem keine: Die gültigen Zahlen ändern sich und gehören in die aktuelle NADA-Auskunft, nicht in eine Trainings-App.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'dhea',
+    name: 'DHEA',
+    aliases: ['Dehydroepiandrosteron', 'Prasteron', 'Prohormon'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Vorstufe von Testosteron und Östrogen. Der Körper baut es in die eigentlichen Hormone um.',
+    effects: [
+      { text: 'Erhöht bei jungen Männern Testosteron oder Muskelmasse nicht messbar.', evidence: 'B' },
+      { text: 'Verändert aber die Hormonwerte im Dopingtest.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Akne, Haarausfall, Stimmungsschwankungen; bei Frauen Vermännlichung. Langzeitfolgen unklar.',
+    interactions: 'Mit hormonell wirksamen Medikamenten.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten, auch außerhalb des Wettkampfs. In den USA frei als Nahrungsergänzungsmittel verkäuflich – das ist eine klassische Falle beim Online-Kauf.', wadaClass: 'S1.1 – Anabole androgene Steroide' },
+    contamination: 'hoch',
+    explain: 'DHEA ist der am leichtesten versehentlich einzunehmende verbotene Stoff. In den USA steht es als „Anti-Aging-Supplement“ frei im Regal und wird online verschickt, in Deutschland ist es verschreibungspflichtig und im Sport jederzeit verboten.\n\nDazu kommt: DHEA ist eine der Substanzen, die in Verunreinigungsanalysen von Nahrungsergänzungsmitteln regelmäßig auftauchen, ohne auf der Packung zu stehen.\n\nWirksam ist es bei jungen Männern nach der Studienlage ohnehin nicht – nur nachweisbar.',
+    sources: ['wada', 'nada', 'koelnerListe']
+  },
+  {
+    id: 'probenecid',
+    name: 'Maskierungsmittel (z. B. Probenecid)',
+    aliases: ['Probenecid', 'Maskierungsmittel', 'Masking Agents', 'Plasmaexpander'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Verändern die Ausscheidung über die Niere oder verdünnen Blut und Urin, damit andere Stoffe im Test nicht mehr auffallen.',
+    effects: [
+      { text: 'Steigern die Leistung selbst nicht.', evidence: 'A' },
+      { text: 'Erschweren den Nachweis anderer verbotener Stoffe.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Je nach Mittel Nierenbelastung, Gichtanfälle, Elektrolytentgleisungen.',
+    interactions: 'Verändern die Ausscheidung vieler Medikamente, auch von Antibiotika.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten. Der Besitz und die Anwendung gelten als Dopingvergehen, obwohl die Mittel die Leistung gar nicht steigern.', wadaClass: 'S5 – Diuretika und Maskierungsmittel' },
+    contamination: 'gering',
+    explain: 'Maskierungsmittel sind die Gruppe, bei der am deutlichsten wird, dass es beim Dopingverbot nicht nur um Leistung geht, sondern um die Funktionsfähigkeit der Kontrollen.\n\nProbenecid selbst ist ein altes Gichtmittel. Es verlangsamt die Ausscheidung anderer Stoffe über die Niere – und wurde deshalb in den 1980er-Jahren zum Verdecken von Steroiden eingesetzt.\n\nFür dich praktisch: Auch ein ärztlich verordnetes Gichtmittel kann auf der Liste stehen. Jedes verschriebene Medikament lässt sich in der NADA-Datenbank prüfen.',
+    sources: ['wada', 'nada']
   }
 ];
