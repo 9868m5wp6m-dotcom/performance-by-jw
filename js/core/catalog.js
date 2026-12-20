@@ -1,6 +1,7 @@
 // Parameter catalog: what every value in the app means. Each data point the app stores or derives points to one
 // entry here (label, unit, category, explanation, how it is measured, and whether higher or lower is better).
 // Used by the glossary page, the data export for external AI tools and the test/diagnostics module.
+import { SUBSTANCES, canLog } from './supplements/catalog.js';
 
 export const CATEGORIES = {
   recovery: 'Erholung & Schlaf', body: 'Körper', nutrition: 'Ernährung & Energie', load: 'Trainingsbelastung',
@@ -185,6 +186,16 @@ export const PARAMETERS = {
   startBreakout: P('swim', 'Start: Auftauchweite', 'm', 'Distanz bis zum Auftauchen nach dem Start.', { method: 'Video / Bahnmarkierung', better: 'higher', decimals: 1 }),
   startDolphinKicks: P('swim', 'Start: Delfinkicks', 'Anzahl', 'Delfinkicks unter Wasser nach dem Start.', { method: 'Zählen / Video', decimals: 0 })
 };
+
+// Supplemente: Für jede eintragbare Substanz gibt es automatisch einen Parameter `intake_<id>`.
+// So erscheinen Einnahmen im Lexikon, im Rohdaten-Export und in den Zusammenhängen, ohne dass
+// der Katalog bei jedem neuen Eintrag von Hand nachgezogen werden muss.
+for (const s of SUBSTANCES) {
+  if (!canLog(s)) continue;
+  PARAMETERS[`intake_${s.id}`] = P('lifestyle', `${s.name} eingenommen`, s.unit || 'mg',
+    `Im Supplemente-Tagebuch erfasste Tagesmenge ${s.name}.`,
+    { method: 'Supplemente-Tagebuch', decimals: s.unit === 'g' ? 1 : 0 });
+}
 
 /** Maps a stored measurement kind to its catalog key (identical names except the subjective sleep score). */
 export const paramFor = (key) => PARAMETERS[key] || null;

@@ -1,16 +1,16 @@
 // Versioned backup format, migrations, validation, Swift-export conversion and CSV tables.
 // Pure functions (no browser APIs) so they can be unit-tested in Node.
-import { DATA_SCHEMA_VERSION, validateMeasurement, validateSwimSession, validateStrengthWorkout, validateMeal, validateWellness, validateRace, validateGoal, validateVBT, validatePlan, validateTargets, makeSwimRep, validateRoutine, validateActivity } from './model.js';
+import { DATA_SCHEMA_VERSION, validateMeasurement, validateSwimSession, validateStrengthWorkout, validateMeal, validateWellness, validateRace, validateGoal, validateVBT, validatePlan, validateTargets, makeSwimRep, validateRoutine, validateActivity, validateSupplementIntake } from './model.js';
 import { toCSV } from './import/csv.js';
 import { isValidDate, iso } from './dates.js';
 
 export const BACKUP_FORMAT = 'performance-by-jw-backup';
-export const COLLECTIONS = ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'importQueue', 'externalRecords', 'routines', 'activities'];
+export const COLLECTIONS = ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'importQueue', 'externalRecords', 'routines', 'activities', 'supplementIntakes'];
 export const SETTINGS_KEYS = ['profile', 'targets', 'reminders', 'aiConsent', 'recStates', 'chat', 'aiCoach'];
 
 const VALIDATORS = {
   measurements: validateMeasurement, swims: validateSwimSession, strength: validateStrengthWorkout, meals: validateMeal,
-  wellness: validateWellness, races: validateRace, goals: validateGoal, vbt: validateVBT, plans: validatePlan, routines: validateRoutine, activities: validateActivity
+  wellness: validateWellness, races: validateRace, goals: validateGoal, vbt: validateVBT, plans: validatePlan, routines: validateRoutine, activities: validateActivity, supplementIntakes: validateSupplementIntake
 };
 
 export function emptyData() {

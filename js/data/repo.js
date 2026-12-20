@@ -5,7 +5,7 @@ import { COLLECTIONS, buildBackup, inspectBackup, emptyData } from '../core/back
 import { generateSampleData } from '../core/sample.js';
 import {
   validateMeasurement, validateSwimSession, validateStrengthWorkout, validateMeal, validateWellness,
-  validateRace, validateGoal, validateVBT, validatePlan, validateTargets, validateProfile, defaultProfile, defaultReminders, ValidationError, validateRoutine, validateActivity } from '../core/model.js';
+  validateRace, validateGoal, validateVBT, validatePlan, validateTargets, validateProfile, defaultProfile, defaultReminders, ValidationError, validateRoutine, validateActivity, validateSupplementIntake } from '../core/model.js';
 import { defaultAIConsent } from '../core/analytics/coach.js';
 import { uuid } from '../core/util.js';
 import { iso } from '../core/dates.js';
@@ -16,7 +16,7 @@ const MODE_KEY = 'pbjw-mode';
 
 const VALIDATORS = {
   measurements: validateMeasurement, swims: validateSwimSession, strength: validateStrengthWorkout, meals: validateMeal,
-  wellness: validateWellness, races: validateRace, goals: validateGoal, vbt: validateVBT, plans: validatePlan, routines: validateRoutine, activities: validateActivity
+  wellness: validateWellness, races: validateRace, goals: validateGoal, vbt: validateVBT, plans: validatePlan, routines: validateRoutine, activities: validateActivity, supplementIntakes: validateSupplementIntake
 };
 
 class Repository extends EventTarget {

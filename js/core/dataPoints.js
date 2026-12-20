@@ -14,6 +14,8 @@ import { toCSV } from './import/csv.js';
 import { halves } from './analytics/raceDb.js';
 import { PROTOCOLS, validDiagnostics } from './analytics/diagnostics.js';
 import { activityFor } from './import/whoop.js';
+import { dailyIntakeTotals, caffeineForDay } from './supplements/analysis.js';
+import { substanceById } from './supplements/catalog.js';
 
 /** Session length in minutes: entered value, else the matching WHOOP workout, else null. */
 export function sessionMinutes(record, kind, activities = []) {
@@ -68,7 +70,10 @@ export function allDataPoints(data, { now = new Date() } = {}) {
 
   for (const c of data.wellness || []) {
     for (const f of WELLNESS_FIELDS) add(WELLNESS_PARAM[f.key] || f.key, c[f.key], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
-    for (const k of ['caffeineMg', 'alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
+    // Koffein: Das Tagebuch hat Vorrang vor dem Check-in, damit nichts doppelt gezählt wird.
+    const caff = caffeineForDay(data.supplementIntakes || [], dayKey(c.date), c.caffeineMg);
+    if (caff) add('caffeineMg', caff.mg, c.date, { origin: 'manual', subjective: true, session: caff.source, context: caff.source === 'Tagebuch' ? 'Summe aus dem Supplemente-Tagebuch' : '' });
+    for (const k of ['alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (typeof c.examPhase === 'boolean') add('examPhase', c.examPhase ? 1 : 0, c.date, { origin: 'manual', subjective: true });
     if (Array.isArray(c.supplements)) for (const k of Object.keys(SUPPLEMENTS)) add(`supp_${k}`, c.supplements.includes(k) ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     for (const [k, comps] of Object.entries(c.supplementDoses || {})) {
@@ -80,6 +85,21 @@ export function allDataPoints(data, { now = new Date() } = {}) {
       for (const x of c.complaints) add('complaintPain', x.pain, c.date, { origin: 'manual', subjective: true, session: 'Check-in', context: COMPLAINT_REGIONS[x.region] || x.region });
     }
     if (c.illness !== undefined) add('illness', c.illness === 'coming' || c.illness === 'sick' ? 1 : 0, c.date, { origin: 'manual', subjective: true, context: c.illness || '' });
+  }
+
+  // Supplemente-Tagebuch: Tagesmenge je Substanz. Koffein steht nur hier, wenn es an diesem Tag
+  // keinen Check-in gibt – sonst hat es die Schleife oben schon aus dem Tagebuch eingetragen.
+  const checkInDays = new Set((data.wellness || []).map((c) => dayKey(c.date)));
+  for (const [key, day] of dailyIntakeTotals(data.supplementIntakes || [])) {
+    const noon = new Date(fromDayKey(key).getFullYear(), fromDayKey(key).getMonth(), fromDayKey(key).getDate(), 12);
+    for (const [id, v] of day) {
+      if (id === 'caffeine') {
+        if (!checkInDays.has(key)) add('caffeineMg', v.amount, noon, { origin: 'manual', subjective: true, session: 'Tagebuch', context: 'Summe aus dem Supplemente-Tagebuch' });
+        continue;
+      }
+      const s = substanceById(id);
+      if (s) add(`intake_${id}`, v.amount, noon, { origin: 'manual', subjective: true, session: 'Supplemente-Tagebuch', context: v.count > 1 ? `${v.count} Einnahmen` : '' });
+    }
   }
 
   const mealDays = new Map();

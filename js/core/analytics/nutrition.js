@@ -4,9 +4,10 @@ import { sum, mean, groupBy, isNum } from '../util.js';
 import { dayKey, eachDay, startOfWeek, rangeIsValid, inRange, toDate, startOfDay, addDays, daysBetween } from '../dates.js';
 import { BODY_KINDS, completedMeters } from '../model.js';
 import { MICROS } from '../import/health.js';
+import { intakeNutrition } from '../supplements/analysis.js';
 
 /** A day counts as logged only when at least one meal was entered. Expenditure is never inferred. */
-export function nutritionInsights(meals, measurements, targets, r) {
+export function nutritionInsights(meals, measurements, targets, r, intakes = []) {
   if (!rangeIsValid(r)) {
     return { days: [], loggedDays: 0, averageCalories: null, averageProteinGrams: null, averageCarbohydrateGrams: null, averageFatGrams: null, averageFiberGrams: null, approvedTarget: null, expenditureDays: 0, measuredExpenditureDays: 0, estimatedExpenditureDays: 0, balanceDays: 0, notes: ['Ungültiger Zeitraum.'] };
   }
@@ -16,15 +17,18 @@ export function nutritionInsights(meals, measurements, targets, r) {
   const days = eachDay(r).map((day) => {
     const key = dayKey(day);
     const entries = mealGroups.get(key) || [];
-    const has = entries.length > 0;
-    const intake = has ? sum(entries.map((e) => e.calories)) : null;
+    // Nährwerte aus Supplementen (Whey, Maltodextrin …) zählen zur Tagessumme, getrennt ausgewiesen
+    const supp = intakeNutrition(intakes, key);
+    const has = entries.length > 0 || Boolean(supp);
+    const intake = has ? sum(entries.map((e) => e.calories)) + (supp?.calories || 0) : null;
     const fiberEntries = entries.filter((e) => isNum(e.fiberGrams));
     const exp = (expGroups.get(key) || []).slice().sort((a, b) => toDate(a.measuredAt) - toDate(b.measuredAt)).pop() || null;
     return {
       day, key, intakeCalories: intake,
-      proteinGrams: has ? sum(entries.map((e) => e.proteinGrams)) : null,
-      carbohydrateGrams: has ? sum(entries.map((e) => e.carbohydrateGrams)) : null,
-      fatGrams: has ? sum(entries.map((e) => e.fatGrams)) : null,
+      proteinGrams: has ? sum(entries.map((e) => e.proteinGrams)) + (supp?.proteinGrams || 0) : null,
+      carbohydrateGrams: has ? sum(entries.map((e) => e.carbohydrateGrams)) + (supp?.carbohydrateGrams || 0) : null,
+      fatGrams: has ? sum(entries.map((e) => e.fatGrams)) + (supp?.fatGrams || 0) : null,
+      supplementCalories: supp?.calories ?? null, supplementEntries: supp?.entries ?? 0,
       fiberGrams: fiberEntries.length ? sum(fiberEntries.map((e) => e.fiberGrams)) : null,
       mealCount: entries.length,
       targetCalories: approved?.calories ?? null,
@@ -38,6 +42,7 @@ export function nutritionInsights(meals, measurements, targets, r) {
   const estimated = expDays.filter((d) => d.expenditureIsEstimate === true);
   const notes = [
     'Tage ohne dokumentierte Mahlzeit gelten als fehlende Daten, nicht als 0 kcal.',
+    'Nährwerte aus Supplementen (z. B. Eiweißpulver) zählen mit, wenn sie beim Eintragen erfasst wurden.',
     'Ein Energievergleich wird nur angezeigt, wenn sowohl Nahrungsaufnahme als auch ein gespeicherter Verbrauchswert vorliegen.',
     'Der jeweils letzte Verbrauchswert eines Tages wird verwendet; mehrere Messungen werden nicht addiert.'
   ];
@@ -112,7 +117,7 @@ export function weighInStatus(measurements, now = new Date(), targetPerWeek = 2)
 export function nutritionPerformanceReview(data, generatedAt = new Date()) {
   const start14 = startOfDay(addDays(generatedAt, -13));
   const r14 = { start: start14, end: generatedAt };
-  const nutrition = nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r14);
+  const nutrition = nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r14, data.supplementIntakes || []);
   const body = bodyComposition(data.measurements || []);
   const weekly = weeklyBodyWeight(data.measurements || [], generatedAt);
   let weeklyRate = null;
@@ -173,7 +178,7 @@ export function nutritionPerformanceReview(data, generatedAt = new Date()) {
  */
 export function proposeNutritionTargets(data, { now = new Date(), goal = 'maintain', proteinPerKg = 2.0, fatPerKg = 1.0 } = {}) {
   const r = { start: startOfDay(addDays(now, -27)), end: now };
-  const n = nutritionInsights(data.meals || [], data.measurements || [], null, r);
+  const n = nutritionInsights(data.meals || [], data.measurements || [], null, r, data.supplementIntakes || []);
   const weekly = weeklyBodyWeight((data.measurements || []).filter((m) => inRange(m.measuredAt, r)), now);
   const latestWeight = [...(data.measurements || [])].filter((m) => m.kind === 'bodyWeight').sort((a, b) => toDate(b.measuredAt) - toDate(a.measuredAt))[0];
   const reasons = [];

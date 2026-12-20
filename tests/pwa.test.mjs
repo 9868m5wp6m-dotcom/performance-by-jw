@@ -35,6 +35,10 @@ test('no external URLs, CDNs, trackers or API keys in app code', () => {
     let s = readFileSync(join(root, f), 'utf8');
     if (WHOOP_FILES.includes(f)) s = s.replace(/https:\/\/api\.prod\.whoop\.com|https:\/\/9868m5wp6m-dotcom\.github\.io/g, '');
     if (f === 'whoop/worker.js') s = s.replace(/https:\/\/api\.hevyapp\.com/g, '');
+    // The supplement catalogue cites literature and official lists. These are references the user
+    // can open, never resources the app loads – the CSP blocks loading from them, and the
+    // remote-fetch check below still applies to this file.
+    if (f === 'js/core/supplements/sources.js') s = s.replace(/https:\/\/(doi\.org|www\.wada-ama\.org|www\.nada\.de|www\.koelnerliste\.com|www\.efsa\.europa\.eu)/g, '');
     // The GitHub data backup talks only to the GitHub API (the user's own private repository).
     if (f === 'js/data/githubSync.js' || f === 'js/ui/pages/health.js' || f === 'index.html') s = s.replace(/https:\/\/api\.github\.com/g, '');
     assert.ok(!/https?:\/\/(?!localhost|127\.0\.0\.1)[a-z0-9.-]+\.[a-z]{2,}/i.test(s.replace(/http:\/\/www\.w3\.org\/2000\/svg/g, '')), `external URL in ${f}`);

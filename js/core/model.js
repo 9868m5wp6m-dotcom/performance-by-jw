@@ -2,6 +2,7 @@
 // models of the Swift reference implementation so Swift JSON exports stay importable.
 import { isNum, uuid } from './util.js';
 import { isValidDate, iso } from './dates.js';
+import { substanceById, canLog, UNITS } from './supplements/catalog.js';
 
 export const DATA_SCHEMA_VERSION = 1;
 
@@ -494,6 +495,22 @@ export function validateRoutine(r) {
 }
 
 // ---------- Wearable activities (e.g. WHOOP workouts with heart rate) ----------
+/**
+ * Eine Einnahme aus dem Supplemente-Tagebuch. Verbotene Substanzen lassen sich nicht eintragen –
+ * die App soll kein Dopingtagebuch werden.
+ */
+export function validateSupplementIntake(x) {
+  const s = substanceById(x.substanceId);
+  if (!s) fail('Unbekannte Substanz.', 'substanceId');
+  if (!canLog(s)) fail(`${s.name} steht auf der Verbotsliste und kann nicht eingetragen werden.`, 'substanceId');
+  if (!isValidDate(x.takenAt)) fail('Ungültiger Zeitpunkt.', 'takenAt');
+  if (!isNum(x.amount) || x.amount <= 0 || x.amount > 100000) fail('Die Menge muss größer als 0 sein.', 'amount');
+  if (!UNITS.includes(x.unit)) fail('Unbekannte Einheit.', 'unit');
+  for (const key of ['kcal', 'proteinGrams', 'carbohydrateGrams', 'fatGrams']) {
+    if (!optNum(x[key]) && !(isNum(x[key]) && x[key] >= 0 && x[key] <= 5000)) fail('Nährwerte sind unplausibel.', key);
+  }
+}
+
 export function validateActivity(a) {
   if (!nonEmpty(a.origin) || !nonEmpty(a.externalID)) fail('Herkunft fehlt.', 'origin');
   if (!isValidDate(a.start) || !isValidDate(a.end) || new Date(a.end) < new Date(a.start)) fail('Ungültiger Zeitraum.', 'start');

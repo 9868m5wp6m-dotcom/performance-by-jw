@@ -2,7 +2,7 @@
 // Falls back to an in-memory store if IndexedDB is unavailable (data is then not persistent).
 import { COLLECTIONS } from '../core/backup.js';
 
-export const IDB_VERSION = 3;
+export const IDB_VERSION = 4;
 const STORES = [...COLLECTIONS, 'settings'];
 const ALL_STORES = [...STORES, 'snapshots'];
 const MEMORY = new Map();
@@ -28,6 +28,10 @@ const UPGRADES = {
   3: (db) => {
     db.createObjectStore('routines', { keyPath: 'id' });
     db.createObjectStore('activities', { keyPath: 'id' }).createIndex('start', 'start');
+  },
+  // v4: Einnahmen aus dem Supplemente-Tagebuch. Nur ein neuer Speicher – bestehende bleiben unberührt.
+  4: (db) => {
+    db.createObjectStore('supplementIntakes', { keyPath: 'id' }).createIndex('takenAt', 'takenAt');
   }
 };
 

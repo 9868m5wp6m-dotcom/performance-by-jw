@@ -12,6 +12,8 @@ import { allDataPoints } from './dataPoints.js';
 import { periodizationStatus } from './analytics/periodTargets.js';
 import { PARAMETERS, CATEGORIES } from './catalog.js';
 import { microSummary, microDigits } from './analytics/nutrition.js';
+import { intakeSummary } from './supplements/analysis.js';
+import { substanceById, bestEvidence, EVIDENCE_LABELS } from './supplements/catalog.js';
 
 export const AI_COACH_DEFAULTS = {
   goal: '', reminder: true, weekday: 0, time: '19:00', weeks: 1, lastReportAt: null,
@@ -333,6 +335,18 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
     out.push('', '## Alltag & Nahrungsergänzung (Angaben im Check-in beziehen sich auf den Vortag bzw. Vorabend)',
       table(['Tag', 'Koffein mg', 'Koffein nach 14 Uhr', 'Alkohol', 'Spätes Essen', 'Lernstress', 'Prüfungsphase', 'Schritte', 'Genommen (Menge)'],
         wellness.map((c) => [dayLabel(c.date), n(c.caffeineMg), yn(c.lateCaffeine), n(c.alcoholDrinks), yn(c.lateMeal), n(c.studyStress), yn(c.examPhase), n(c.steps), suppText(c)])));
+  }
+
+  // Supplemente-Tagebuch: 30-Tage-Zusammenfassung, unabhängig vom Berichtszeitraum
+  if (sec.recovery) {
+    const suppRows = intakeSummary(data.supplementIntakes || [], { days: 30, now }).map((x) => {
+      const s2 = substanceById(x.id);
+      const ev = s2 ? bestEvidence(s2) : null;
+      return [x.name, `${x.daysTaken} von 30`, `${fmt(x.total, x.total % 1 ? 1 : 0)} ${x.unit}`, `${fmt(x.perTakenDay, x.perTakenDay % 1 ? 1 : 0)} ${x.unit}`, ev ? `${ev} – ${EVIDENCE_LABELS[ev]}` : '–'];
+    });
+    if (suppRows.length) out.push('', '## Supplemente-Tagebuch (letzte 30 Tage, eigene Einträge)',
+      'Mengen sind die Tagessummen aus dem Tagebuch. Die Spalte Evidenz sagt, wie gut die Wirkung belegt ist – nicht, ob sie bei mir wirkt.',
+      table(['Substanz', 'Tage genommen', 'Summe', 'Ø je Einnahmetag', 'Evidenz'], suppRows));
   }
 
   // Body (non-daily values: all single readings)

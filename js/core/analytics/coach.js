@@ -275,7 +275,7 @@ export function coachContext(data, r, generatedAt = new Date()) {
     generatedAt, rangeStart: r.start, rangeEnd: r.end,
     coverage: { swimSessions: swims.length, strengthWorkouts: strength.length, meals: meals.length, wellnessCheckIns: checkIns.length, measurements: measurements.length, raceResults: races.length },
     training: trainingSummary(data, r), wellness: wellnessAverages(checkIns),
-    nutrition: nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r),
+    nutrition: nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r, data.supplementIntakes || []),
     bodyMeasurements: measurements.filter((m) => BODY_KINDS.includes(m.kind)),
     bestRaceTimes: best.sort((a, b) => localeCompare(a.event, b.event)),
     performanceInsights: performanceInsights(data, r),
@@ -440,7 +440,7 @@ export function controlCenter(data, now = new Date()) {
     generatedAt: now, range: r, training: trainingSummary(data, r),
     weeklyTrend: weeklyTrainingTrend(data, { weeks: 13, endingAt: now }).weeks,
     wellness: wellnessAverages(wellnessIn(data, r)),
-    nutrition: nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r),
+    nutrition: nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r, data.supplementIntakes || []),
     bestRaceTimes: bests,
     recentBodyMeasurements: measurements.filter((m) => BODY_KINDS.includes(m.kind)),
     coverage: {
@@ -583,7 +583,7 @@ export function coachAnswer(question, data, now = new Date()) {
       [`Zeitraum: ${label}.`, 'Fehlende Messarten werden nicht geschätzt oder als null ausgegeben.'], 'Einzelne Messwerte sind keine Trendbewertung.');
   }
   if (containsAny(n, ['ernahr', 'kalorien', 'protein', 'makro', 'kohlenhydrat', 'essen', 'energiebilanz'])) {
-    const rep = nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r);
+    const rep = nutritionInsights(data.meals || [], data.measurements || [], data.targets || null, r, data.supplementIntakes || []);
     if (!rep.loggedDays) return msg(`${label[0].toUpperCase()}${label.slice(1)} sind keine Mahlzeiten dokumentiert. Nicht protokollierte Tage werte ich nicht als null Kalorien.`);
     let text = `An ${rep.loggedDays} von ${days} Tagen wurden Mahlzeiten erfasst. Durchschnitt an dokumentierten Tagen:\n${fmt(rep.averageCalories)} kcal · ${fmt(rep.averageProteinGrams, 1)} g Protein · ${fmt(rep.averageCarbohydrateGrams, 1)} g Kohlenhydrate · ${fmt(rep.averageFatGrams, 1)} g Fett.`;
     if (rep.balanceDays) text += `\nEnergiebilanz an ${rep.balanceDays} Tagen mit Verbrauchswert: Ø ${fmtSigned(rep.averageBalance, 0)} kcal (Verbrauch laut Quelle, ${rep.estimatedExpenditureDays ? 'geschätzt' : 'gemessen'}).`;
