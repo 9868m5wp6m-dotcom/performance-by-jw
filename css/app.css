@@ -727,3 +727,9 @@ details.band-week > summary::marker { content: ''; }
 
 /* Supplemente: Statuszeile über dem Eintrag */
 .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+
+/* Einnahme-Formular: Stoff über die Suche wählen */
+.pick-current { margin: 6px 0 4px; font-size: 0.86rem; color: var(--text-secondary); }
+.pick-list { max-height: 260px; overflow-y: auto; }
+.pick-list button.list-item { width: 100%; text-align: left; background: none; border: 0; }
+.pick-list button[aria-pressed="true"] { background: var(--accent-soft); border-radius: 12px; }

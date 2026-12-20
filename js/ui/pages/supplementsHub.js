@@ -2,7 +2,7 @@
 // Verbotene Substanzen stehen nur zur Information drin: ohne Dosierung, ohne Wirkspiegel
 // und ohne Eintragen-Knopf.
 import { html, icon, topbar, toast, metric, emptyState, segmented } from '../dom.js';
-import { input, select, textarea, formValues, showError, readNumber, readDate } from '../forms.js';
+import { input, select, textarea, formValues, showError, readNumber, readDate, fail } from '../forms.js';
 import { chart } from '../charts.js';
 import { fmt, isNum } from '../../core/util.js';
 import { toDateInput, iso, dayKey, fromDayKey, formatWeekdayDate, formatTime, toDate, addDays } from '../../core/dates.js';
@@ -155,13 +155,17 @@ export function renderIntakeEditor(view, { repo, params }) {
   const day = params.query.day ? fromDayKey(params.query.day) : new Date();
   const when = existing ? toDate(existing.takenAt) : day;
   const back = backTo(params, s ? `#/supplements/s/${s.id}` : '#/supplements');
-  const options = SUBSTANCES.filter(canLog).map((x) => [x.id, `${x.name}${x.aliases?.length ? ` (${x.aliases[0]})` : ''}`]);
   const unit = existing?.unit || (s ? unitOf(s.id) : 'mg');
 
   view.innerHTML = String(html`
     ${topbar(existing ? 'Einnahme ändern' : 'Einnahme eintragen', { back })}
     <form class="card form" id="in-form" novalidate>
-      ${select({ label: 'Substanz', name: 'substanceId', value: preset || options[0]?.[0], options })}
+      <div class="field" id="sub-pick">
+        ${input({ label: 'Stoff suchen', name: 'subq', value: '', optional: false, placeholder: 'Name, Zweitname oder Wirkstoff', hint: 'Zum Beispiel „Bisglycinat“, „Backpulver“ oder „Rote Beete“. Tippfehler sind erlaubt.' })}
+        <input type="hidden" name="substanceId" value="${preset}">
+        <div class="pick-current" id="sub-current"></div>
+        <ul class="list pick-list" id="sub-list"></ul>
+      </div>
       <div class="field-row">${input({ label: 'Tag', name: 'date', type: 'date', value: toDateInput(when), required: true })}${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: `${String(when.getHours()).padStart(2, '0')}:${String(when.getMinutes()).padStart(2, '0')}`, required: true })}</div>
       <div class="field-row">${input({ label: 'Menge', name: 'amount', type: 'decimal', value: v0(existing?.amount), required: true })}${select({ label: 'Einheit', name: 'unit', value: unit, options: UNITS.map((u) => [u, u]) })}</div>
       <details><summary>Nährwerte (nur bei Pulvern und Riegeln nötig)</summary>
@@ -177,11 +181,37 @@ export function renderIntakeEditor(view, { repo, params }) {
 
   const form = view.querySelector('#in-form');
   const unitSel = form.unit;
-  form.substanceId.addEventListener('change', () => { if (!existing) unitSel.value = unitOf(form.substanceId.value); });
+  const listEl = view.querySelector('#sub-list');
+  const currentEl = view.querySelector('#sub-current');
+  const loggable = SUBSTANCES.filter(canLog);
+
+  // Auswahl per Suche: dieselbe Logik wie im Lexikon, damit Zweitnamen und Tippfehler
+  // auch hier funktionieren. Das versteckte Feld hält die tatsächlich gewählte Substanz.
+  function paint(query) {
+    const chosen = substanceById(form.substanceId.value);
+    currentEl.innerHTML = String(chosen
+      ? html`Gewählt: <strong>${chosen.name}</strong> <span class="tiny muted">${CATEGORIES[chosen.category]}</span>`
+      : html`<span class="muted">Noch nichts gewählt.</span>`);
+    const rows = searchSubstances(query, loggable);
+    const show = query.trim() ? rows.slice(0, 12) : rows.slice(0, 8);
+    listEl.innerHTML = String(html`${show.map(({ s: x, via }) => html`<li><button type="button" class="list-item" data-pick="${x.id}" aria-pressed="${x.id === form.substanceId.value}"><div class="li-main"><div class="li-title">${x.name}</div><div class="li-sub">${CATEGORIES[x.category]}${via ? ` · gefunden über „${via}“` : ''}</div></div><div class="li-value">${unitOf(x.id)}</div></button></li>`)}
+      ${!show.length ? html`<li class="muted small" style="padding:10px">Nichts gefunden. Vielleicht anders geschrieben – oder der Stoff steht auf der Verbotsliste und lässt sich nicht eintragen.</li>` : ''}
+      ${!query.trim() && rows.length > show.length ? html`<li class="tiny muted" style="padding:6px 10px">… und ${rows.length - show.length} weitere. Tippe oben einen Namen ein.</li>` : ''}`);
+  }
+  paint('');
+  form.subq.addEventListener('input', () => paint(form.subq.value));
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-pick]');
+    if (!btn) return;
+    form.substanceId.value = btn.dataset.pick;
+    if (!existing) unitSel.value = unitOf(form.substanceId.value);
+    paint(form.subq.value);
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const v = formValues(form);
+      if (!substanceById(v.substanceId)) fail('Bitte oben einen Stoff suchen und antippen.', 'subq');
       const at = readDate(v.date, v.time || '12:00');
       const rec = {
         id: existing?.id,
