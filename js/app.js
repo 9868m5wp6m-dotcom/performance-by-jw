@@ -15,6 +15,7 @@ const NAV = [
   ['home', 'Home', '#/home'],
   ['training', 'Training', '#/training'],
   ['analysis', 'Analyse', '#/analysis'],
+  ['nutrition', 'Ernährung', '#/nutrition'],
   ['coach', 'KI-Coach', '#/coach/ai'],
   ['profile', 'Profil', '#/profile']
 ];

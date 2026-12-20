@@ -54,8 +54,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .topbar h1 { font-size: 1.45rem; margin: 0; letter-spacing: -0.02em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--surface-1); border: 1px solid var(--border); color: var(--text-primary); font-size: 1.3rem; cursor: pointer; }
 
-.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b); background: rgba(13, 15, 21, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
-.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-muted); font-size: 0.7rem; font-weight: 600; letter-spacing: 0.01em; min-height: 44px; }
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(6, 1fr); height: calc(var(--nav-h) + var(--safe-b)); padding-bottom: var(--safe-b); background: rgba(13, 15, 21, 0.92); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--border); }
+.nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--text-muted); font-size: 0.65rem; font-weight: 600; letter-spacing: 0.01em; min-height: 44px; }
 .nav a svg { width: 24px; height: 24px; }
 .nav a[aria-current="page"] { color: var(--accent-strong); }
 .nav .brand-side { display: none; }

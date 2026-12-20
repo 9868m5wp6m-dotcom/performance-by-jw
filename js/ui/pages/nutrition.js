@@ -1,5 +1,5 @@
 // Nutrition: daily log vs. approved targets, energy balance (only with real expenditure data), meals, target proposals (approval required).
-import { html, icon, topbar, toast, metric, emptyState, noteList, confirmDialog } from '../dom.js';
+import { html, icon, topbar, toast, metric, emptyState, noteList, confirmDialog, segmented } from '../dom.js';
 import { input, select, textarea, formValues, showError, readNumber, readDate, fail } from '../forms.js';
 import { chart, progress } from '../charts.js';
 import { fmt, isNum, localeCompare } from '../../core/util.js';
@@ -8,6 +8,9 @@ import { MEAL_TYPES, ORIGIN_LABELS } from '../../core/model.js';
 import { nutritionInsights, proposeNutritionTargets, microSummary, microDigits } from '../../core/analytics/nutrition.js';
 import { MICROS } from '../../core/import/health.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
+
+/** Die beiden Bereiche des Reiters „Ernährung“. */
+export const FOOD_TABS = [['#/nutrition', 'Essen'], ['#/supplements', 'Supplemente']];
 
 export function renderNutrition(view, { repo, params }) {
   const data = repo.snapshot();
@@ -30,8 +33,9 @@ export function renderNutrition(view, { repo, params }) {
   const m28 = new Map(microSummary(data.meals, lastDays(28)).map((x) => [x.key, x]));
 
   view.innerHTML = String(html`
-    ${topbar('Ernährung', { back: '#/home', actions: html`<a class="btn small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
+    ${topbar('Ernährung', { actions: html`<a class="btn small" href="#/nutrition/meal/new?day=${day}">${icon('plus')}Mahlzeit</a>` })}
     ${demoBanner(repo)}
+    ${segmented(FOOD_TABS, '#/nutrition')}
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="#/nutrition?day=${prevDay}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="#/nutrition?day=${nextDay}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>
       ${meals.length ? html`
@@ -49,8 +53,6 @@ export function renderNutrition(view, { repo, params }) {
         <table class="micro-table"><tbody>${dayMicroRows.map(([k, label, unit]) => html`<tr><td>${label}</td><td class="num">${fmt(dayMicros[k], microDigits(dayMicros[k]))} ${unit}</td></tr>`)}</tbody></table></details>` : ''}
       <a class="btn ${meals.length ? '' : 'primary'} grow day-total-btn" style="margin-top:12px;width:100%" href="#/nutrition/day?day=${day}&back=${encodeURIComponent(`#/nutrition?day=${day}`)}">${icon(meals.some((x) => x.dayTotal) ? 'edit' : 'plus')}${meals.some((x) => x.dayTotal) ? 'Tagessumme ändern' : 'Tagessumme eintragen'}</a>
     </div>
-
-    <a class="list-item" href="#/supplements"><span class="tile-icon" style="width:34px;height:34px">${icon('pill')}</span><div class="li-main"><div class="li-title">Supplemente</div><div class="li-sub">${ins.days.find((d) => d.key === day)?.supplementEntries ? `${ins.days.find((d) => d.key === day).supplementEntries} Einnahmen heute · ${fmt(ins.days.find((d) => d.key === day).supplementCalories)} kcal davon` : 'Nachschlagen und Einnahmen eintragen'}</div></div><span class="chev">${icon('chevron')}</span></a>
 
     <div class="card"><div class="card-head"><h2>Mikronährstoffe · 7 Tage</h2><a class="btn small" href="#/profile/health?back=${encodeURIComponent('#/nutrition')}">Apple Health</a></div>
       ${m7.length ? html`<table class="micro-table"><thead><tr><th>Nährstoff</th><th class="num">Ø 7 Tage</th><th class="num">Ø 28 Tage</th></tr></thead><tbody>${m7.map((x) => html`<tr><td>${x.label}<div class="tiny muted">${x.days} von 7 Tagen</div></td><td class="num">${fmt(x.avg, microDigits(x.avg))} ${x.unit}</td><td class="num">${m28.has(x.key) ? `${fmt(m28.get(x.key).avg, microDigits(m28.get(x.key).avg))} ${x.unit}` : '–'}</td></tr>`)}</tbody></table>

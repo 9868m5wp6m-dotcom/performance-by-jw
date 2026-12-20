@@ -17,7 +17,7 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
 
   await go('/home');
   check(await page.locator('text=Willkommen').isVisible(), 'empty real database shows onboarding');
-  check((await page.locator('nav.nav a').count()) === 5, 'bottom navigation has 5 entries');
+  check((await page.locator('nav.nav a').count()) === 6, 'bottom navigation has 6 entries');
 
   // Profile
   await go('/profile/edit');
@@ -104,6 +104,15 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   check((await page.textContent('#vbt-sets')).includes('Verlust'), 'VBT saved with velocity loss per set');
   const vbtState = await page.evaluate(async () => { const { repo } = await import('./js/data/repo.js'); return repo.data.vbt.map((v) => [v.loadKg, v.exercise]); });
   check(vbtState.length === 4 && vbtState.every(([kg, ex]) => kg === 82.5 && ex === 'Bankdrücken'), 'VBT reps bound to exercise and load');
+
+  // The nutrition tab holds both areas
+  await page.click('nav.nav a[href="#/nutrition"]');
+  await page.waitForTimeout(400);
+  check((await page.locator('.segmented a').allTextContents()).join('|').includes('Supplemente'), 'the nutrition tab offers Essen and Supplemente');
+  await page.click('.segmented a[href="#/supplements"]');
+  await page.waitForTimeout(400);
+  check(page.url().endsWith('#/supplements'), 'the Supplemente tab opens from the nutrition tab');
+  check((await page.locator('nav.nav a[aria-current="page"]').textContent()).includes('Ernährung'), 'the nutrition tab stays marked on the supplements page');
 
   // Supplements: search by second name, log an intake, banned entries stay read-only
   await go('/supplements');

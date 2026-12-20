@@ -1,7 +1,7 @@
 // Supplemente: Nachschlagewerk mit Quellen und eigenes Einnahme-Tagebuch.
 // Verbotene Substanzen stehen nur zur Information drin: ohne Dosierung, ohne Wirkspiegel
 // und ohne Eintragen-Knopf.
-import { html, icon, topbar, toast, metric, emptyState } from '../dom.js';
+import { html, icon, topbar, toast, metric, emptyState, segmented } from '../dom.js';
 import { input, select, textarea, formValues, showError, readNumber, readDate } from '../forms.js';
 import { chart } from '../charts.js';
 import { fmt, isNum } from '../../core/util.js';
@@ -12,6 +12,7 @@ import { sourceList } from '../../core/supplements/sources.js';
 import { hasCurve, dayCurve, remainingPercent } from '../../core/supplements/kinetics.js';
 import { intakesOfDay, takenSubstanceIds, intakeSummary } from '../../core/supplements/analysis.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
+import { FOOD_TABS } from './nutrition.js';
 
 const v0 = (x) => (isNum(x) ? String(x).replace('.', ',') : '');
 const dopingBadge = (s) => {
@@ -41,8 +42,9 @@ export function renderSupplements(view, { repo, params }) {
   };
 
   view.innerHTML = String(html`
-    ${topbar('Supplemente', { back: '#/home', actions: html`<a class="btn small" href="#/supplements/intake/new?day=${day}">${icon('plus')}Einnahme</a>` })}
+    ${topbar('Supplemente', { actions: html`<a class="btn small" href="#/supplements/intake/new?day=${day}">${icon('plus')}Einnahme</a>` })}
     ${demoBanner(repo)}
+    ${segmented(FOOD_TABS, '#/supplements')}
 
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), -1)) })}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute genommen' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), 1)) })}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>
