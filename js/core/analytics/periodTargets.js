@@ -7,7 +7,7 @@
 // - Short sprints barely raise the heart rate, so sprint work is tracked as meters (entered per swim
 //   session, e.g. only the sprint meters of a coached session) instead of being inferred from HR.
 import { isNum, sum } from '../util.js';
-import { startOfWeek, addDays, toDate, inRange, dayKey } from '../dates.js';
+import { startOfWeek, toDate, dayKey } from '../dates.js';
 import { weeklyZones } from './zones.js';
 import { TARGET_KEYS, COUNT_TARGETS } from '../model.js';
 export { TARGET_KEYS, COUNT_TARGETS, validateWeekTargets } from '../model.js';
@@ -128,20 +128,17 @@ export function periodizationStatus(plan, data, now = new Date()) {
  */
 export function periodWeekAt(data, date, now = new Date()) {
   const key = dayKey(startOfWeek(date));
-  for (const plan of (data.plans || []).filter((p) => p.status === 'active')) {
-    const row = periodizationStatus(plan, data, now).rows.find((r) => dayKey(startOfWeek(r.week.startDate)) === key);
-    if (row) return { plan, ...row };
-  }
-  return null;
+  // Erst billig den Plan suchen, der diese Woche überhaupt enthält: periodizationStatus
+  // rechnet den ganzen Planverlauf durch und soll höchstens einmal laufen.
+  const plan = (data.plans || []).find((p) => p.status === 'active' && (p.periodization || []).some((w) => dayKey(startOfWeek(w.startDate)) === key));
+  if (!plan) return null;
+  const row = periodizationStatus(plan, data, now).rows.find((r) => dayKey(startOfWeek(r.week.startDate)) === key);
+  return row ? { plan, ...row } : null;
 }
 
 /** Status of the current week of the active plan, or null. */
 export function currentPeriodWeek(data, now = new Date()) {
-  const plan = (data.plans || []).find((p) => p.status === 'active' && (p.periodization || []).some((w) => inRange(now, { start: toDate(w.startDate), end: addDays(toDate(w.endDate), 1) })));
-  if (!plan) return null;
-  const st = periodizationStatus(plan, data, now);
-  const row = st.rows.find((r) => r.current);
-  return row ? { plan, ...row } : null;
+  return periodWeekAt(data, now, now);
 }
 
 /** Percent of target reached, or null without a target. */
