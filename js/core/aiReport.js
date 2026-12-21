@@ -9,7 +9,7 @@ import { activityFor, sportKind, sportLabel } from './import/whoop.js';
 import { bandMinutes, planWeekFor } from './analytics/zones.js';
 import { strengthDashboard } from './analytics/strength.js';
 import { allDataPoints } from './dataPoints.js';
-import { periodizationStatus } from './analytics/periodTargets.js';
+import { periodizationStatus, sessionSprintMeters } from './analytics/periodTargets.js';
 import { PARAMETERS, CATEGORIES } from './catalog.js';
 import { microSummary, microDigits } from './analytics/nutrition.js';
 import { intakeSummary } from './supplements/analysis.js';
@@ -278,6 +278,7 @@ export function buildAIReport(data, { now = new Date(), weeks = 1, goal = '', qu
       ['Kraftvolumen (kg)', n(sum(ws.map((s) => s.reps * s.weightKg))), n(perWeek(sum(pws.map((s) => s.reps * s.weightKg)), 28))],
       ['Schwimmeinheiten', n(swims.length), n(perWeek(prevSwims.length, 28), 1)],
       ['Schwimm-Meter', n(sum(swims.map(completedMeters))), n(perWeek(sum(prevSwims.map(completedMeters)), 28))],
+      ['davon Sprintmeter', n(sum(swims.map(sessionSprintMeters))), n(perWeek(sum(prevSwims.map(sessionSprintMeters)), 28))],
       ['WHOOP-Workouts', n(periodActs.length), n(perWeek(activities.filter((a) => inRange(a.start, r.baseline)).length, 28), 1)],
       ['WHOOP-Strain Workouts (Summe)', n(sum(periodActs.map((a) => a.strain || 0)), 1), n(perWeek(sum(activities.filter((a) => inRange(a.start, r.baseline)).map((a) => a.strain || 0)), 28), 1)]
     ]));

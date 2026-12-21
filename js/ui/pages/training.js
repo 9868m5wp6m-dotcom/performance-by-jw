@@ -6,7 +6,7 @@ import { weeklyZones, intensityDistribution, planWeekFor, zoneTargetCheck } from
 import { weeklyBandBars, distributionBlock, fmtMin, targetRows, recommendationBlock } from '../zonesView.js';
 import { zoneRecommendation } from '../../core/analytics/zonePlan.js';
 import { sessionSummary } from './home.js';
-import { currentPeriodWeek } from '../../core/analytics/periodTargets.js';
+import { currentPeriodWeek, periodWeekAt, sessionSprintMeters } from '../../core/analytics/periodTargets.js';
 import { weekTargetBars } from '../periodView.js';
 import { formatDate, formatWeekdayDate, lastDays, toDate, startOfWeek, addDays, inRange } from '../../core/dates.js';
 import { completedMeters, plannedMeters, completedSetCount, completedTonnageKg, INTENSITIES, INTENSITY_ORDER, STROKES, PLANNED_KIND } from '../../core/model.js';
@@ -25,14 +25,17 @@ export const TRAINING_TABS = [
 ];
 export const PLAN_SUBTABS = [['#/training/plan', 'Trainingspläne'], ['#/training/races', 'Wettkämpfe & Ziele']];
 
-export function renderTrainingOverview(view, { repo }) {
+export function renderTrainingOverview(view, { repo, params = {} }) {
   const data = repo.snapshot();
   const now = new Date();
-  const weekStart = startOfWeek(now);
+  // „Letzte Woche“: am Montag ist die Woche, in der man zuletzt trainiert hat, die vergangene.
+  const last = params.query?.w === 'last';
+  const weekStart = addDays(startOfWeek(now), last ? -7 : 0);
   const weekRange = { start: weekStart, end: addDays(weekStart, 7) };
-  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: now, kind: 'endurance' })[0];
-  const pw = planWeekFor(data.plans, now);
-  const cpw = currentPeriodWeek(data, now);
+  const weekdayNow = (now.getDay() + 6) % 7; // 0 = Montag
+  const zw = weeklyZones(data.activities, { weeks: 1, endingAt: addDays(weekStart, 6), kind: 'endurance' })[0];
+  const pw = planWeekFor(data.plans, weekStart);
+  const cpw = periodWeekAt(data, weekStart, now);
   const swims = data.swims.filter((s) => !s.planned && inRange(s.date, weekRange));
   const strength = data.strength.filter((w) => inRange(w.date, weekRange));
   const acts = data.activities.filter((a) => inRange(a.start, weekRange));
@@ -50,30 +53,41 @@ export function renderTrainingOverview(view, { repo }) {
     ...acts.filter((a) => !usedS.has(a.id) && !usedK.has(a.id)).map((a) => ({ at: toDate(a.start), title: sportLabel(a.sport), sub: a.editedByUser ? 'WHOOP · korrigiert' : 'WHOOP', href: `#/training/activity/${a.id}`, a, kind: sportKind(a.sport) }))
   ].sort((x, y) => y.at - x.at);
   const ico = { swim: 'swim', strength: 'strength', cardio: 'heart', other: 'heart' };
+  const weekMeters = sum(swims.map(completedMeters));
+  const weekSprint = sum(swims.map(sessionSprintMeters));
+  const weekSets = sum(strength.map(completedSetCount));
   view.innerHTML = String(html`
     ${topbar('Training', { actions: liveButton(repo) })}
     ${demoBanner(repo)}
     ${segmented(TRAINING_TABS, '#/training')}
-    <div class="card"><div class="card-head"><h2>Diese Woche</h2><span class="muted small">ab ${formatDate(weekStart)}</span></div>
+    <div class="card">
+      <div class="card-head"><h2>${last ? 'Letzte Woche' : 'Diese Woche'}</h2><span class="muted small">${formatDate(weekStart)} – ${formatDate(addDays(weekStart, 6))}</span></div>
+      <div class="chips" style="margin-bottom:12px">
+        <a class="chip" href="#/training" aria-pressed="${!last}">Diese Woche</a>
+        <a class="chip" href="#/training?w=last" aria-pressed="${last}">Letzte Woche</a>
+      </div>
+      ${!last && weekdayNow <= 1 && !items.length ? html`<p class="banner-strip small">${icon('info')}<span>Die neue Woche hat gerade erst angefangen. Was du am Wochenende trainiert hast, steht unter „Letzte Woche“.</span></p>` : ''}
       <div class="kpi-grid">
-        <div class="kpi"><span class="kpi-label">Schwimmen</span><span class="kpi-value">${fmt(swimCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'swimming' && inRange(x.date, weekRange)).length}` : 'Einheiten'}</span></div>
-        <div class="kpi"><span class="kpi-label">Kraft</span><span class="kpi-value">${fmt(strengthCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'strength' && inRange(x.date, weekRange)).length}` : 'Einheiten'}</span></div>
-        <div class="kpi"><span class="kpi-label">Rad, Ergo & Lauf</span><span class="kpi-value">${fmt(cardioCount)}</span><span class="kpi-sub">${pw ? `geplant ${pw.plan.sessions.filter((x) => x.kind === 'cardio' && inRange(x.date, weekRange)).length}` : 'Einheiten (WHOOP)'}</span></div>
+        <div class="kpi"><span class="kpi-label">Schwimm-Meter</span><span class="kpi-value">${fmt(weekMeters)}</span><span class="kpi-sub">${weekSprint > 0 ? `davon ${fmt(weekSprint)} m Sprint` : 'aus deinen Einheiten'}</span></div>
+        <div class="kpi"><span class="kpi-label">Einheiten</span><span class="kpi-value">${fmt(swimCount + strengthCount + cardioCount)}</span><span class="kpi-sub">${fmt(swimCount)} Schwimmen · ${fmt(strengthCount)} Kraft · ${fmt(cardioCount)} Rad, Ergo & Lauf</span></div>
+        <div class="kpi"><span class="kpi-label">Kraftsätze</span><span class="kpi-value">${fmt(weekSets)}</span><span class="kpi-sub">Arbeitssätze ohne Aufwärmen</span></div>
         <div class="kpi"><span class="kpi-label">Ausdauerzeit (WHOOP)</span><span class="kpi-value">${fmtMin(zw.minutes)}</span><span class="kpi-sub">Schwimmen + Rad, Ergo & Lauf</span></div>
       </div>
       ${pw ? html`<p class="small" style="margin-top:8px">Phase: <strong>${pw.week.phaseTitle || '—'}</strong>${pw.week.focus ? ` · ${pw.week.focus}` : ''}${pw.week.strengthFocus ? html`<br>Kraft: ${pw.week.strengthFocus}` : ''}</p>` : ''}
-      ${cpw?.targets ? html`<h3>Wochenziele</h3>${weekTargetBars(cpw)}<p class="note">Rad, Ergo & Lauf zählen weniger (aerob × 0,8, hart × 0,4) · <a href="#/training/plan/${cpw.plan.id}">Periodisierung</a> · <a href="#/training/plan/${cpw.plan.id}/targets">Ziele ändern</a></p>` : ''}
+      ${cpw?.targets ? html`<h3>Ziel und Ist</h3>${weekTargetBars(cpw)}
+        <p class="note">Rad, Ergo & Lauf zählen weniger (aerob × 0,8, hart × 0,4) · <a href="#/training/plan/${cpw.plan.id}">Periodisierung</a> · <a href="#/training/plan/${cpw.plan.id}/targets">Ziele ändern</a></p>`
+        : html`<p class="muted small">Für diese Woche sind keine Ziele hinterlegt. Ziele kommen aus der Periodisierung deines aktiven Plans.</p>`}
       <h3>Herzfrequenzzonen</h3>
       ${recommendationBlock(zoneRecommendation(data, now), { compact: true })}
       <p class="note"><a href="#/analysis/zones">Empfehlung & Verlauf</a> · <a href="#/analysis/zones?guide=1">Zonen erklärt</a></p>
     </div>
-    ${planned.length ? html`<div class="card"><div class="card-head"><h2>${icon('calendar')} Plan dieser Woche</h2><a class="small" href="#/training/plan/${pw.plan.id}">${pw.plan.name}</a></div>
+    ${planned.length ? html`<div class="card"><div class="card-head"><h2>${icon('calendar')} ${last ? 'Plan der letzten Woche' : 'Plan dieser Woche'}</h2><a class="small" href="#/training/plan/${pw.plan.id}">${pw.plan.name}</a></div>
       <ul class="list">${planned.map((x) => html`<li><a class="list-item" href="#/training/plan/${pw.plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''} ${x.status === 'completed' ? html`<span class="badge good">erledigt</span>` : x.status === 'skipped' ? html`<span class="badge">ausgefallen</span>` : ''}</div>
         <div class="li-sub">${formatWeekdayDate(x.date)} · ${sessionSummary(x)}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul></div>` : ''}
-    <div class="card"><h2>Einheiten dieser Woche</h2>
+    <div class="card"><h2>${last ? 'Einheiten der letzten Woche' : 'Einheiten dieser Woche'}</h2>
       ${items.length ? html`<ul class="list">${items.map((it) => { const body = html`<div class="li-main"><div class="li-title">${icon(ico[it.kind] || 'heart', { size: 14 })} ${it.title}${hrBadge(it.a)}</div><div class="li-sub">${formatWeekdayDate(it.at)}, ${formatTime(it.at)} · ${it.sub}${it.a ? ` · ${Math.round((toDate(it.a.end) - toDate(it.a.start)) / 60000)} min · Strain ${fmt(it.a.strain, 1)}` : ''}</div></div>`;
         return it.href ? html`<li><a class="list-item" href="${it.href}">${body}<span class="chev">${icon('chevron')}</span></a></li>` : html`<li><div class="list-item">${body}</div></li>`; })}</ul>`
-        : emptyState('Diese Woche noch kein Training erfasst oder von WHOOP übertragen.')}
+        : emptyState(last ? 'In der letzten Woche ist nichts erfasst.' : 'Diese Woche noch kein Training erfasst oder von WHOOP übertragen.')}
     </div>
   `);
 }
@@ -87,21 +101,13 @@ export function renderSwimList(view, { repo, params }) {
   const whoopSwims = data.activities.filter((a) => sportKind(a.sport) === 'swim');
   const orphans = whoopSwims.filter((a) => !linked.has(a.id));
   const weeks = weeklyZones(data.activities, { weeks: 8, kind: 'swim' });
-  const cur = weeks[weeks.length - 1];
   const last4 = weeks.slice(-5, -1);
   const dist = intensityDistribution(last4.reduce((acc, w) => acc.map((v, i) => v + w.zones[i]), [0, 0, 0, 0, 0, 0]));
   const items = showPlanned ? swims.map((s) => ({ at: toDate(s.date), s })) : [...swims.map((s) => ({ at: toDate(s.date), s })), ...orphans.map((a) => ({ at: toDate(a.start), a }))].sort((x, y) => y.at - x.at);
-  const weekMeters = sum(data.swims.filter((s) => !s.planned && toDate(s.date) >= cur.weekStart).map(completedMeters));
   view.innerHTML = String(html`
     ${topbar('Schwimmen', { actions: html`<a class="btn primary small" href="#/training/swim/new${showPlanned ? '?planned=1' : ''}">${icon('plus')}Neu</a>` })}
     ${segmented(TRAINING_TABS, '#/training/swim')}
-    ${showPlanned ? '' : html`<div class="card"><div class="card-head"><h2>Diese Woche</h2><a class="small" href="#/analysis/zones?kind=swim">Zonen-Analyse ${icon('chevron', { size: 12 })}</a></div>
-      <div class="kpi-grid">
-        <div class="kpi"><span class="kpi-label">Einheiten</span><span class="kpi-value">${fmt(Math.max(cur.sessions, data.swims.filter((s) => !s.planned && toDate(s.date) >= cur.weekStart).length))}</span><span class="kpi-sub">Ø ${fmt(mean(last4.map((w) => w.sessions)) ?? 0, 1)} in den 4 Wochen davor</span></div>
-        <div class="kpi"><span class="kpi-label">Zeit im Wasser (WHOOP)</span><span class="kpi-value">${fmtMin(cur.minutes)}</span><span class="kpi-sub">Ø ${fmtMin(mean(last4.map((w) => w.minutes)) ?? 0)} pro Woche davor</span></div>
-        <div class="kpi"><span class="kpi-label">Locker / Mittel / Hart</span><span class="kpi-value" style="font-size:1rem">${fmtMin(cur.bands.low)} · ${fmtMin(cur.bands.moderate)} · ${fmtMin(cur.bands.high)}</span><span class="kpi-sub">Z1–2 · Z3 · Z4–5</span></div>
-        <div class="kpi"><span class="kpi-label">Strain Schwimmen</span><span class="kpi-value">${fmt(cur.strain, 1)}</span><span class="kpi-sub">${weekMeters ? `${fmt(weekMeters)} m dokumentiert` : 'Meter optional'}</span></div>
-      </div></div>
+    ${showPlanned ? '' : html`<p class="note" style="margin-top:0">Meter, Sprintmeter und die Wochenziele stehen gesammelt im Reiter <a href="#/training">Woche</a>.</p>
       <div class="card"><h2>Zeit pro Intensität und Woche</h2>${whoopSwims.length ? weeklyBandBars(weeks) : emptyState('Noch keine WHOOP-Schwimmeinheiten. Stell bei WHOOP die Aktivität „Schwimmen“ ein – dann erscheinen sie hier automatisch.')}
         ${dist ? html`<h3>Verteilung der letzten 4 Wochen</h3>${distributionBlock(dist)}` : ''}</div>
       ${startsCard(data.swims)}`}

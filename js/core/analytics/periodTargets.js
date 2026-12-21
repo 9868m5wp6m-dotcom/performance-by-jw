@@ -122,6 +122,19 @@ export function periodizationStatus(plan, data, now = new Date()) {
   return { rows };
 }
 
+/**
+ * Ziele und Ist einer bestimmten Woche des aktiven Plans, oder null.
+ * `date` darf in einer vergangenen Woche liegen – dafür ist der Umschalter „Letzte Woche“ da.
+ */
+export function periodWeekAt(data, date, now = new Date()) {
+  const key = dayKey(startOfWeek(date));
+  for (const plan of (data.plans || []).filter((p) => p.status === 'active')) {
+    const row = periodizationStatus(plan, data, now).rows.find((r) => dayKey(startOfWeek(r.week.startDate)) === key);
+    if (row) return { plan, ...row };
+  }
+  return null;
+}
+
 /** Status of the current week of the active plan, or null. */
 export function currentPeriodWeek(data, now = new Date()) {
   const plan = (data.plans || []).find((p) => p.status === 'active' && (p.periodization || []).some((w) => inRange(now, { start: toDate(w.startDate), end: addDays(toDate(w.endDate), 1) })));

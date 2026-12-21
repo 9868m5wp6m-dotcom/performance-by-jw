@@ -175,6 +175,20 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   check((await page.textContent('#view')).includes('Analyse'), 'navigation works offline');
   await ctx.setOffline(false);
 
+  // Week overview: meters in one place, switchable between this and last week
+  await go('/training');
+  const weekCard = await page.textContent('#view');
+  check(weekCard.includes('Schwimm-Meter'), 'the week overview shows swim meters');
+  check(weekCard.includes('Kraftsätze'), 'the week overview shows strength sets');
+  await page.click('.chip[href="#/training?w=last"]');
+  await page.waitForTimeout(400);
+  check((await page.textContent('#view')).includes('Letzte Woche'), 'the switch opens last week');
+  check((await page.textContent('nav.nav a[aria-current="page"]')).includes('Training'), 'last week stays in the training tab');
+  await go('/training/swim');
+  const swimText = await page.textContent('#view');
+  check(!swimText.includes('Zeit im Wasser (WHOOP)'), 'the swim tab no longer repeats the week card');
+  check(swimText.includes('stehen gesammelt im Reiter'), 'the swim tab points to the week overview');
+
   // Database upgrade: an older v3 database keeps its data and gains the new store
   const upCtx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
   const up = await upCtx.newPage();
