@@ -1456,5 +1456,623 @@ export const SUBSTANCE_DATA = [
     contamination: 'gering',
     explain: 'Maskierungsmittel sind die Gruppe, bei der am deutlichsten wird, dass es beim Dopingverbot nicht nur um Leistung geht, sondern um die Funktionsfähigkeit der Kontrollen.\n\nProbenecid selbst ist ein altes Gichtmittel. Es verlangsamt die Ausscheidung anderer Stoffe über die Niere – und wurde deshalb in den 1980er-Jahren zum Verdecken von Steroiden eingesetzt.\n\nFür dich praktisch: Auch ein ärztlich verordnetes Gichtmittel kann auf der Liste stehen. Jedes verschriebene Medikament lässt sich in der NADA-Datenbank prüfen.',
     sources: ['wada', 'nada']
+  },
+  {
+    id: 'alphaGpc',
+    name: 'Alpha-GPC',
+    aliases: ['Alpha-Glycerylphosphorylcholin', 'Cholinalfoscerat', 'GPC', 'L-Alpha-Glycerylphosphorylcholin'],
+    category: 'performance',
+    unit: 'mg',
+    mechanism: 'Liefert Cholin für den Botenstoff Acetylcholin, der Nerven und Muskeln verbindet.',
+    effects: [
+      { text: 'Erhöht im Tierversuch Acetylcholin im Gehirn und verbessert dort Gedächtnisleistungen.', evidence: 'D' },
+      { text: 'Beim Menschen für Kraft, Explosivität oder Konzentration nur sehr wenige und kleine Studien.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Kopfschmerzen, Übelkeit, Sodbrennen. Zum Langzeitgebrauch gibt es kaum Daten.',
+    interactions: 'Keine wichtigen bekannt; bei Mitteln gegen Demenz theoretisch verstärkende Wirkung.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Alpha-GPC wird in Pre-Workout-Pulvern als „Fokus-Booster“ verkauft. Was gut belegt ist: Es ist eine Cholin-Form, die im Körper gut aufgenommen wird und Acetylcholin bereitstellt.\n\nWas nicht gut belegt ist: fast alles andere. Die oft zitierten Effekte auf Kraft und Sprungleistung stammen aus sehr kleinen Studien, teils von Herstellern finanziert. Die saubere Grundlagenarbeit ist ein Rattenversuch von 1991.\n\nDeshalb steht hier keine Dosierung und keine Halbwertszeit: Für den Menschen sind sie nicht belastbar veröffentlicht. Wenn du es ausprobieren willst, trag es ein und sieh selbst, ob sich an deinen Werten etwas ändert.',
+    sources: ['animalAlphaGpc']
+  },
+  {
+    id: 'bacopa',
+    name: 'Bacopa (Brahmi)',
+    aliases: ['Bacopa monnieri', 'Brahmi', 'Kleines Fettblatt', 'Bacoside'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Pflanzenextrakt, dessen Bacoside auf Botenstoffe und Signalwege im Gehirn wirken.',
+    effects: [
+      { text: 'Verkürzt nach mindestens 12 Wochen Einnahme Reaktions- und Aufmerksamkeitszeiten leicht.', evidence: 'B' },
+      { text: 'Kein Effekt bei einmaliger Einnahme – die Wirkung braucht Wochen.', evidence: 'B' },
+      { text: 'Kein nachgewiesener Effekt auf Ausdauer oder Kraft.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 300 mg standardisierter Extrakt pro Tag über mindestens 12 Wochen.', src: 'maBacopa' },
+    sideEffects: 'Häufig Magen-Darm-Beschwerden (Übelkeit, Krämpfe, weicher Stuhl), vor allem nüchtern eingenommen.',
+    interactions: 'Kann beruhigende Mittel verstärken; Vorsicht bei Schilddrüsenmedikamenten.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Bacopa ist eines der wenigen Pflanzenmittel, für das es eine ordentliche Meta-Analyse gibt: neun Studien, 518 Teilnehmer. Ergebnis: Die Aufmerksamkeit wird messbar schneller, aber um Millisekunden – gut für die Wissenschaft, im Alltag kaum spürbar.\n\nWichtig ist das Zeitfenster. Alle positiven Studien liefen 12 Wochen oder länger. Wer eine Woche testet, testet nichts.\n\nDer häufigste Grund zum Abbrechen ist der Magen. Zum Essen eingenommen ist es verträglicher.',
+    sources: ['maBacopa']
+  },
+  {
+    id: 'lionsMane',
+    name: 'Igelstachelbart (Lion’s Mane)',
+    aliases: ['Hericium erinaceus', 'Lions Mane', 'Löwenmähne', 'Affenkopfpilz', 'Erinacin'],
+    category: 'herbal',
+    unit: 'mg',
+    mechanism: 'Speisepilz, dessen Inhaltsstoffe im Labor die Bildung des Nervenwachstumsfaktors BDNF anregen.',
+    effects: [
+      { text: 'Kleine Verbesserungen in Gedächtnistests, vor allem bei älteren Menschen mit beginnenden Einschränkungen.', evidence: 'C' },
+      { text: 'Hinweise auf weniger Angst und bessere Stimmung.', evidence: 'C' },
+      { text: 'Kein Effekt auf sportliche Leistung untersucht.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In Studien meist 1–3 g Pilzpulver oder Extrakt pro Tag über 4–16 Wochen.', src: 'srLionsMane' },
+    sideEffects: 'Magenbeschwerden, Kopfschmerzen, selten allergische Reaktionen (es ist ein Pilz).',
+    interactions: 'Könnte die Blutgerinnung beeinflussen – vor Operationen absetzen.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Die systematische Übersicht von 2025 fasst fünf randomisierte Studien zusammen. Der Mittelwert im gängigen Demenz-Test stieg um gut einen Punkt – das ist wenig, und die Studien sind klein.\n\nInteressanter als die Kopfzahlen ist der Mechanismus: Der Pilz enthält Stoffe, die im Reagenzglas Nervenzellen zum Wachsen bringen. Ob das beim Menschen in der üblichen Dosis ankommt, ist offen.\n\nAls Lebensmittel ist er unbedenklich; als Wundermittel fürs Training gibt es dafür keine Daten.',
+    sources: ['srLionsMane']
+  },
+  {
+    id: 'coq10',
+    name: 'Coenzym Q10',
+    aliases: ['Ubichinon', 'Ubiquinol', 'CoQ10', 'Q10'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Baustein der Atmungskette in den Mitochondrien und fettlöslicher Zellschutzstoff.',
+    effects: [
+      { text: 'Senkt nach harten Einheiten Marker für Muskelschäden (CK, LDH, Myoglobin).', evidence: 'A' },
+      { text: 'Senkt Marker für oxidativen Stress.', evidence: 'A' },
+      { text: 'Kein klarer Effekt auf Leistung selbst.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 100–300 mg pro Tag zu einer fetthaltigen Mahlzeit; je 100 mg mehr sanken die Muskelmarker weiter.', src: 'maCoq10' },
+    sideEffects: 'Selten Übelkeit, Appetitlosigkeit, Schlafstörungen bei abendlicher Einnahme.',
+    interactions: 'Kann die Wirkung von Blutverdünnern (Marcumar) abschwächen. Statine senken den eigenen Q10-Spiegel.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Q10 ist ein gutes Beispiel für den Unterschied zwischen „Blutwerte werden besser“ und „du wirst schneller“. 28 Studien mit 830 Teilnehmern zeigen klar: Die Muskelschaden-Marker sinken, dosisabhängig. Die Leistung selbst verbessert sich nicht verlässlich.\n\nFür dich heißt das: eher ein Erholungs- als ein Leistungsmittel. In Belastungsblöcken mit viel Krafttraining plausibel, im Taper überflüssig.\n\nQ10 ist fettlöslich – ohne Fett im Magen kommt wenig an. Und: Die meisten Studien stammen aus Asien, die Übertragbarkeit ist eingeschränkt.',
+    sources: ['maCoq10', 'ioc']
+  },
+  {
+    id: 'msm',
+    name: 'MSM (Methylsulfonylmethan)',
+    aliases: ['Methylsulfonylmethan', 'Dimethylsulfon', 'Organischer Schwefel', 'DMSO2'],
+    category: 'recovery',
+    unit: 'g',
+    mechanism: 'Schwefelverbindung; wirkt im Labor entzündungshemmend und antioxidativ.',
+    effects: [
+      { text: 'Tendenz zu weniger Muskelkater nach Krafttraining.', evidence: 'C' },
+      { text: 'Tendenz zu weniger Müdigkeit.', evidence: 'C' },
+      { text: 'Kein Effekt auf die erbrachte Arbeitsleistung.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In der Pilotstudie 1,5–3 g pro Tag über 28 Tage; nur bei 3 g zeigten sich Tendenzen.', src: 'rctMsm' },
+    sideEffects: 'Blähungen, Durchfall, Kopfschmerzen. Insgesamt gut verträglich.',
+    interactions: 'Keine wichtigen bekannt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Die Datenlage zu MSM beim Sport ist dünn: Die meistzitierte Studie hat acht Teilnehmer und nennt sich selbst „Pilotstudie“. Die Effekte verfehlten knapp die statistische Signifikanz.\n\nDas heißt nicht, dass nichts passiert – es heißt, dass niemand es ordentlich untersucht hat. Genau dafür ist dein Einnahme-Protokoll da: Wenn du MSM mit Muskelkater-Einträgen im Check-in koppelst, hast du nach ein paar Wochen mehr eigene Daten als diese Studie.',
+    sources: ['rctMsm']
+  },
+  {
+    id: 'glucosamine',
+    name: 'Glucosamin',
+    aliases: ['Glucosaminsulfat', 'Glucosaminhydrochlorid', 'Glukosamin'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Baustein von Knorpelgrundsubstanz; soll deren Aufbau unterstützen.',
+    effects: [
+      { text: 'Verbessert bei Arthrose die Gelenksteifigkeit leicht.', evidence: 'A' },
+      { text: 'Kein verlässlicher Effekt auf Schmerz.', evidence: 'A' },
+      { text: 'Kein Nachweis, dass es bei gesunden Gelenken vorbeugt.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 1500 mg pro Tag über Monate.', src: 'maGlucosamine' },
+    sideEffects: 'Magenbeschwerden. Nicht mehr Nebenwirkungen als Scheinmedikament.',
+    interactions: 'Kann Blutverdünner verstärken. Aus Krebstieren gewonnen – bei Schalentierallergie meiden.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Die Meta-Analyse über 30 Studien ist erstaunlich klar: Glucosamin wirkt auf die Steifigkeit, nicht auf den Schmerz. Chondroitin wirkt eher umgekehrt. Die Kombination, die am meisten verkauft wird, war dem Scheinmedikament nicht überlegen.\n\nWichtig für dich: Alle Studien liefen an Menschen mit Arthrose, meist Knie oder Hüfte. Für gesunde Schultern im Schwimmtraining gibt es keine Daten. Es ist eine Behandlung, keine Vorbeugung.',
+    sources: ['maGlucosamine']
+  },
+  {
+    id: 'chondroitin',
+    name: 'Chondroitin',
+    aliases: ['Chondroitinsulfat', 'Chondroitin-4-sulfat'],
+    category: 'recovery',
+    unit: 'mg',
+    mechanism: 'Langkettiger Zucker aus der Knorpelgrundsubstanz; bindet Wasser im Knorpel.',
+    effects: [
+      { text: 'Lindert bei Arthrose Schmerzen und verbessert die Funktion leicht.', evidence: 'A' },
+      { text: 'Kombination mit Glucosamin brachte keinen zusätzlichen Nutzen.', evidence: 'B' },
+      { text: 'Kein Nachweis bei gesunden Gelenken.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien 800–1200 mg pro Tag über Monate.', src: 'maGlucosamine' },
+    sideEffects: 'Selten Magenbeschwerden, Übelkeit.',
+    interactions: 'Kann Blutverdünner verstärken.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'mittel',
+    explain: 'Chondroitin stammt meist aus Rinder- oder Haifischknorpel. Die Reinheit der Produkte schwankt stark – Analysen fanden wiederholt deutlich weniger Wirkstoff als deklariert.\n\nIn der Meta-Analyse schnitt Chondroitin bei Schmerz und Funktion besser ab als Glucosamin. Beide Effekte sind klein. Wer es versucht, sollte nach drei Monaten ehrlich bilanzieren und sonst absetzen.',
+    sources: ['maGlucosamine']
+  },
+  {
+    id: 'ketoneEsters',
+    name: 'Ketonester',
+    aliases: ['Ketone Ester', 'Beta-Hydroxybutyrat', 'BHB', 'Ketonsalze', 'Ketone Salts'],
+    category: 'macronutrient',
+    unit: 'g',
+    mechanism: 'Liefert Ketonkörper als zusätzlichen Brennstoff, ohne dass man fasten oder kohlenhydratarm essen muss.',
+    effects: [
+      { text: 'Hebt den Ketonspiegel im Blut zuverlässig an.', evidence: 'A' },
+      { text: 'Kein Effekt auf die Leistung bei Belastungen bis etwa 50 Minuten.', evidence: 'A' },
+      { text: 'Kein verlässlicher Effekt auf Laktat, Puls oder empfundene Anstrengung.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: { text: 'In den Studien meist 0,3–0,6 g pro Kilogramm Körpergewicht kurz vor der Belastung.', src: 'maKetones' },
+    sideEffects: 'Häufig Übelkeit, Aufstoßen, Magendrücken, Durchfall. Der Geschmack ist für viele kaum erträglich.',
+    interactions: 'Kann den Blutzucker senken; bei Diabetes ärztlich abklären.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Ketonester sind das teuerste Supplement im Katalog und eines der am klarsten widerlegten. 13 randomisierte Studien, Gesamteffekt praktisch null – und das, obwohl der Ketonspiegel jedes Mal gestiegen ist.\n\nDas ist lehrreich: Ein Stoff kann im Blut exakt das tun, was die Theorie vorhersagt, und trotzdem nichts bringen.\n\nOffen ist der Bereich jenseits von etwa einer Stunde Belastung sowie die Erholung danach. Für Schwimmstrecken ist beides nicht relevant.',
+    sources: ['maKetones', 'ioc']
+  },
+  {
+    id: 'vitaminA',
+    name: 'Vitamin A',
+    aliases: ['Retinol', 'Retinylpalmitat', 'Beta-Carotin', 'Provitamin A'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Nötig für Sehvorgang, Haut, Schleimhäute und Immunabwehr.',
+    effects: [
+      { text: 'Bei Mangel Nachtblindheit und erhöhte Infektanfälligkeit.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' },
+      { text: 'Überdosierung ist gefährlich, besonders in der Schwangerschaft.', evidence: 'A' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Zu viel: Kopfschmerzen, Hautschuppung, Leberschäden, Knochenschwund. In der Schwangerschaft fruchtschädigend.',
+    interactions: 'Verstärkt mit Vitamin-A-haltigen Aknemitteln (Isotretinoin) die Giftigkeit.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Vitamin A ist fettlöslich und wird in der Leber gespeichert – deshalb ist es eines der wenigen Vitamine, bei denen „mehr“ wirklich schaden kann. Eine Portion Leber deckt den Wochenbedarf mehrfach.\n\nBeta-Carotin aus Gemüse ist die harmlose Variante: Der Körper wandelt nur so viel um, wie er braucht.\n\nFür Sportler gibt es keinen Grund zur Extraeinnahme. In Multivitaminpräparaten ist es meist enthalten – wer eines nimmt, sollte nicht zusätzlich dosieren.',
+    sources: ['efsa']
+  },
+  {
+    id: 'thiamine',
+    name: 'Vitamin B1 (Thiamin)',
+    aliases: ['Thiamin', 'Benfotiamin', 'Aneurin'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Hilfsstoff der Enzyme, die Kohlenhydrate zu Energie verarbeiten.',
+    effects: [
+      { text: 'Bei Mangel Nervenschäden, Herzschwäche, Muskelschwäche (Beriberi).', evidence: 'A' },
+      { text: 'Bedarf steigt mit der Kohlenhydratmenge – also auch mit dem Trainingsumfang.', evidence: 'B' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Praktisch keine; Überschuss wird über den Urin ausgeschieden.',
+    interactions: 'Alkohol und hoher Kaffeekonsum verschlechtern die Aufnahme.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'B1 ist das Vitamin, dessen Bedarf direkt an deiner Kohlenhydratzufuhr hängt: Wer viel Energie umsetzt, braucht mehr davon. In Trainingsblöcken mit hohem Umfang ist das relevanter als in Ruhephasen.\n\nGute Quellen sind Vollkorn, Hülsenfrüchte, Schweinefleisch. Ein Mangel ist in Deutschland selten, betrifft aber Menschen mit sehr einseitiger Ernährung oder hohem Alkoholkonsum.\n\nEine Überdosierung ist kaum möglich – der Körper scheidet aus, was er nicht braucht.',
+    sources: ['efsa']
+  },
+  {
+    id: 'riboflavin',
+    name: 'Vitamin B2 (Riboflavin)',
+    aliases: ['Riboflavin', 'Lactoflavin', 'Vitamin G'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Baustein der Überträgermoleküle FAD und FMN in der Energiegewinnung.',
+    effects: [
+      { text: 'Bei Mangel Risse an den Mundwinkeln, entzündete Zunge, Hautveränderungen.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Praktisch keine. Färbt den Urin kräftig gelb – das ist harmlos.',
+    interactions: 'Keine wichtigen bekannt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Wenn dein Urin nach einem Multivitamin leuchtend gelb ist, war es B2. Das ist kein Zeichen von Qualität und keins von Verschwendung – nur sichtbarer Überschuss.\n\nMilchprodukte sind die Hauptquelle. Wer vegan lebt, sollte B2 im Blick behalten, zusammen mit B12 und Jod.\n\nFür die Leistung selbst gibt es nichts zu holen.',
+    sources: ['efsa']
+  },
+  {
+    id: 'niacin',
+    name: 'Vitamin B3 (Niacin)',
+    aliases: ['Niacin', 'Nicotinsäure', 'Nicotinamid', 'Niacinamid', 'Vitamin PP'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Vorstufe von NAD und NADP, den zentralen Überträgern im Stoffwechsel.',
+    effects: [
+      { text: 'Bei Mangel Hautentzündungen, Durchfall, Verwirrtheit (Pellagra).', evidence: 'A' },
+      { text: 'Hohe Dosen senken Blutfette – mit erheblichen Nebenwirkungen.', evidence: 'A' },
+      { text: 'Kein Leistungseffekt; hohe Dosen hemmen eher die Fettverbrennung.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Nicotinsäure löst ab etwa 30 mg den „Flush“ aus: Hitzegefühl, Hautrötung, Juckreiz. Sehr hohe Dosen belasten die Leber.',
+    interactions: 'Verstärkt blutdrucksenkende Mittel; mit Statinen erhöhtes Risiko für Muskelschäden.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Niacin ist das Vitamin, bei dem die Form entscheidet: Nicotinsäure löst den bekannten Flush aus, Nicotinamid nicht. Wer beides verwechselt, erschrickt beim ersten Mal.\n\nFür Ausdauersportler interessant, aber in die falsche Richtung: Hohe Niacindosen bremsen die Freisetzung von Fettsäuren aus dem Fettgewebe. Vor langen Einheiten ist das eher ungünstig.\n\nDer Körper kann Niacin aus der Aminosäure Tryptophan selbst herstellen, wenn genug Eiweiß da ist.',
+    sources: ['efsa']
+  },
+  {
+    id: 'pantothenicAcid',
+    name: 'Vitamin B5 (Pantothensäure)',
+    aliases: ['Pantothensäure', 'Panthenol', 'Calcium-D-Pantothenat'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Baustein von Coenzym A, ohne das weder Fett noch Kohlenhydrate verbrannt werden können.',
+    effects: [
+      { text: 'Mangel ist beim Menschen praktisch unbekannt.', evidence: 'A' },
+      { text: 'Kein Leistungseffekt nachgewiesen.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Sehr hohe Dosen können Durchfall verursachen.',
+    interactions: 'Keine wichtigen bekannt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Der Name kommt aus dem Griechischen und heißt „überall“ – genau da steckt es auch drin: in Fleisch, Gemüse, Vollkorn, Eiern. Ein Mangel entsteht praktisch nur bei künstlicher Ernährung oder Hungerzuständen.\n\nB5 ist der Eintrag, der zeigt, warum ein Multivitamin selten nötig ist: Für die meisten Vitamine ist die Versorgung bei normaler Ernährung schlicht kein Thema.',
+    sources: ['efsa']
+  },
+  {
+    id: 'biotin',
+    name: 'Biotin (Vitamin B7)',
+    aliases: ['Biotin', 'Vitamin H', 'Vitamin B8'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Hilfsstoff von Enzymen, die Kohlenstoff übertragen – wichtig für Fettaufbau und Zuckerneubildung.',
+    effects: [
+      { text: 'Bei Mangel Haarausfall, schuppende Haut, Nervenstörungen.', evidence: 'A' },
+      { text: 'Bei gesunden Haaren und Nägeln kein nachgewiesener Nutzen.', evidence: 'B' },
+      { text: 'Kein Leistungseffekt.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Keine bekannten, aber: Hohe Dosen verfälschen Laborwerte, unter anderem Schilddrüsen- und Herzinfarkt-Tests.',
+    interactions: 'Rohes Eiklar bindet Biotin und blockiert die Aufnahme.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Biotin ist der Grund, warum man vor einer Blutabnahme sagen sollte, was man einnimmt. Hochdosierte Haar- und Nagelpräparate (oft 5000 µg, das Zweihundertfache des Bedarfs) stören viele Labortests so stark, dass Befunde falsch ausfallen – bis hin zu falsch negativen Herzinfarkt-Tests.\n\nDer behauptete Nutzen für Haare gilt nur bei nachgewiesenem Mangel. Bei allen anderen: kein Effekt, nur Laborchaos.\n\nFalls du vor einer Blutabnahme stehst: mindestens zwei Tage vorher absetzen.',
+    sources: ['efsa']
+  },
+  {
+    id: 'copper',
+    name: 'Kupfer',
+    aliases: ['Cuprum', 'Kupfergluconat', 'Kupfersulfat'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Bestandteil von Enzymen für Eisenverwertung, Bindegewebe und Zellschutz.',
+    effects: [
+      { text: 'Bei Mangel Blutarmut, Knochenveränderungen, Nervenstörungen.', evidence: 'A' },
+      { text: 'Ohne Mangel kein Leistungseffekt.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Zu viel: Übelkeit, Erbrechen, Leberschäden.',
+    interactions: 'Hohe Zinkdosen über Wochen führen zu Kupfermangel – die beiden konkurrieren um dieselben Aufnahmewege.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Kupfer ist der wichtigste Grund, Zink nicht dauerhaft hochdosiert einzunehmen. Wer über Monate 50 mg Zink nimmt, kann einen echten Kupfermangel erzeugen – mit Blutarmut, die kein Eisen behebt.\n\nDer Bedarf wird über Nüsse, Vollkorn, Kakao und Innereien leicht gedeckt. Eine gezielte Einnahme ist fast nie nötig.\n\nWenn du Zink nimmst: in Blöcken, nicht dauerhaft.',
+    sources: ['efsa']
+  },
+  {
+    id: 'manganese',
+    name: 'Mangan',
+    aliases: ['Manganese', 'Mangansulfat', 'Manganbisglycinat'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Bestandteil von Enzymen für Knorpelaufbau, Knochen und Zellschutz in den Mitochondrien.',
+    effects: [
+      { text: 'Mangel beim Menschen sehr selten.', evidence: 'A' },
+      { text: 'Kein Leistungseffekt nachgewiesen.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Über die Atemluft (Schweißen) nervenschädigend. Über die Nahrung kaum problematisch.',
+    interactions: 'Eisen und Mangan behindern sich gegenseitig bei der Aufnahme.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Mangan steht in fast jedem Gelenkpräparat, weil es am Knorpelaufbau beteiligt ist. Dass eine Extradosis dem Knorpel hilft, ist damit nicht gezeigt.\n\nSchwarzer Tee, Vollkorn und Nüsse liefern reichlich. Mangel kennt man vor allem aus Tierversuchen.\n\nBemerkenswert ist der Unterschied der Aufnahmewege: eingeatmet ist Mangan ein ernstes Nervengift, gegessen weitgehend harmlos.',
+    sources: ['efsa']
+  },
+  {
+    id: 'chromium',
+    name: 'Chrom',
+    aliases: ['Chrompicolinat', 'Chromium', 'Chrom(III)', 'Chromhefe'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Soll die Wirkung von Insulin unterstützen; der genaue Mechanismus ist umstritten.',
+    effects: [
+      { text: 'Ob Chrom für den Menschen überhaupt lebensnotwendig ist, ist wissenschaftlich offen.', evidence: 'B' },
+      { text: 'Kein verlässlicher Effekt auf Körperfett oder Muskelaufbau.', evidence: 'A' },
+      { text: 'Allenfalls minimale Effekte auf den Blutzucker bei Diabetes.', evidence: 'B' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Kopfschmerzen, Schlafstörungen; sehr hohe Dosen von Chrompicolinat stehen im Verdacht, Nieren und Erbgut zu belasten.',
+    interactions: 'Kann blutzuckersenkende Medikamente verstärken.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Chrompicolinat wird seit Jahrzehnten als Fatburner verkauft. Die Studien dazu sind eindeutig: Der Effekt auf Körperfett ist nicht vorhanden oder so klein, dass er in keiner Waage auftaucht.\n\nInteressanter ist die Grundfrage: Die EFSA hat Chrom inzwischen die Einstufung als unentbehrlicher Nährstoff faktisch entzogen – es gibt keinen beschriebenen Mangelzustand beim gesunden Menschen.\n\nEin Eintrag für die Sammlung, nicht für den Einkaufszettel.',
+    sources: ['efsa']
+  },
+  {
+    id: 'molybdenum',
+    name: 'Molybdän',
+    aliases: ['Molybdenum', 'Natriummolybdat', 'Ammoniummolybdat'],
+    category: 'micronutrient',
+    unit: 'µg',
+    mechanism: 'Bestandteil von Enzymen, die schwefelhaltige Aminosäuren und Purine abbauen.',
+    effects: [
+      { text: 'Mangel durch Ernährung ist beim Menschen nicht beschrieben.', evidence: 'A' },
+      { text: 'Kein Leistungseffekt.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Sehr hohe Dosen können gichtähnliche Beschwerden auslösen.',
+    interactions: 'Hohe Mengen stören den Kupferhaushalt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Molybdän ist der seltenste Gast in diesem Katalog: Der Tagesbedarf liegt bei etwa 65 Mikrogramm, und Hülsenfrüchte liefern ihn mehrfach.\n\nEr steht hier aus Vollständigkeit – und als Erinnerung daran, dass „essenziell“ nicht „supplementieren“ heißt. Lebensnotwendig ist auch Wasser; trotzdem kauft niemand Wasserkapseln.',
+    sources: ['efsa']
+  },
+  {
+    id: 'choline',
+    name: 'Cholin',
+    aliases: ['Cholinbitartrat', 'Lecithin', 'Phosphatidylcholin'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Baustein von Zellmembranen und Ausgangsstoff für den Botenstoff Acetylcholin.',
+    effects: [
+      { text: 'Bei Mangel Leberverfettung und Muskelschäden.', evidence: 'A' },
+      { text: 'Der Blutspiegel fällt bei sehr langen Belastungen (Marathon) – ein Leistungseffekt der Einnahme ist aber nicht belegt.', evidence: 'C' },
+      { text: 'Kein Effekt auf Kraft oder Sprintleistung.', evidence: 'D' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Hohe Dosen: Fischgeruch der Haut, Schwitzen, Erbrechen, niedriger Blutdruck.',
+    interactions: 'Keine wichtigen bekannt.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Cholin ist die Grundlage hinter Alpha-GPC und ähnlichen „Fokus“-Mitteln. Eier und Leber sind die reichsten Quellen; zwei Eier decken rund die Hälfte des Tagesbedarfs.\n\nDie Theorie klingt gut: Bei sehr langen Belastungen sinkt der Cholinspiegel, also müsste Nachfüllen helfen. Studien an Marathonläufern konnten das nicht bestätigen.\n\nFür Schwimmstrecken ist die Frage ohnehin theoretisch – der Spiegel fällt erst nach Stunden.',
+    sources: ['efsa']
+  },
+  {
+    id: 'phosphorus',
+    name: 'Phosphor',
+    aliases: ['Phosphat', 'Phosphorus', 'Natriumphosphat', 'Kaliumphosphat'],
+    category: 'micronutrient',
+    unit: 'mg',
+    mechanism: 'Baustein von Knochen, Zellmembranen und des Energieträgers ATP.',
+    effects: [
+      { text: 'Bei Mangel Muskelschwäche, Knochenschmerzen – durch Ernährung praktisch nie.', evidence: 'A' },
+      { text: 'Natriumphosphat-Ladung vor Wettkämpfen zeigte in einzelnen älteren Studien bessere Ausdauerwerte, in neueren nicht.', evidence: 'C' }
+    ],
+    pk: { halfLife: null, tmax: null, duration: null },
+    dosing: null,
+    sideEffects: 'Hohe Dosen: Durchfall, Magenkrämpfe. Dauerhaft zu viel belastet Nieren und Knochen.',
+    interactions: 'Bindet Calcium, Eisen, Magnesium und Zink im Darm und verschlechtert deren Aufnahme.',
+    doping: { status: 'erlaubt', note: 'Nicht verboten.' },
+    contamination: 'gering',
+    explain: 'Phosphor ist das Gegenstück zu Calcium: Fast alle Deutschen nehmen zu viel davon auf, vor allem über Wurst, Schmelzkäse und Cola – Phosphat ist ein verbreiteter Zusatzstoff.\n\nDie Sportvariante heißt „Phosphat-Loading“: einige Tage Natriumphosphat vor dem Wettkampf. Die Studien dazu sind alt, klein und widersprüchlich; neuere Arbeiten finden nichts.\n\nDeshalb steht hier bewusst keine Dosierung: Es gibt keine, die belastbar wäre.',
+    sources: ['efsa', 'ioc']
+  },
+  {
+    id: 'modafinil',
+    name: 'Modafinil',
+    aliases: ['Provigil', 'Armodafinil', 'Vigil'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Verschreibungspflichtiges Wachmacher-Medikament; hemmt die Wiederaufnahme von Dopamin und hält künstlich wach.',
+    effects: [
+      { text: 'Verlängert die Wachheit und verkürzt Reaktionszeiten bei Schlafmangel.', evidence: 'A' },
+      { text: 'Verbessert in einzelnen Studien die Zeit bis zur Erschöpfung.', evidence: 'C' },
+      { text: 'Verschiebt die Wahrnehmung von Anstrengung – man merkt Erschöpfung später.', evidence: 'B' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Kopfschmerzen, Schlaflosigkeit, Herzrasen, Bluthochdruck, Angst. Selten schwere Hautreaktionen (Stevens-Johnson-Syndrom).',
+    interactions: 'Schwächt die Wirkung hormoneller Verhütung. Verstärkt andere Stimulanzien.',
+    doping: { status: 'im-wettkampf-verboten', note: 'Im Wettkampf verboten. Modafinil war die Substanz, die bei den US-Leichtathletik-Meisterschaften 2003 zu mehreren Sperren führte.', wadaClass: 'S6 – Stimulanzien' },
+    contamination: 'gering',
+    explain: 'Modafinil ist ein Medikament gegen Narkolepsie und steht beispielhaft für „kognitives Doping“. Es macht nicht klüger, sondern hebt die Müdigkeitsbremse auf.\n\nGenau das ist im Sport der Punkt: Wer Erschöpfung später spürt, kann länger an der Grenze arbeiten – und sich dabei schädigen.\n\nWichtig zu wissen: Es ist verschreibungspflichtig. Der Erwerb ohne Rezept ist in Deutschland strafbar, unabhängig vom Dopingrecht.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'cardarine',
+    name: 'Cardarine (GW501516)',
+    aliases: ['GW501516', 'GW-501516', 'Endurobol', 'GW1516'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Aktiviert den Schalter PPAR-delta in Muskelzellen und verschiebt den Stoffwechsel Richtung Fettverbrennung.',
+    effects: [
+      { text: 'Steigert im Tierversuch die Ausdauer deutlich.', evidence: 'D' },
+      { text: 'Beim Menschen gibt es keine Wirksamkeitsstudien – die Entwicklung wurde abgebrochen.', evidence: 'D' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Die Entwicklung wurde gestoppt, weil im Tierversuch in mehreren Organen Krebs entstand – schon bei Dosen nahe der geplanten Anwendung.',
+    interactions: 'Unbekannt; es gab nie eine Zulassung.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten. Die WADA warnte 2013 ausdrücklich vor schweren Gesundheitsschäden – ein in dieser Form einmaliger Schritt.', wadaClass: 'S4.4 – Stoffwechsel-Modulatoren (PPARδ-Agonisten)' },
+    contamination: 'gering',
+    explain: 'Cardarine ist der klarste Fall im ganzen Katalog: ein Stoff, der im Tierversuch wirkt, nie am Menschen geprüft wurde und dessen Entwicklung wegen Krebs in Leber, Blase, Magen, Haut und weiteren Organen eingestellt wurde.\n\nEr wird trotzdem als „Ausdauer-SARM“ im Internet verkauft, oft zusammen mit echten SARMs.\n\nHier steht er, weil Interesse legitim ist – und weil die Geschichte zeigt, wie weit der Weg von „wirkt bei Mäusen“ bis „ist für Menschen vertretbar“ ist. In diesem Fall endete er nie.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'ibutamoren',
+    name: 'Ibutamoren (MK-677)',
+    aliases: ['MK-677', 'MK677', 'Nutrobal', 'Ibutamoren Mesylat'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Ahmt das Hungerhormon Ghrelin nach und bringt die Hirnanhangdrüse dazu, dauerhaft mehr Wachstumshormon auszuschütten.',
+    effects: [
+      { text: 'Erhöht Wachstumshormon und IGF-1 im Blut deutlich.', evidence: 'A' },
+      { text: 'Erhöht das Körpergewicht, überwiegend durch Wassereinlagerung und Magermasse.', evidence: 'B' },
+      { text: 'Kein Nachweis für mehr Kraft oder bessere sportliche Leistung.', evidence: 'D' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Starker Hunger, Wassereinlagerung, Gelenkschmerzen, Taubheitsgefühl in den Händen, steigender Blutzucker und Insulinresistenz. In einer Studie an Älteren brachen Herzschwäche-Fälle die Untersuchung ab.',
+    interactions: 'Verschlechtert die Blutzuckereinstellung bei Diabetes.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten – als Wachstumshormon-Sekretagogum zählt es wie Wachstumshormon selbst.', wadaClass: 'S2 – Peptidhormone, Wachstumsfaktoren und Mimetika' },
+    contamination: 'gering',
+    explain: 'MK-677 wird im Netz als harmloses „Schlaf- und Regenerationsmittel“ vermarktet, weil es kein Steroid ist. Das stimmt – es ist etwas anderes, nicht etwas Harmloseres.\n\nDer Effekt auf die Blutwerte ist real und groß. Der Effekt auf Leistung ist nicht gezeigt. Das Gewicht steigt vor allem durch Wasser.\n\nAm deutlichsten ist das Risiko bei Zucker und Herz: Mehrere Studien mussten wegen Herzschwäche abgebrochen werden.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'trimetazidine',
+    name: 'Trimetazidin',
+    aliases: ['Vastarel', 'TMZ', 'Trimetazidin-Dihydrochlorid'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Herzmedikament; verschiebt den Energiestoffwechsel des Herzmuskels von Fett zu Zucker, was pro Sauerstoffmolekül mehr Energie liefert.',
+    effects: [
+      { text: 'Lindert Angina pectoris bei Herzkranken.', evidence: 'A' },
+      { text: 'Ein leistungssteigernder Effekt bei Gesunden ist nicht belegt.', evidence: 'D' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Parkinson-ähnliche Bewegungsstörungen, Zittern, Schwindel, Magenbeschwerden. Die Bewegungsstörungen bilden sich nicht immer zurück.',
+    interactions: 'Verstärkt blutdrucksenkende Mittel.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten, seit 2014 ausdrücklich gelistet. Bekannt wurde es durch den Dopingfall der Eiskunstläuferin bei den Winterspielen 2022.', wadaClass: 'S4.4 – Stoffwechsel-Modulatoren' },
+    contamination: 'gering',
+    explain: 'Trimetazidin ist ein Medikament für kranke Herzen. Die Logik dahinter: Zucker braucht weniger Sauerstoff als Fett, also arbeitet ein unterversorgtes Herz damit effizienter.\n\nBei einem gesunden Sportlerherz fehlt diese Unterversorgung – und damit der Ansatzpunkt. Es gibt keine Studie, die eine Leistungssteigerung bei Gesunden zeigt.\n\nDer bekannteste Fall war 2022 eine 15-jährige Eiskunstläuferin. Die Debatte drehte sich weniger um Wirkung als um Verantwortung im Umfeld junger Athleten.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'cannabis',
+    name: 'Cannabis (THC)',
+    aliases: ['THC', 'Tetrahydrocannabinol', 'Marihuana', 'Haschisch', 'Cannabinoide'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Wirkt über die körpereigenen Cannabinoid-Rezeptoren auf Schmerzempfinden, Stimmung und Bewegungssteuerung.',
+    effects: [
+      { text: 'Senkt Schmerz- und Angstempfinden.', evidence: 'A' },
+      { text: 'Verschlechtert Reaktionszeit, Koordination und Kurzzeitgedächtnis.', evidence: 'A' },
+      { text: 'Kein leistungssteigernder Effekt – eher das Gegenteil.', evidence: 'B' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Herzrasen, Angst, Panik, bei Veranlagung Psychosen. Rauchen schädigt die Atemwege zusätzlich.',
+    interactions: 'Verstärkt beruhigende Mittel und Alkohol.',
+    doping: { status: 'im-wettkampf-verboten', note: 'Im Wettkampf verboten. Reines CBD ohne THC ist dagegen erlaubt – viele CBD-Produkte enthalten aber messbares THC.', wadaClass: 'S8 – Cannabinoide' },
+    contamination: 'hoch',
+    explain: 'Cannabis steht nicht auf der Liste, weil es die Leistung steigert – das tut es nachweislich nicht. Es steht dort, weil die WADA auch Gesundheitsschutz und das Ansehen des Sports als Kriterien nennt.\n\nFür dich praktisch relevant ist die CBD-Frage: CBD selbst ist erlaubt, aber frei verkäufliche CBD-Öle enthalten oft Spuren THC. Mehrere Dopingfälle gingen genau darauf zurück. Deshalb steht hier das Verunreinigungsrisiko auf „hoch“.\n\nTHC ist außerdem fettlöslich und monatelang nachweisbar – auch wenn die Wirkung längst vorbei ist.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'glucocorticoids',
+    name: 'Glukokortikoide (Kortison)',
+    aliases: ['Kortison', 'Cortison', 'Prednisolon', 'Dexamethason', 'Kortikosteroide', 'Triamcinolon'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Nachbauten des Stresshormons Cortisol; hemmen Entzündungen stark und beeinflussen den Energiestoffwechsel.',
+    effects: [
+      { text: 'Hemmen Entzündungen und Schmerzen zuverlässig.', evidence: 'A' },
+      { text: 'Erzeugen ein Gefühl von Euphorie und weniger Erschöpfung.', evidence: 'B' },
+      { text: 'Bauen bei längerer Anwendung Muskeln und Sehnen ab.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Muskelabbau, Sehnenrisse, Knochenschwund, steigender Blutzucker, Infektanfälligkeit, Wassereinlagerung.',
+    interactions: 'Mit Schmerzmitteln wie Ibuprofen deutlich höheres Risiko für Magenblutungen.',
+    doping: { status: 'im-wettkampf-verboten', note: 'Im Wettkampf verboten bei Einnahme als Tablette, Spritze in Muskel oder Vene oder als Zäpfchen. Cremes, Augentropfen und Asthmasprays sind erlaubt. Seit 2022 gelten feste Karenzzeiten vor dem Wettkampf.', wadaClass: 'S9 – Glukokortikoide' },
+    contamination: 'gering',
+    explain: 'Kortison ist der Eintrag, der dich am ehesten betreffen kann – nicht als Doping, sondern als Behandlung. Eine Spritze ins entzündete Schultergelenk ist medizinisch sinnvoll und in der Wettkampfphase trotzdem ein Problem.\n\nEntscheidend ist der Weg: Salbe auf die Haut und Asthmaspray sind erlaubt, Tablette und Spritze nicht. Seit 2022 gibt es Karenzzeiten – je nach Präparat und Weg zwischen drei und 60 Tagen.\n\nWenn dir jemand Kortison verordnet: vorher in der NADA-Datenbank prüfen und gegebenenfalls eine medizinische Ausnahmegenehmigung beantragen. Das geht, aber nicht rückwirkend.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'aicar',
+    name: 'AICAR',
+    aliases: ['Acadesine', 'AICA-Ribosid', 'ZMP-Vorstufe'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Aktiviert das Energiesensor-Enzym AMPK und ahmt damit im Muskel einen Trainingsreiz nach.',
+    effects: [
+      { text: 'Erhöhte im Tierversuch die Laufleistung untrainierter Mäuse deutlich („Sport in der Pille“).', evidence: 'D' },
+      { text: 'Beim Menschen keine Studien zur Leistungssteigerung.', evidence: 'D' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Kaum untersucht. Bekannt sind Störungen des Harnsäurestoffwechsels; die dauerhafte Aktivierung eines zentralen Stoffwechselschalters gilt als unkalkulierbar.',
+    interactions: 'Unbekannt.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten.', wadaClass: 'S4.4 – Stoffwechsel-Modulatoren (AMPK-Aktivatoren)' },
+    contamination: 'gering',
+    explain: 'AICAR wurde 2008 berühmt, als eine Studie zeigte, dass untrainierte Mäuse damit deutlich länger liefen – ohne zu trainieren. Die Presse nannte es „Sport in Pillenform“.\n\nWas dabei untergeht: Die Mäuse bekamen den Stoff gespritzt, in Mengen, die beim Menschen kaum herstellbar wären, und niemand hat je geprüft, was ein dauerhaft aktivierter AMPK-Schalter beim Menschen anrichtet.\n\nAICAR steht hier als Beispiel dafür, wie schnell aus einer Mausstudie ein Schwarzmarktprodukt wird.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'hcg',
+    name: 'Choriongonadotropin (hCG)',
+    aliases: ['hCG', 'HCG', 'Pregnyl', 'Choriongonadotropin', 'Schwangerschaftshormon'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Hormon, das beim Mann die Hoden zur eigenen Testosteronproduktion anregt.',
+    effects: [
+      { text: 'Erhöht beim Mann das körpereigene Testosteron.', evidence: 'A' },
+      { text: 'Wird nach Steroidkuren eingesetzt, um die eigene Produktion wieder anzustoßen.', evidence: 'B' },
+      { text: 'Kein eigenständiger Leistungseffekt bei Frauen.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Brustwachstum beim Mann, Wassereinlagerung, Kopfschmerzen, Stimmungsschwankungen. Als „hCG-Diät“ beworben – dafür gibt es keinerlei Beleg.',
+    interactions: 'Unterbricht die Wirkung von Mitteln, die den Hormonhaushalt regeln.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten – bei Männern. Bei Frauen steht es nicht auf der Liste, weil der Spiegel natürlich in der Schwangerschaft stark steigt.', wadaClass: 'S2 – Peptidhormone, Wachstumsfaktoren und Mimetika' },
+    contamination: 'gering',
+    explain: 'hCG ist der einzige Eintrag auf der Verbotsliste, der nur für ein Geschlecht gilt. Der Grund ist einfach: Bei Frauen schwankt es natürlich so stark, dass ein Test nichts aussagen würde.\n\nIm Sport wird es fast immer als Anhang zu Steroidkuren benutzt – als Versuch, die abgeschaltete eigene Produktion wieder anzuwerfen. Das macht es zum Indiz für anderes Doping.\n\nDaneben existiert die „hCG-Diät“: Spritzen plus 500 Kalorien am Tag. Abgenommen wird dabei vom Hungern, nicht vom Hormon.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'bloodDoping',
+    name: 'Blutdoping und Blutersatzstoffe',
+    aliases: ['Eigenblutdoping', 'Bluttransfusion', 'HBOC', 'Blutersatzstoffe', 'Hämoglobinpräparate'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Erhöht die Zahl der roten Blutkörperchen durch Transfusion oder künstliche Sauerstoffträger und damit den Sauerstofftransport.',
+    effects: [
+      { text: 'Erhöht die maximale Sauerstoffaufnahme und die Ausdauerleistung deutlich.', evidence: 'A' },
+      { text: 'Der Effekt ist größer als bei den meisten verbotenen Substanzen.', evidence: 'A' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Das Blut wird dickflüssiger: Thrombosen, Lungenembolien, Herzinfarkt, Schlaganfall. Bei fremdem Blut zusätzlich Abstoßungsreaktionen und Infektionen. Künstliche Sauerstoffträger verengen die Gefäße und erhöhten in Studien die Sterblichkeit.',
+    interactions: 'Zusammen mit Flüssigkeitsmangel im Wettkampf steigt das Thromboserisiko stark.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten. Anders als bei Substanzen ist hier die Methode selbst verboten, auch mit eigenem Blut.', wadaClass: 'M1 – Manipulation von Blut und Blutbestandteilen' },
+    contamination: 'gering',
+    explain: 'Blutdoping ist die wirksamste und zugleich gefährlichste Methode im Ausdauersport. Es geht nicht um einen Stoff, sondern um einen Eingriff – deshalb steht es im Abschnitt „Methoden“ der Verbotsliste.\n\nDie Radsport-Skandale der 1990er und 2000er Jahre liefen darüber. Mehrere Todesfälle junger Radprofis in dieser Zeit werden damit in Verbindung gebracht: zu dickes Blut plus niedriger Ruhepuls im Schlaf.\n\nErlaubt ist dagegen alles, was den gleichen Effekt natürlich erzeugt – Höhentraining, Höhenzelte, ausreichend Eisen.',
+    sources: ['wada', 'nada']
+  },
+  {
+    id: 'geneDoping',
+    name: 'Gen- und Zelldoping',
+    aliases: ['Gendoping', 'Genmanipulation im Sport', 'CRISPR-Doping', 'Gentransfer'],
+    category: 'banned',
+    unit: null,
+    mechanism: 'Verändert Erbinformation oder Genaktivität, damit der Körper dauerhaft mehr leistungsfördernde Eiweiße bildet – etwa EPO oder Wachstumsfaktoren.',
+    effects: [
+      { text: 'Im Tierversuch deutlich mehr Muskelmasse oder mehr rote Blutkörperchen.', evidence: 'D' },
+      { text: 'Beim Menschen keine Anwendung im Sport nachgewiesen.', evidence: 'D' }
+    ],
+    pk: null,
+    dosing: null,
+    sideEffects: 'Nicht abschätzbar und nicht rückgängig zu machen. In frühen Gentherapie-Studien kam es zu Leukämien und Todesfällen durch überschießende Immunreaktionen.',
+    interactions: 'Unbekannt.',
+    doping: { status: 'verboten', note: 'Jederzeit verboten. Die WADA finanziert seit Jahren Nachweisverfahren, obwohl kein Fall im Sport bestätigt ist.', wadaClass: 'M3 – Gen- und Zelldoping' },
+    contamination: 'gering',
+    explain: 'Gendoping ist der Eintrag, bei dem Interesse und Realität am weitesten auseinanderliegen. Seit den 2000er Jahren wird davor gewarnt, bestätigt wurde im Sport nie ein Fall.\n\nTechnisch ist es möglich: Mäuse mit zusätzlichem IGF-1-Gen bauen ohne Training Muskeln auf. Was daran gefährlich ist: Eine Genveränderung lässt sich nicht absetzen.\n\nEr steht hier, weil er die Grenze der Liste zeigt. Die WADA verbietet nicht nur Stoffe, sondern auch Eingriffe, die noch gar nicht praktikabel sind.',
+    sources: ['wada', 'nada']
   }
 ];
