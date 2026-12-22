@@ -55,7 +55,7 @@ export function dashboard({ repo }) {
         </div><p class="note">„ggü. davor“ = Durchschnitt der 28 Tage vor dieser Woche.</p></div>
       <div class="card"><div class="card-head"><h2>${icon('training')} Herzfrequenzzonen · diese Woche</h2><a class="small" href="#/analysis/zones">Details ${icon('chevron', { size: 12 })}</a></div>
         ${recommendationBlock(rec, { compact: true })}
-        <p class="small" style="margin:10px 0 0">Muster der letzten 4 Wochen: <strong>${dist ? dist.model : '—'}</strong>${dist ? ` (${fmt(dist.pct.low)} / ${fmt(dist.pct.moderate)} / ${fmt(dist.pct.high)} % locker / mittel / hart)` : ''}</p></div>
+        <p class="small" style="margin:12px 0 0">Muster der letzten 4 Wochen: <strong>${dist ? dist.model : '—'}</strong>${dist ? ` (${fmt(dist.pct.low)} / ${fmt(dist.pct.moderate)} / ${fmt(dist.pct.high)} % locker / mittel / hart)` : ''}</p></div>
       <div class="card"><div class="card-head"><h2>${icon('heart')} Belastung</h2><a class="small" href="#/analysis/recovery">Details ${icon('chevron', { size: 12 })}</a></div>
         <div class="kpi-grid">
           ${kpi('Belastung 7 Tage', ld.enough ? fmt(ld.acute) : '—', 'TRIMP (Puls × Zeit)')}
@@ -323,7 +323,7 @@ export function recoveryTab({ repo, params }) {
           ${sr.n ? kpi('Anstrengung × Dauer · 7 T', fmt(sr.week), `Session-RPE · Ø Woche (28 T) ${fmt(sr.avgWeek)}`) : ''}
         </div>
         ${sr.n ? '' : html`<p class="small muted" style="margin:8px 0 0">Neu: Trag nach jeder Einheit ein, wie anstrengend sie war (1–10). Anstrengung × Dauer ist bei Schwimmern die bewährteste Belastungszahl und erfasst Krafttraining besser als der Puls.</p>`}
-        <p class="small" style="margin:10px 0 0">${ld.verdict}</p>
+        <p class="small" style="margin:12px 0 0">${ld.verdict}</p>
         ${chart({ type: 'bar', series: [{ name: 'TRIMP', points: ld.daily.map((d) => ({ x: d.day, y: Math.round(d.load) })) }], ariaLabel: 'Tägliche Trainingsbelastung (TRIMP), letzte 28 Tage', height: 150 })}
         <details class="why"><summary>Was ist das?</summary><ul class="plain small">
           <li><strong>TRIMP</strong> (Edwards): Minuten in jeder Herzfrequenzzone × Zonengewicht 1–5. Eine Stunde locker in Z2 ≈ 120, eine harte Stunde deutlich mehr. Gilt für alle WHOOP-Workouts inkl. Kraft.</li>
@@ -358,10 +358,10 @@ export function cssCard({ repo }) {
   return {
     html: html`<div class="card"><h2>Schwimmtempo-Zonen (CSS)</h2>
       ${c ? html`<p class="state">CSS ${t(c.pace100)} / 100 m</p>
-        <p class="small muted" style="margin:2px 0 8px">Aus 200 m ${t(src.t200)} und 400 m ${t(src.t400)}${saved ? ` · Test vom ${formatShortDate(saved.date)}` : ' · aus deinen Wettkampf-/Testzeiten'}</p>
+        <p class="small muted" style="margin:4px 0 8px">Aus 200 m ${t(src.t200)} und 400 m ${t(src.t400)}${saved ? ` · Test vom ${formatShortDate(saved.date)}` : ' · aus deinen Wettkampf-/Testzeiten'}</p>
         <ul class="list">${zones.map((z) => html`<li class="list-item"><div class="li-main"><div class="li-title"><i class="band-dot band-${z.band}"></i> ${z.name}</div><div class="li-sub">${z.use}</div></div><div class="li-value">${z.min ? `${t(z.min)}–${t(z.max)}` : `< ${t(z.max)}`}</div></li>`)}</ul>`
         : html`<p class="muted small">Schwimm einmal 400 m und (nach voller Erholung) 200 m Freistil so schnell wie gleichmäßig möglich und trag beide Zeiten ein. Daraus berechnet die App dein Schwellentempo und Tempo-Zonen pro 100 m.</p>`}
-      <form id="css-form" class="field-row" style="margin-top:10px" novalidate>
+      <form id="css-form" class="field-row" style="margin-top:12px" novalidate>
         <div class="field"><label for="css-400">400 m</label><input class="input" id="css-400" name="t400" placeholder="z. B. 4:52" inputmode="decimal" value="${saved ? fmtSwimTime(saved.t400) : ''}" autocomplete="off"></div>
         <div class="field"><label for="css-200">200 m</label><input class="input" id="css-200" name="t200" placeholder="z. B. 2:18" inputmode="decimal" value="${saved ? fmtSwimTime(saved.t200) : ''}" autocomplete="off"></div>
         <button class="btn primary" type="submit" style="align-self:end">Speichern</button>

@@ -56,7 +56,7 @@ export function zoneColumns(zones) {
   const z = ZI.map((i) => zones?.[i] || 0); const max = Math.max(1, ...z);
   if (!z.some((v) => v > 0)) return html`<p class="small muted">Keine Zonendaten.</p>`;
   const b = bandMinutes(z);
-  return html`<p class="small" style="margin:10px 0 4px"><span class="badge accent">Locker ${fmt(Math.round(b.low))} · Mittel ${fmt(Math.round(b.moderate))} · Hart ${fmt(Math.round(b.high))} min</span></p>
+  return html`<p class="small" style="margin:12px 0 4px"><span class="badge accent">Locker ${fmt(Math.round(b.low))} · Mittel ${fmt(Math.round(b.moderate))} · Hart ${fmt(Math.round(b.high))} min</span></p>
     <div class="zone-cols" role="table" aria-label="Minuten pro Zone">${ZI.map((i) => html`<div role="row"><div class="zcol"><span class="zc${i}" style="height:${Math.max(2, Math.round((z[i] / max) * 52))}px"></span></div><b role="cell">${fmt(Math.round(z[i]))}</b><small role="cell">Z${i}</small></div>`)}</div>`;
 }
 
@@ -88,7 +88,7 @@ export function distributionBlock(dist) {
   if (!dist) return html`<p class="muted small">Noch keine Zonen-Daten im Zeitraum.</p>`;
   return html`<div class="band-split" role="img" aria-label="Verteilung ${BAND_KEYS.map((k) => `${BANDS[k].label} ${fmt(dist.pct[k])} %`).join(', ')}">
       ${BAND_KEYS.map((k) => (dist.pct[k] > 0 ? html`<span class="band-seg band-${k}" style="width:${dist.pct[k].toFixed(2)}%"></span>` : ''))}</div>
-    <div class="metrics" style="margin-top:10px">${BAND_KEYS.map((k) => html`<div class="metric"><div class="metric-label"><i class="band-dot band-${k}"></i>${BANDS[k].label}</div><div class="metric-value">${fmt(dist.pct[k])}<small>%</small></div><div class="metric-sub">${fmtMin(dist.minutes[k])}</div></div>`)}</div>
+    <div class="metrics" style="margin-top:12px">${BAND_KEYS.map((k) => html`<div class="metric"><div class="metric-label"><i class="band-dot band-${k}"></i>${BANDS[k].label}</div><div class="metric-value">${fmt(dist.pct[k])}<small>%</small></div><div class="metric-sub">${fmtMin(dist.minutes[k])}</div></div>`)}</div>
     <p class="small" style="margin:8px 0 0">Muster: <strong>${dist.model}</strong></p>`;
 }
 
@@ -113,7 +113,7 @@ export function recommendationBlock(rec, { compact = false } = {}) {
     ${rec.doneZones ? html`${zoneStack(rec.doneZones)}${zoneGroups(rec.doneZones, { targets: rec.targets, counted: rec.done, compact })}` : targetRows(check)}
     <div class="today-advice ${rec.today.kind}"><strong>${rec.today.title}</strong><span>${rec.today.text}</span></div>
     ${compact ? '' : html`
-      ${rec.perSport ? html`<p class="small" style="margin:10px 0 0">Aufteilung: Schwimmen ${fmtMin(tot(rec.perSport.swim || {}))} · Rad, Ergo & Lauf ${fmtMin(tot(rec.perSport.cardio || {}))}${rec.perSport.fromPlan ? ' (aus dem Plan)' : ' (nach deinem bisherigen Verhältnis)'}</p>` : ''}
+      ${rec.perSport ? html`<p class="small" style="margin:12px 0 0">Aufteilung: Schwimmen ${fmtMin(tot(rec.perSport.swim || {}))} · Rad, Ergo & Lauf ${fmtMin(tot(rec.perSport.cardio || {}))}${rec.perSport.fromPlan ? ' (aus dem Plan)' : ' (nach deinem bisherigen Verhältnis)'}</p>` : ''}
       <details class="why"><summary>Warum diese Zahlen?</summary><ul class="plain">${rec.reasons.map((r) => html`<li>${r}</li>`)}<li>${rec.distribution.why} Verteilung ca. ${Math.round(rec.distribution.low * 100)} / ${Math.round(rec.distribution.moderate * 100)} / ${Math.round(rec.distribution.high * 100)} % (locker / mittel / hart).</li><li>Gezählt wird aktives Ausdauertraining (Schwimmen + Rad, Ergo & Lauf), nicht Krafttraining und Alltagsbewegung.</li></ul></details>`}
   </div>`;
 }
@@ -123,7 +123,7 @@ export function zoneGuideBlock() {
   return html`<div class="guide">${ZONE_GUIDE.map((z) => html`<div class="guide-row"><div class="guide-title"><i class="band-dot band-${z.band}"></i><strong>${z.name} · ${z.zones}</strong><span class="muted small">${z.pct}</span></div>
       <p class="small" style="margin:4px 0">${z.what}</p>
       <p class="tiny muted" style="margin:0">Gefühl: ${z.talk} · ${z.rpe}<br>${z.examples}</p></div>`)}
-    <ul class="plain small muted" style="margin-top:10px">${ZONE_NOTES.map((n) => html`<li>${n}</li>`)}</ul></div>`;
+    <ul class="plain small muted" style="margin-top:12px">${ZONE_NOTES.map((n) => html`<li>${n}</li>`)}</ul></div>`;
 }
 
 export { raw };

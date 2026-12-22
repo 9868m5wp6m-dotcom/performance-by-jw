@@ -65,7 +65,7 @@ function renderStart(view, { repo, params, rerender }) {
     </div>` : html`<div class="banner-strip">${icon('list')}<div class="grow"><strong>Tipp: Routinen anlegen</strong><p class="muted small">Lege dein Trainingsprogramm einmal als Routinen an (z. B. „Push“, „Pull“, „Beine“). Dann startest du hier mit einem Tipp – Übungen, Sätze und Zielgewichte sind schon drin.</p><a class="btn small primary" href="#/training/routines/new">Erste Routine anlegen</a></div></div>`}
     <div class="card"><h2>${icon('strength')} Freies Training</h2>
       <div class="field"><label for="lv-name">Name</label><input class="input" id="lv-name" value="Krafttraining" autocomplete="off"></div>
-      <button class="btn primary block" id="lv-empty" style="margin-top:10px">${icon('plus')}Leeres Training starten</button>
+      <button class="btn primary block" id="lv-empty" style="margin-top:12px">${icon('plus')}Leeres Training starten</button>
     </div>
     ${templates.length ? html`<div class="card"><h2>Früheres Training wiederholen</h2>
       <p class="muted small">Gleiche Übungen und Satzanzahl. Die Werte vom letzten Mal stehen grau daneben – mit ✓ übernimmst du sie, oder du tippst neue ein.</p>
@@ -108,8 +108,8 @@ export function renderLive(view, ctx) {
       </header>
       <div class="live-stats"><div><span class="tiny muted">Dauer</span><strong id="lv-clock">0:00</strong></div><div><span class="tiny muted">Volumen</span><strong id="lv-vol">0 kg</strong></div><div><span class="tiny muted">Sätze</span><strong id="lv-sets">0</strong></div></div>
       <div id="lv-exercises"></div>
-      <button class="btn block" id="lv-add" style="margin-top:6px">${icon('plus')}Übung hinzufügen</button>
-      <div class="btn-row" style="margin-top:18px;justify-content:space-between">
+      <button class="btn block" id="lv-add" style="margin-top:8px">${icon('plus')}Übung hinzufügen</button>
+      <div class="btn-row" style="margin-top:16px;justify-content:space-between">
         <button class="btn ghost small" id="lv-rest-default">${icon('bell')}Pause: <span id="lv-rest-label"></span></button>
         <button class="btn ghost small danger-text" id="lv-discard">Training verwerfen</button>
       </div>
@@ -140,7 +140,7 @@ export function renderLive(view, ctx) {
             <button type="button" class="tick" data-act="tick" aria-pressed="${s.done}" aria-label="Satz ${i + 1} ${s.done ? 'nicht mehr abhaken' : 'abhaken'}">${icon('check')}</button>
           </div>`;
         })}
-        <div class="btn-row" style="margin-top:10px"><button class="btn small" data-act="add-set">${icon('plus')}Satz</button>${ex.sets.length ? html`<button class="btn small ghost" data-act="del-set">Letzten Satz entfernen</button>` : ''}</div>
+        <div class="btn-row" style="margin-top:12px"><button class="btn small" data-act="add-set">${icon('plus')}Satz</button>${ex.sets.length ? html`<button class="btn small ghost" data-act="del-set">Letzten Satz entfernen</button>` : ''}</div>
       </section>`;
     })}`);
     if (!session.exercises.length) exBox.innerHTML = String(html`<div class="card"><p class="muted small" style="margin:0">Füge deine erste Übung hinzu. Die Werte vom letzten Mal stehen dann direkt daneben.</p></div>`);
@@ -247,7 +247,7 @@ export function renderLive(view, ctx) {
       <p class="muted small">${workout.sets.length} Sätze · ${fmt(st.volume)} kg Volumen · ${workout.durationMinutes} min.${st.open ? ` ${st.open} nicht abgehakte Sätze werden nicht gespeichert.` : ''}</p>
       <div class="field"><label>Wie anstrengend war das Training insgesamt? (optional)</label>
         <div class="rpe-grid" role="group" aria-label="Anstrengung 1 bis 10">${Array.from({ length: 10 }, (_, i) => html`<button type="button" class="chip" data-rpe="${i + 1}" aria-pressed="false">${i + 1}</button>`)}</div>
-        <p class="small muted" id="rpe-word" style="margin:6px 0 0">1 = sehr leicht · 5 = hart · 10 = maximal</p></div>
+        <p class="small muted" id="rpe-word" style="margin:8px 0 0">1 = sehr leicht · 5 = hart · 10 = maximal</p></div>
       <div class="btn-row end" style="margin-top:16px"><button class="btn" data-close="false">Abbrechen</button><button class="btn primary" data-close="true">Speichern</button></div>`, {
       label: 'Training beenden',
       onMount(dialog) {

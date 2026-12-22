@@ -45,7 +45,7 @@ export function renderAIReport(view, { repo }) {
       ${textarea({ label: 'Mein Ziel (die KI richtet alles danach aus)', name: 'goal', value: s.goal, rows: 3, hint: 'z. B. „50 m Freistil unter 24,0 s bis Juni, dabei Maximalkraft halten und 2 kg Muskelmasse aufbauen“' })}
       <div class="btn-row"><button class="btn" type="submit">${icon('check')}Ziel speichern</button><button class="btn primary" type="button" id="ar-instr">${icon('copy')}Projekt-Anweisungen kopieren</button></div>
       <details><summary class="small">So richtest du das KI-Projekt ein</summary>
-        <ol class="small muted" style="padding-left:18px;margin:8px 0 0">
+        <ol class="small muted" style="padding-left:16px;margin:8px 0 0">
           <li><strong>Claude-App:</strong> Projekte → Neues Projekt (z. B. „Mein Coach“) → bei <em>Anweisungen</em> den kopierten Text einfügen.</li>
           <li><strong>ChatGPT-App:</strong> Neues Projekt → Projekteinstellungen → <em>Anweisungen</em> → einfügen.</li>
           <li>Ab dann jede Woche im <strong>selben Projekt</strong> einen neuen Chat starten und den Bericht hineinteilen. So sieht die KI auch die früheren Wochen und erkennt Trends.</li>
@@ -168,8 +168,8 @@ export function renderAIReport(view, { repo }) {
       </li>`)}</ul>
       <div class="btn-row"><button class="btn primary grow" type="button" id="ar-apply">${icon('check')}Ausgewählte übernehmen</button><button class="btn" type="button" id="ar-discard">Verwerfen</button></div>`
       : html`<p class="small"><strong>Keine Änderungen vorgeschlagen.</strong> Deine Ziele bleiben, wie sie sind.</p>`}
-      ${p.notes.length ? html`<p class="small muted" style="margin-bottom:0">Hinweise der KI:</p><ul class="small" style="margin-top:4px;padding-left:18px">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : ''}
-      ${p.warnings.length ? html`<details><summary class="small">${p.warnings.length} Punkt(e) nicht übernehmbar</summary><ul class="small muted" style="padding-left:18px">${p.warnings.map((w) => html`<li>${w}</li>`)}</ul></details>` : ''}`);
+      ${p.notes.length ? html`<p class="small muted" style="margin-bottom:0">Hinweise der KI:</p><ul class="small" style="margin-top:4px;padding-left:16px">${p.notes.map((n) => html`<li>${n}</li>`)}</ul>` : ''}
+      ${p.warnings.length ? html`<details><summary class="small">${p.warnings.length} Punkt(e) nicht übernehmbar</summary><ul class="small muted" style="padding-left:16px">${p.warnings.map((w) => html`<li>${w}</li>`)}</ul></details>` : ''}`);
     result.querySelector('#ar-discard')?.addEventListener('click', () => { parsed = null; result.innerHTML = ''; });
     result.querySelector('#ar-apply')?.addEventListener('click', applyChanges);
   }

@@ -87,7 +87,7 @@ export function confirmDialog({ title, body = '', confirmLabel = 'Bestätigen', 
   return modal(html`
     <h2>${title}</h2>
     <div class="muted small">${body}</div>
-    <div class="btn-row end" style="margin-top:18px">
+    <div class="btn-row end" style="margin-top:16px">
       <button class="btn" data-close="false">${cancelLabel}</button>
       <button class="btn ${danger ? 'danger' : 'primary'}" data-close="true">${confirmLabel}</button>
     </div>`, { label: title }).then((r) => r === true);

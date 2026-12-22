@@ -206,7 +206,7 @@ export function renderPeriodization(view, { repo, params }) {
       <div class="field-row">${input({ label: 'Entlastung alle … Wochen (2–8)', name: 'rec', value: t.recoveryEvery, type: 'integer', required: true })}${input({ label: 'Taper-Wochen', name: 'taper', value: t.taperWeeks, type: 'integer', required: true })}</div>
       <div class="eyebrow" style="margin-top:4px">Normalwoche (optional)</div>
       <div class="field-row">${TARGET_KEYS.map((k) => input({ label: TARGET_LABELS[k], name: k, value: q[k] || '', type: COUNT_TARGETS[k] ? 'integer' : 'text', placeholder: COUNT_TARGETS[k]?.unit || 'z. B. 6 h' }))}</div>
-      <p class="hint" style="margin-top:-6px">Wird je Woche nach Phase umgerechnet; im Plan später pro Woche änderbar.</p>
+      <p class="hint" style="margin-top:-8px">Wird je Woche nach Phase umgerechnet; im Plan später pro Woche änderbar.</p>
       <button class="btn" type="submit">Vorschau aktualisieren</button>
     </form>
     <div class="card"><h2>Vorschau</h2>

@@ -128,9 +128,9 @@ export function renderSwimEditor(view, { repo, params }) {
 
       <div class="card" id="starts-card" ${s.planned ? html`hidden` : ''}>
         <div class="card-head"><h2>${icon('swim')} Startsprünge</h2><span class="badge" id="start-count"></span></div>
-        <p class="muted small" style="margin:0 0 10px">Zeit bis 15 m = vom Startsignal, bis der Kopf die 15-m-Marke passiert (Stoppuhr oder Video). Alles außer Startart und Lage ist optional.</p>
+        <p class="muted small" style="margin:0 0 12px">Zeit bis 15 m = vom Startsignal, bis der Kopf die 15-m-Marke passiert (Stoppuhr oder Video). Alles außer Startart und Lage ist optional.</p>
         <div class="stack" id="starts"></div>
-        <div class="btn-row" style="margin-top:10px"><button type="button" class="btn" id="add-start">${icon('plus')}Start hinzufügen</button></div>
+        <div class="btn-row" style="margin-top:12px"><button type="button" class="btn" id="add-start">${icon('plus')}Start hinzufügen</button></div>
       </div>
 
       <div class="sticky-actions btn-row">

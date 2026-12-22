@@ -64,7 +64,7 @@ export function renderPlanAI(view, { repo, params }) {
     const v = formValues(form);
     const base = v.mode === 'adapt' ? repo.get('plans', v.plan) : null;
     try { parsed = { ...parsePlanAnswer(view.querySelector('#pa-answer').value, { base, fallbackStart: fromDateInput(v.start) }), base }; }
-    catch (err) { parsed = null; box.innerHTML = String(html`<p class="small" style="color:#ff7b7c;margin-top:10px">${err.message}</p>`); return; }
+    catch (err) { parsed = null; box.innerHTML = String(html`<p class="small" style="color:#ff7b7c;margin-top:12px">${err.message}</p>`); return; }
     const p = parsed.plan;
     const weeks = p.periodization.filter((w) => !base || toDate(w.endDate) >= startOfWeek(new Date()));
     box.innerHTML = String(html`<div style="margin-top:12px"><h3>${p.name}</h3><p class="muted small">${formatDate(p.startDate)} – ${formatDate(p.endDate)} · ${parsed.weeks} Wochen · ${parsed.sessions} Einheiten${p.primaryGoal ? ` · Ziel: ${p.primaryGoal}` : ''}</p>
@@ -74,7 +74,7 @@ export function renderPlanAI(view, { repo, params }) {
       <details><summary class="small">Einheiten ansehen</summary><ul class="list">${p.sessions.filter((s) => toDate(s.date) >= startOfWeek(new Date())).slice(0, 60).map((s) => html`<li class="list-item"><div class="li-main"><div class="li-title">${s.title}</div><div class="li-sub">${formatWeekdayDate(s.date)} · ${PLANNED_KIND[s.kind]}${s.plannedDurationMinutes ? ` · ${s.plannedDurationMinutes} min` : ''}${s.plannedMeters ? ` · ${fmt(s.plannedMeters)} m` : ''}${s.targetZone ? ` · ${s.targetZone}` : ''}</div></div></li>`)}</ul></details>
       ${parsed.warnings.length ? html`<p class="note">${parsed.warnings.join(' ')}</p>` : ''}
       ${checkbox({ label: 'Als aktiven Plan verwenden (Zonenziele erscheinen in Training und Analyse)', name: 'activate', checked: true })}
-      <div class="btn-row" style="margin-top:10px"><button class="btn primary grow" type="button" id="pa-save">${icon('check')}${base ? 'Plan aktualisieren' : 'Plan speichern'}</button></div></div>`);
+      <div class="btn-row" style="margin-top:12px"><button class="btn primary grow" type="button" id="pa-save">${icon('check')}${base ? 'Plan aktualisieren' : 'Plan speichern'}</button></div></div>`);
     box.querySelector('#pa-save').addEventListener('click', async () => {
       if (base && !(await confirmDialog({ title: 'Plan aktualisieren?', body: `„${base.name}“ wird ab heute durch den Vorschlag der KI ersetzt. Vergangene Einheiten bleiben erhalten. Vorher wird automatisch eine lokale Sicherung erstellt.`, confirmLabel: 'Aktualisieren' }))) return;
       try {

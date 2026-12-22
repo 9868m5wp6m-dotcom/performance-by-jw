@@ -139,7 +139,7 @@ export function openCapture(repo) {
       ${item('#/nutrition/meal/new?from=home', 'food', 'Mahlzeit')}
       ${item('#/supplements/intake/new?from=home', 'pill', 'Supplement', 'Einnahme eintragen')}
     </div>
-    <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Schließen</button></div>`, { label: 'Erfassen' });
+    <div class="btn-row end" style="margin-top:12px"><button class="btn" data-close="false">Schließen</button></div>`, { label: 'Erfassen' });
 }
 function todaySection(rd, sessions, plan, rec, meals = []) {
   const pct = (v) => (isNum(v) ? `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt(Math.abs(v))} %` : '');
@@ -154,7 +154,7 @@ function todaySection(rd, sessions, plan, rec, meals = []) {
     </a>
     <div class="advice-box ${cls || 'none'}">${rd.level ? html`<strong>${rd.label}</strong>` : ''}<span>${rd.advice}</span>${rd.reasons.length ? html`<span class="muted small">${rd.reasons.join(' · ')}</span>` : ''}</div>
     <a class="list-item food-row" href="#/nutrition"><span class="tile-icon" style="width:34px;height:34px">${icon('food')}</span><div class="li-main"><div class="li-title">Ernährung</div><div class="li-sub">${meals.length ? `${fmt(meals.reduce((a, m) => a + (m.calories || 0), 0))} kcal · Eiweiß ${fmt(meals.reduce((a, m) => a + (m.proteinGrams || 0), 0))} g` : 'Heute noch nichts eingetragen – Tagessumme eintragen'}</div></div><span class="chev">${icon('chevron')}</span></a>
-    ${sessions.length ? html`<div class="eyebrow" style="margin-top:14px">Heute geplant</div><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''}</div><div class="li-sub">${x.status === 'completed' ? '✓ erledigt · ' : ''}${sessionSummary(x)}${x.kind === 'swimming' && x.status === 'scheduled' ? html`<div class="tiny accent-text">Nach dem Training antippen → „Geschwommen – Meter eintragen“</div>` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
+    ${sessions.length ? html`<div class="eyebrow" style="margin-top:12px">Heute geplant</div><ul class="list">${sessions.map((x) => html`<li><a class="list-item" href="#/training/plan/${plan.id}/session/${x.id}"><span class="kind-bar ${x.kind}"></span><div class="li-main"><div class="li-title">${x.title}${x.fixed ? html` <span class="badge">Verein</span>` : ''}</div><div class="li-sub">${x.status === 'completed' ? '✓ erledigt · ' : ''}${sessionSummary(x)}${x.kind === 'swimming' && x.status === 'scheduled' ? html`<div class="tiny accent-text">Nach dem Training antippen → „Geschwommen – Meter eintragen“</div>` : ''}</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>` : ''}
   </section>`;
 }
 

@@ -40,7 +40,7 @@ export function checkbox({ label, name, checked = false, hint = '' }) {
 export function scale({ label, name, value = null, hint = '' }) {
   const id = `f${++fid}`;
   return html`<div class="scale-field"><div class="row-between"><span class="field-label" id="${id}">${label}</span><span class="badge accent" data-scale-value="${name}">${value ?? '–'}</span></div>
-    ${hint ? html`<div class="hint muted tiny" style="margin:2px 0 6px">${hint}</div>` : ''}
+    ${hint ? html`<div class="hint muted tiny" style="margin:4px 0 8px">${hint}</div>` : ''}
     <input type="hidden" name="${name}" value="${value ?? ''}">
     <div class="scale" role="radiogroup" aria-labelledby="${id}" data-scale="${name}">
       ${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => html`<button type="button" role="radio" aria-checked="${n === value ? 'true' : 'false'}" tabindex="${n === (value || 1) ? 0 : -1}" data-v="${n}">${n}</button>`)}

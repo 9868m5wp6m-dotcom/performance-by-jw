@@ -31,7 +31,7 @@ export function renderTests(view, { repo, params }) {
     ${subTabs([['#/training/tests', 'Meine Werte'], ['#/training/tests?s=start', 'Test starten']], sec === 'start' ? '#/training/tests?s=start' : '#/training/tests')}
     ${sec === 'start' ? html`
     <div class="card"><h2>Test auswählen</h2>
-      <p class="muted small" style="margin:0 0 6px">Feste Tests mit Anleitung, sortiert nach Energiesystem. Gleiche Tests unter gleichen Bedingungen wiederholen – dann zeigt die App, ob du besser wirst.</p>
+      <p class="muted small" style="margin:0 0 8px">Feste Tests mit Anleitung, sortiert nach Energiesystem. Gleiche Tests unter gleichen Bedingungen wiederholen – dann zeigt die App, ob du besser wirst.</p>
       ${SYSTEMS.map(([sid, title, ids]) => html`<h3 class="sys-title">${title}</h3>
         <div class="test-grid">${ids.map((id) => { const pr = PROTOCOLS[id]; const d = sched[id]; return html`<a class="test-tile" href="#/training/tests/new?p=${id}">${icon(pr.icon)}<span><span class="tt-name">${pr.label}</span><span class="tt-sub${d.due ? ' due' : ''}">${d.never ? `alle ${Math.round(d.every / 7)} Wo.` : d.due ? `fällig · vor ${d.since} T` : `vor ${d.since} T`}</span></span></a>`; })}</div>`)}
       <h3 class="sys-title">Körper</h3><div class="test-grid"><a class="test-tile" href="#/body/new">${icon('scale')}<span><span class="tt-name">Körperanalyse</span><span class="tt-sub">Gewicht, Fett, Muskeln</span></span></a></div>

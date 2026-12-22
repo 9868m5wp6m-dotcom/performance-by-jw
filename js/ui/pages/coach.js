@@ -39,7 +39,7 @@ function recommendations({ repo, params }) {
         <p class="muted">${r.rationale}</p>
         <p><strong>Nächster Schritt:</strong> ${r.suggestedNextStep}</p>
         <ul class="evidence">${r.evidence.map((e) => html`<li>${e}</li>`)}</ul>
-        <div class="btn-row" style="margin-top:10px">
+        <div class="btn-row" style="margin-top:12px">
           ${states[r.id]?.status !== 'accepted' ? html`<button class="btn small" data-rec="${r.id}" data-status="accepted">${icon('check')}Annehmen</button>` : ''}
           <button class="btn small ghost" data-rec="${r.id}" data-status="dismissed">Ausblenden</button>
         </div>
@@ -68,7 +68,7 @@ function chat({ repo, rerender }) {
     html: html`
       <div class="card">
         <div class="chat" id="chat" aria-live="polite">${history.length ? history.map(bubble) : bubble({ role: 'assistant', text: 'Frag mich nach deinen Trainings-, Recovery-, Ernährungs- oder Wettkampfdaten. Ich antworte ausschließlich mit Werten, die lokal gespeichert sind, und sage, wenn Daten fehlen.' })}</div>
-        <div class="chips" style="margin-top:10px">${SUGGESTIONS.map((s) => html`<button type="button" class="chip" data-q="${s}">${s}</button>`)}</div>
+        <div class="chips" style="margin-top:12px">${SUGGESTIONS.map((s) => html`<button type="button" class="chip" data-q="${s}">${s}</button>`)}</div>
         <form class="chat-input" id="chat-form"><label class="sr-only" for="chat-q">Frage</label><input class="input" id="chat-q" name="q" placeholder="Frage stellen …" autocomplete="off"><button class="btn primary" type="submit" aria-label="Senden">${icon('send')}</button></form>
         ${history.length ? html`<button class="btn small ghost" id="chat-clear" style="margin-top:8px">Verlauf löschen</button>` : ''}
       </div>`,
@@ -103,7 +103,7 @@ function reports({ repo, params }) {
   const verdictBadge = (r) => (r.verdict === 'better' ? html`<span class="badge good">▲</span>` : r.verdict === 'worse' ? html`<span class="badge warn">▼</span>` : '');
   return {
     html: html`
-      <div class="chips" style="margin-bottom:10px" role="group" aria-label="Berichtszeitraum">${Object.entries(PERIODS).map(([k, label]) => html`<a class="chip" href="${link(k, 0)}" aria-pressed="${k === kind}">${label}</a>`)}</div>
+      <div class="chips" style="margin-bottom:12px" role="group" aria-label="Berichtszeitraum">${Object.entries(PERIODS).map(([k, label]) => html`<a class="chip" href="${link(k, 0)}" aria-pressed="${k === kind}">${label}</a>`)}</div>
       <div class="card"><div class="card-head period-nav"><a class="btn small ghost" href="${link(kind, offset - 1)}" aria-label="Zeitraum davor">${icon('back')}</a><h2 style="text-align:center">${rep.range.label}${rep.range.partial ? html` <span class="muted small">(läuft)</span>` : ''}</h2>${offset < 0 ? html`<a class="btn small ghost" href="${link(kind, offset + 1)}" aria-label="Zeitraum danach" style="transform:scaleX(-1)">${icon('back')}</a>` : html`<span style="width:40px"></span>`}</div>
         <div class="kpi-grid">
           <div class="kpi"><span class="kpi-label">Trainingstage</span><span class="kpi-value">${fmt(rep.counts.trainingDays)}</span></div>
@@ -133,7 +133,7 @@ function plan({ repo }) {
     html: html`
       <div class="card"><h2>${r.planName}</h2>
         <div class="metrics">${metric('Check-ins (7 T)', fmt(r.recoveryCheckIns))}${metric('Ø Müdigkeit', fmt(r.averageFatigue, 1), { unit: '/10' })}${metric('Ø Beinermüdung', fmt(r.averageLegFatigue, 1), { unit: '/10' })}${metric('Ø Schlafqualität', fmt(r.averageSleepQuality, 1), { unit: '/10' })}</div>
-        ${r.nextCompetition ? html`<p class="small" style="margin-top:10px">Nächster Wettkampf: <strong>${r.nextCompetition.goal.competitionName}</strong> in ${r.nextCompetition.daysUntilCompetition} Tagen (${r.nextCompetition.phaseTitle}).</p>` : ''}
+        ${r.nextCompetition ? html`<p class="small" style="margin-top:12px">Nächster Wettkampf: <strong>${r.nextCompetition.goal.competitionName}</strong> in ${r.nextCompetition.daysUntilCompetition} Tagen (${r.nextCompetition.phaseTitle}).</p>` : ''}
       </div>
       ${r.plannedWeek ? html`<div class="card"><h2>Geplante Woche</h2><div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Geplant</th><th class="num">Ø zuletzt</th><th class="num">Abweichung</th></tr></thead>
         <tbody>${r.plannedWeek.metrics.map((x) => html`<tr><td>${x.title}</td><td class="num">${fmt(x.plannedValue)}</td><td class="num">${fmt(x.recentWeeklyAverage, 1)}</td><td class="num">${changeText(x.differencePercent)}</td></tr>`)}</tbody></table></div>${noteList(r.plannedWeek.observations)}</div>` : ''}

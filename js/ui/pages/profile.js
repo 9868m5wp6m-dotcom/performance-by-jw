@@ -16,7 +16,7 @@ import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 import { githubState, isConfigured as githubConfigured } from '../../data/githubSync.js';
 
-export const APP_VERSION = '2.33.0';
+export const APP_VERSION = '2.34.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -29,7 +29,7 @@ export function renderProfile(view, { repo }) {
     <div class="card"><div class="row"><div class="brand-logo" style="width:52px;height:52px;font-size:1.1rem">${(p.displayName || 'JW').slice(0, 2).toUpperCase()}</div>
       <div class="grow"><div class="li-title">${p.displayName || 'Athlet:in'}</div><div class="li-sub">${p.primarySport} · ${p.primaryEvent || 'keine Hauptdisziplin'} · bevorzugt ${p.preferredPoolMeters}-m-Becken</div></div>
       <a class="btn small" href="#/profile/edit">${icon('edit')}Bearbeiten</a></div>
-      ${p.trainingFocus ? html`<p class="small muted" style="margin:10px 0 0">Fokus: ${p.trainingFocus}</p>` : ''}
+      ${p.trainingFocus ? html`<p class="small muted" style="margin:12px 0 0">Fokus: ${p.trainingFocus}</p>` : ''}
     </div>
     <h2 class="section-title">Verbindungen</h2>
     <div class="card"><ul class="list">
@@ -110,7 +110,7 @@ export function renderReminders(view, { repo }) {
       <div class="divider"></div>
       <h2>Schwimmtraining dokumentieren</h2>
       ${checkbox({ label: 'Erinnern', name: 'swOn', checked: r.swimDocumentation.enabled })}
-      <div class="chips" role="group" aria-label="Wochentage">${days.map(([d, l]) => html`<label class="chip"><input type="checkbox" name="wd${d}" ${r.swimDocumentation.weekdays.includes(d) ? html`checked` : ''} style="margin-right:6px">${l}</label>`)}</div>
+      <div class="chips" role="group" aria-label="Wochentage">${days.map(([d, l]) => html`<label class="chip"><input type="checkbox" name="wd${d}" ${r.swimDocumentation.weekdays.includes(d) ? html`checked` : ''} style="margin-right:8px">${l}</label>`)}</div>
       ${input({ label: 'Ab Uhrzeit', name: 'swTime', type: 'time', value: r.swimDocumentation.time, required: true })}
       <p class="note">Wiegen: Wenn in der laufenden Woche weniger als zwei Gewichtsmessungen vorliegen, erscheint ab Dienstag ein Hinweis.</p>
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button><button class="btn" type="button" id="reset">Standard</button></div>
@@ -144,7 +144,7 @@ export function renderData(view, { repo, rerender }) {
       <div class="btn-row"><a class="btn small" href="#/measurements">${icon('edit')}Messwerte ansehen & korrigieren</a><button class="btn small" id="persist" type="button">Dauerhaften Speicher anfragen</button></div>
     </div>
     <div class="card"><h2>${icon('download')} Sicherung</h2>
-      ${repo.mode === 'real' ? html`<div class="banner-strip ${backupState(repo).due ? 'warn' : ''}" style="margin-bottom:10px">${icon(backupState(repo).due ? 'alert' : 'check')}<div class="grow"><strong>${last ? `Letzte Sicherung: ${formatDateTime(last)}` : 'Noch keine Sicherung erstellt'}</strong><p class="small muted">${backupState(repo).due ? 'Empfehlung: einmal pro Woche sichern. Home erinnert dich daran.' : 'Alles gut. Die nächste Erinnerung kommt in 7 Tagen.'}</p></div></div>` : ''}
+      ${repo.mode === 'real' ? html`<div class="banner-strip ${backupState(repo).due ? 'warn' : ''}" style="margin-bottom:12px">${icon(backupState(repo).due ? 'alert' : 'check')}<div class="grow"><strong>${last ? `Letzte Sicherung: ${formatDateTime(last)}` : 'Noch keine Sicherung erstellt'}</strong><p class="small muted">${backupState(repo).due ? 'Empfehlung: einmal pro Woche sichern. Home erinnert dich daran.' : 'Alles gut. Die nächste Erinnerung kommt in 7 Tagen.'}</p></div></div>` : ''}
       <p class="muted small">Eine Datei mit allen Daten und Einstellungen. Sie wird vor dem Speichern geprüft, ob sie sich wiederherstellen lässt.</p>
       <ol class="steps small"><li>„Jetzt sichern“ tippen – das Teilen-Menü öffnet sich.</li><li>„In Dateien sichern“ wählen.</li><li>iCloud Drive → z. B. Ordner „Performance by JW“ → Sichern.</li></ol>
       <p class="note">So liegt die Sicherung in iCloud und übersteht auch ein verlorenes oder neues iPhone. Zugangsdaten (WHOOP, Hevy) sind nicht enthalten – die verbindest du nach einer Wiederherstellung neu.</p>
@@ -235,7 +235,7 @@ async function restorePreview(repo, report, name) {
       ${report.migrations.length ? html`<p class="note">Angewendete Migrationen: ${report.migrations.join(', ')}</p>` : ''}
       ${noteList(report.warnings, 'Hinweise')}
       <div class="banner-strip warn" style="margin-top:12px">${icon('alert')}<div class="grow small">Beim Wiederherstellen werden <strong>alle aktuellen ${repo.mode === 'demo' ? 'Demo-' : ''}Daten ersetzt</strong>. Ungültige Einträge werden nicht übernommen. Der aktuelle Stand wird vorher lokal gesichert.</div></div>`}
-    <div class="btn-row end" style="margin-top:14px"><button class="btn" data-close="false">Abbrechen</button>${report.ok ? html`<button class="btn primary" data-close="true">Daten ersetzen</button>` : ''}</div>`, { label: 'Sicherung prüfen' });
+    <div class="btn-row end" style="margin-top:12px"><button class="btn" data-close="false">Abbrechen</button>${report.ok ? html`<button class="btn primary" data-close="true">Daten ersetzen</button>` : ''}</div>`, { label: 'Sicherung prüfen' });
   if (ok !== true) return;
   try {
     await repo.restore(report);
@@ -267,7 +267,7 @@ export function renderImport(view, { repo, rerender }) {
         <li><strong>Messwerte-CSV:</strong> Spalten <code>date;kind;value</code> (optional <code>unit;origin;is_estimate</code>), z. B. aus einer Waage oder Apple Health über eine Export-App. Gültige <code>kind</code>-Werte: ${Object.keys(MEASUREMENT_KINDS).join(', ')}.</li>
       </ul>
       <div class="field" style="margin-top:12px"><label for="imp-type">Format</label><select class="input" id="imp-type"><option value="auto">Automatisch erkennen</option><option value="whoop">WHOOP physiological_cycles.csv</option><option value="hevy">Hevy workouts.csv</option><option value="measurements">Messwerte-CSV</option></select></div>
-      <label class="btn primary" for="imp-file" style="margin-top:10px">${icon('upload')}CSV-Datei wählen</label><input type="file" id="imp-file" accept=".csv,text/csv,text/plain" hidden>
+      <label class="btn primary" for="imp-file" style="margin-top:12px">${icon('upload')}CSV-Datei wählen</label><input type="file" id="imp-file" accept=".csv,text/csv,text/plain" hidden>
       <div id="imp-result"></div>
     </div>
     <div class="card"><div class="card-head"><h2>Prüf-Warteschlange</h2><span class="badge ${pending.length ? 'warn' : ''}">${pending.length} offen</span></div>
@@ -278,7 +278,7 @@ export function renderImport(view, { repo, rerender }) {
         <details><summary>Einzelwerte ansehen (erste 100)</summary><div class="table-wrap"><table><thead><tr><th>Datum</th><th>Messwert</th><th class="num">Wert</th></tr></thead><tbody>${pending.slice(0, 100).map((c) => html`<tr><td>${formatDateTime(c.payload.measuredAt)}</td><td>${MEASUREMENT_KINDS[c.recordType]?.label}</td><td class="num">${fmt(c.payload.value, 1)} ${c.payload.unit}</td></tr>`)}</tbody></table></div></details>
         <div class="btn-row" style="margin-top:12px"><button class="btn primary" id="approve-all">${icon('check')}Alle ${pending.length} freigeben</button><button class="btn danger" id="reject-all">Alle ablehnen</button></div>`
       : html`<p class="muted small">Keine offenen Werte.</p>`}
-      ${processed ? html`<button class="btn small ghost" id="clear-processed" style="margin-top:10px">${processed} erledigte Einträge aus der Liste entfernen</button>` : ''}
+      ${processed ? html`<button class="btn small ghost" id="clear-processed" style="margin-top:12px">${processed} erledigte Einträge aus der Liste entfernen</button>` : ''}
     </div>`);
 
   const result = view.querySelector('#imp-result');
@@ -299,7 +299,7 @@ export function renderImport(view, { repo, rerender }) {
         ${fresh.length ? html`<ul class="note-list">${fresh.slice(0, 8).map((w) => html`<li>${formatDate(w.date)} · ${w.trainingDay} · ${w.sets.filter((s) => s.completed).length} Arbeitssätze</li>`)}${fresh.length > 8 ? html`<li>… und ${fresh.length - 8} weitere</li>` : ''}</ul>` : ''}
         ${noteList(r.errors.slice(0, 10), r.errors.length ? `${r.errors.length} Hinweise` : null)}
         ${r.skippedRows ? html`<p class="note">${r.skippedRows} Zeilen ohne Wiederholungen (z. B. Zeit-/Distanzübungen) wurden übersprungen.</p>` : ''}
-        ${fresh.length ? html`<button class="btn primary" id="hevy-import" style="margin-top:10px">${fresh.length} Workouts übernehmen</button>` : ''}</div>`);
+        ${fresh.length ? html`<button class="btn primary" id="hevy-import" style="margin-top:12px">${fresh.length} Workouts übernehmen</button>` : ''}</div>`);
       result.querySelector('#hevy-import')?.addEventListener('click', async () => {
         const out = await repo.importWorkouts(fresh);
         toast(`${out.imported} Workouts importiert${out.duplicates ? `, ${out.duplicates} übersprungen` : ''}.`);
@@ -314,7 +314,7 @@ export function renderImport(view, { repo, rerender }) {
       ${r.mappedColumns ? noteList(r.mappedColumns, 'Erkannte Spalten') : ''}
       ${kinds.length ? html`<ul class="note-list">${kinds.map(([k, list]) => html`<li>${MEASUREMENT_KINDS[k].label}: ${list.length} Werte</li>`)}</ul>` : ''}
       ${noteList(r.errors.slice(0, 10), r.errors.length ? `${r.errors.length} Hinweise` : null)}
-      ${r.samples.length ? html`<button class="btn primary" id="stage" style="margin-top:10px">Zur Prüfung vormerken</button>` : ''}</div>`);
+      ${r.samples.length ? html`<button class="btn primary" id="stage" style="margin-top:12px">Zur Prüfung vormerken</button>` : ''}</div>`);
     result.querySelector('#stage')?.addEventListener('click', async () => {
       let queued = 0; let dup = 0;
       for (const [origin, list] of groupBy(r.samples, (s) => s.origin)) { const o = await repo.stageImports(list, origin); queued += o.queuedForReview; dup += o.duplicates; }

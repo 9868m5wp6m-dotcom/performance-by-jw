@@ -48,7 +48,7 @@ export function renderNutrition(view, { repo, params }) {
           : html`<div class="metrics">${metric('Kalorien', fmt(tot('calories')), { unit: 'kcal' })}${metric('Protein', fmt(tot('proteinGrams')), { unit: 'g' })}${metric('Kohlenhydrate', fmt(tot('carbohydrateGrams')), { unit: 'g' })}${metric('Fett', fmt(tot('fatGrams')), { unit: 'g' })}</div>`}
         </div>
         <ul class="list" style="margin-top:8px">${meals.map((m) => html`<li><a class="list-item" href="#/nutrition/meal/${m.id}"><div class="li-main"><div class="li-title">${m.name}</div><div class="li-sub">${m.mealType} · ${formatTime(m.date)} · P ${fmt(m.proteinGrams)} g · KH ${fmt(m.carbohydrateGrams)} g · F ${fmt(m.fatGrams)} g</div></div><div class="li-value">${fmt(m.calories)} kcal</div></a></li>`)}</ul>`
-      : html`<p class="muted small" style="margin-top:10px">Noch nichts eingetragen. Am einfachsten abends die Tagessumme aus YAZIO übernehmen (kcal, Eiweiß, KH, Fett). Ein leerer Tag gilt nicht als 0 kcal, sondern als „nicht erfasst“.</p>`}
+      : html`<p class="muted small" style="margin-top:12px">Noch nichts eingetragen. Am einfachsten abends die Tagessumme aus YAZIO übernehmen (kcal, Eiweiß, KH, Fett). Ein leerer Tag gilt nicht als 0 kcal, sondern als „nicht erfasst“.</p>`}
       ${dayMicroRows.length ? html`<details class="micro-day"><summary>Mikronährstoffe an diesem Tag (${dayMicroRows.length} Werte)</summary>
         <table class="micro-table"><tbody>${dayMicroRows.map(([k, label, unit]) => html`<tr><td>${label}</td><td class="num">${fmt(dayMicros[k], microDigits(dayMicros[k]))} ${unit}</td></tr>`)}</tbody></table></details>` : ''}
       <a class="btn ${meals.length ? '' : 'primary'} grow day-total-btn" style="margin-top:12px;width:100%" href="#/nutrition/day?day=${day}&back=${encodeURIComponent(`#/nutrition?day=${day}`)}">${icon(meals.some((x) => x.dayTotal) ? 'edit' : 'plus')}${meals.some((x) => x.dayTotal) ? 'Tagessumme ändern' : 'Tagessumme eintragen'}</a>
@@ -66,7 +66,7 @@ export function renderNutrition(view, { repo, params }) {
       ${proposal.available ? html`<div class="subcard" style="margin-top:12px"><div class="subcard-head">Vorschlag aus deinen Daten <span class="badge">nicht aktiv</span></div>
         <div class="metrics">${metric('Kalorien', fmt(proposal.calories), { unit: 'kcal' })}${metric('Protein', fmt(proposal.proteinGrams), { unit: 'g' })}${metric('Kohlenhydrate', fmt(proposal.carbohydrateGrams), { unit: 'g' })}${metric('Fett', fmt(proposal.fatGrams), { unit: 'g' })}</div>
         ${noteList(proposal.explanation)}
-        <button class="btn small" id="apply-proposal" type="button" style="margin-top:10px">Vorschlag prüfen und übernehmen</button></div>`
+        <button class="btn small" id="apply-proposal" type="button" style="margin-top:12px">Vorschlag prüfen und übernehmen</button></div>`
       : html`<details><summary>Warum gibt es keinen automatischen Vorschlag?</summary>${noteList(proposal.reasons)}</details>`}
     </div>
 

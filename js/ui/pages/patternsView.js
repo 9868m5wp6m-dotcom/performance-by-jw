@@ -59,7 +59,7 @@ export function profileTab({ repo }) {
       <ul class="list">${s.items.map((it) => html`<li class="list-item"><div class="li-main"><div class="li-title" style="white-space:normal">${it.label}</div>${it.note ? html`<div class="li-sub" style="white-space:normal">${it.note}</div>` : ''}</div><div class="li-value" style="white-space:nowrap">${it.value}</div></li>`)}</ul></div>`)
       : html`<div class="card">${emptyState(prof.minDataNote)}</div>`}
     <div class="card"><h2>Was bei dir zusammenhängt</h2>
-      ${prof.patterns.length ? prof.patterns.map((f) => html`<p class="small" style="margin:0 0 10px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="muted tiny">(${f.n} Tage · ${f.confirmed ? 'belastbar' : 'Hinweis'})</span></p>`) : html`<p class="muted small">Noch keine deutlichen Muster.</p>`}
+      ${prof.patterns.length ? prof.patterns.map((f) => html`<p class="small" style="margin:0 0 12px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="muted tiny">(${f.n} Tage · ${f.confirmed ? 'belastbar' : 'Hinweis'})</span></p>`) : html`<p class="muted small">Noch keine deutlichen Muster.</p>`}
       <a class="btn small" href="#/analysis/correlations">Alle Zusammenhänge</a></div>
     <p class="note" style="margin:0 4px 16px">${prof.minDataNote} Alles wird lokal aus deinen Daten berechnet.</p>` };
 }

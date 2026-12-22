@@ -46,7 +46,7 @@ export function renderHealth(view, { repo, params, rerender }) {
       ${last?.mixedDays?.length ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">An ${fmt(last.mixedDays.length)} Tag(en) gibt es zusätzlich manuell erfasste Mahlzeiten (${last.mixedDays.map((d) => formatDate(fromDayKey(d))).join(', ')}). Sie werden zur Tagessumme addiert – bitte doppelte Einträge löschen.</div></div>` : ''}
       ${last?.skipped?.length ? html`<p class="note">Übersprungen: ${last.skipped.join(' · ')}</p>` : ''}
       <label class="small" for="ah-text"><strong>Hier lange tippen → „Einsetzen“</strong> – wird sofort übernommen</label>
-      <textarea class="input" id="ah-text" rows="3" placeholder="Lange tippen → Einsetzen" style="margin-top:6px;font-family:ui-monospace,monospace;font-size:.75rem" ${repo.mode === 'demo' ? 'disabled' : ''}></textarea>
+      <textarea class="input" id="ah-text" rows="3" placeholder="Lange tippen → Einsetzen" style="margin-top:8px;font-family:ui-monospace,monospace;font-size:.75rem" ${repo.mode === 'demo' ? 'disabled' : ''}></textarea>
       <div class="btn-row">
         <button class="btn small" id="ah-go" ${repo.mode === 'demo' ? 'disabled' : ''}>Übernehmen</button>
         <button class="btn small ghost" id="ah-paste" ${repo.mode === 'demo' ? 'disabled' : ''}>Aus Zwischenablage lesen</button>

@@ -52,8 +52,8 @@ export function renderSupplements(view, { repo, params }) {
 
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), -1)) })}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute genommen' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), 1)) })}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>
-      ${today.length ? html`<ul class="list" style="margin-top:10px">${today.map(({ x, s }) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(link({}))}"><div class="li-main"><div class="li-title">${s?.name || x.substanceId}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}${isNum(x.kcal) ? ` · ${fmt(x.kcal)} kcal` : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
-        : html`<p class="muted small" style="margin-top:10px">Für diesen Tag ist nichts eingetragen. Ein leerer Tag heißt „nicht erfasst“, nicht „nichts genommen“.</p>`}
+      ${today.length ? html`<ul class="list" style="margin-top:12px">${today.map(({ x, s }) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(link({}))}"><div class="li-main"><div class="li-title">${s?.name || x.substanceId}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}${isNum(x.kcal) ? ` · ${fmt(x.kcal)} kcal` : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
+        : html`<p class="muted small" style="margin-top:12px">Für diesen Tag ist nichts eingetragen. Ein leerer Tag heißt „nicht erfasst“, nicht „nichts genommen“.</p>`}
     </div>
 
     <div class="card">
@@ -66,7 +66,7 @@ export function renderSupplements(view, { repo, params }) {
       <p class="tiny muted">${list.length > shown.length ? `${shown.length} von ${list.length} Treffern` : `${list.length} von ${SUBSTANCES.length} Einträgen`}. Jede Zahl steht mit Quelle im Eintrag.</p>
       ${list.length ? html`<ul class="list">${shown.map((s) => html`<li><a class="list-item" href="#/supplements/s/${s.id}"><div class="li-main"><div class="li-title">${s.name} ${isBanned(s) ? html`<span class="badge crit">verboten</span>` : ''}</div><div class="li-sub">${CATEGORIES[s.category]}${bestEvidence(s) ? ` · ${EVIDENCE_LABELS[bestEvidence(s)]}` : ''}${viaOf.get(s.id) ? ` · gefunden über „${viaOf.get(s.id)}“` : ''}</div></div><div class="li-value">${icon('chevron')}</div></a></li>`)}</ul>`
         : emptyState('Dazu ist nichts hinterlegt. Vielleicht anders geschrieben oder noch nicht im Katalog.')}
-      ${list.length > shown.length ? html`<a class="btn" style="width:100%;margin-top:10px" href="${link({ limit: String(limit + LIST_PAGE) })}">Weitere ${Math.min(LIST_PAGE, list.length - shown.length)} anzeigen</a>` : ''}
+      ${list.length > shown.length ? html`<a class="btn" style="width:100%;margin-top:12px" href="${link({ limit: String(limit + LIST_PAGE) })}">Weitere ${Math.min(LIST_PAGE, list.length - shown.length)} anzeigen</a>` : ''}
     </div>
 
     ${suppSummaryCard(intakes)}
@@ -200,8 +200,8 @@ export function renderIntakeEditor(view, { repo, params }) {
     const rows = searchSubstances(query, loggable);
     const show = query.trim() ? rows.slice(0, 12) : rows.slice(0, 8);
     listEl.innerHTML = String(html`${show.map(({ s: x, via }) => html`<li><button type="button" class="list-item" data-pick="${x.id}" aria-pressed="${x.id === form.substanceId.value}"><div class="li-main"><div class="li-title">${x.name}</div><div class="li-sub">${CATEGORIES[x.category]}${via ? ` · gefunden über „${via}“` : ''}</div></div><div class="li-value">${unitOf(x.id)}</div></button></li>`)}
-      ${!show.length ? html`<li class="muted small" style="padding:10px">Nichts gefunden. Vielleicht anders geschrieben – oder der Stoff steht auf der Verbotsliste und lässt sich nicht eintragen.</li>` : ''}
-      ${!query.trim() && rows.length > show.length ? html`<li class="tiny muted" style="padding:6px 10px">… und ${rows.length - show.length} weitere. Tippe oben einen Namen ein.</li>` : ''}`);
+      ${!show.length ? html`<li class="muted small" style="padding:12px">Nichts gefunden. Vielleicht anders geschrieben – oder der Stoff steht auf der Verbotsliste und lässt sich nicht eintragen.</li>` : ''}
+      ${!query.trim() && rows.length > show.length ? html`<li class="tiny muted" style="padding:8px 12px">… und ${rows.length - show.length} weitere. Tippe oben einen Namen ein.</li>` : ''}`);
   }
   paint('');
   form.subq.addEventListener('input', () => paint(form.subq.value));

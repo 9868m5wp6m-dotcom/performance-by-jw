@@ -43,7 +43,7 @@ export function renderGlossary(view, { repo, params, rerender }) {
     </section>
     ${byCat.map(([c, list]) => html`<section class="section"><details ${q ? 'open' : ''}><summary><h2 style="display:inline">${CATEGORIES[c]}</h2> <span class="muted small">${fmt(list.length)} · ${fmt(list.filter(([k]) => summary[k]).length)} mit Werten</span></summary>
       <ul class="guide" style="list-style:none;padding-left:0;margin-top:8px">${list.map(([k, p]) => { const s = summary[k]; return html`<li class="guide-row"><div class="guide-title"><strong>${p.label}</strong>${p.unit ? html` <span class="muted small">${p.unit}</span>` : ''}${p.better ? html` <span class="badge">${p.better === 'higher' ? 'höher = besser' : 'niedriger = besser'}</span>` : ''}</div>
-        <p class="small" style="margin:2px 0">${p.description}</p>
+        <p class="small" style="margin:4px 0">${p.description}</p>
         <p class="muted small" style="margin:0">${p.method ? `Messung: ${p.method}` : ''}${s ? ` · ${fmt(s.count)} Werte · zuletzt ${formatParamValue(k, s.last.value)} ${s.last.unit} (${formatDate(s.last.timestamp)})${s.last.reference !== null ? ` · deine Referenz ${formatParamValue(k, s.last.reference)}` : ''}` : ' · noch keine Werte'}</p></li>`; })}</ul></details></section>`)}
     ${exportCard()}`);
   bindExportCard(view, repo);

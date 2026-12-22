@@ -75,13 +75,15 @@ function overviewTab(ctx) {
   const link = (href, ic, title, sub) => html`<li><a class="list-item" href="${href}"><span class="tile-icon" style="width:34px;height:34px">${icon(ic)}</span><div class="li-main"><div class="li-title">${title}</div><div class="li-sub">${sub}</div></div><span class="chev">${icon('chevron')}</span></a></li>`;
   return { html: html`${d.html}
     <div class="card"><div class="card-head"><h2>Zusammenhänge</h2><a class="small" href="#/analysis/correlations">Alle ${icon('chevron', { size: 12 })}</a></div>
-      ${top.length ? top.map((f) => html`<p class="small" style="margin:0 0 10px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="badge ${f.confirmed ? 'good' : ''}">${f.confirmed ? 'belastbar' : 'Hinweis'}</span></p>`)
+      ${top.length ? top.map((f) => html`<p class="small" style="margin:0 0 12px">${f.goodWhenHigh ? '▲' : '▼'} ${findingText(f)} <span class="badge ${f.confirmed ? 'good' : ''}">${f.confirmed ? 'belastbar' : 'Hinweis'}</span></p>`)
         : html`<p class="muted small" style="margin:0">${rel.tooFew.length ? `Noch zu wenig gemeinsame Tage – mindestens ${rel.minPairs} pro Paar nötig (bisher höchstens ${rel.tooFew[0].n}).` : rel.tested ? `${rel.tested} Paare geprüft, nichts hält der Zufallsprüfung stand.` : 'Sobald genug Daten da sind, erscheinen hier Muster.'}</p>`}
     </div>
     <div class="card"><h2>28 Tage im Vergleich zu den 28 Tagen davor</h2>
+      <details><summary>Tabelle anzeigen (${cmp.comparisons.length} Kennzahlen)</summary>
       <div class="table-wrap"><table><thead><tr><th>Kennzahl</th><th class="num">Vorher</th><th class="num">Zuletzt</th><th class="num">Veränderung</th></tr></thead>
       <tbody>${cmp.comparisons.map((c) => html`<tr><td>${c.title}<div class="muted tiny">${c.unit}</div></td><td class="num">${fmt(c.previousValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${fmt(c.currentValue, c.unit === 's/100 m' || c.unit === 'm/s' ? 2 : 0)}</td><td class="num">${changeText(c.percentageChange)}</td></tr>`)}</tbody></table></div>
       ${cmp.notes.length ? html`<div class="note">${noteList(cmp.notes)}</div>` : ''}
+      </details>
     </div>
     ${anomalyCard(data)}
     <div class="card"><h2>Weitere Auswertungen</h2><ul class="list">
@@ -123,9 +125,9 @@ function recoveryAll(ctx, alias) {
   const rangeLink = (d) => `#/analysis/recovery?${new URLSearchParams({ ...(s.key === 'rec' ? {} : { s: s.key }), ...(d === 90 ? {} : { days: String(d) }) })}`.replace(/\?$/, '');
   return {
     html: html`
-      <div class="card">${recoveryHero(latestRecovery(data.measurements, now), { extra: rd.level ? html`<p class="small" style="margin:6px 0 0">${rd.label}: ${rd.advice}</p>` : '' })}</div>
+      <div class="card">${recoveryHero(latestRecovery(data.measurements, now), { extra: rd.level ? html`<p class="small" style="margin:8px 0 0">${rd.label}: ${rd.advice}</p>` : '' })}</div>
       ${s.tabs}
-      ${s.key === 'nutrition' ? '' : html`<div class="chips subtle" style="margin-bottom:10px" role="group" aria-label="Zeitraum">${[30, 90, 180].map((d) => html`<a class="chip" href="${rangeLink(d)}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>`}
+      ${s.key === 'nutrition' ? '' : html`<div class="chips subtle" style="margin-bottom:12px" role="group" aria-label="Zeitraum">${[30, 90, 180].map((d) => html`<a class="chip" href="${rangeLink(d)}" aria-pressed="${d === days}">${d} Tage</a>`)}</div>`}
       ${s.body.html}`,
     bind(view) { s.body.bind?.(view); }
   };
@@ -149,7 +151,7 @@ function swimProgress({ repo, params }) {
       </div>
       <div class="card"><h2>Zielzeiten-Treffer (28 Tage)</h2>
         <div class="metrics">${metric('Zieltreffer', isNum(quality.onTargetPercent) ? fmt(quality.onTargetPercent) : '—', { unit: '%', sub: `Toleranz ±${quality.tolerancePercent} %` })}${metric('Ø Abweichung', isNum(quality.meanAbsoluteTargetDeviationPercent) ? fmt(quality.meanAbsoluteTargetDeviationPercent, 1) : '—', { unit: '%' })}${metric('Mit Zielzeit', fmt(quality.targetedRepetitionCount))}${metric('Zielabdeckung', isNum(quality.targetCoveragePercent) ? fmt(quality.targetCoveragePercent) : '—', { unit: '%' })}</div>
-        ${quality.targetExecutionGroups.length ? html`<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Gruppe</th><th class="num">Wdh.</th><th class="num">Treffer</th><th class="num">Ø Δ Zeit</th></tr></thead>
+        ${quality.targetExecutionGroups.length ? html`<div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Gruppe</th><th class="num">Wdh.</th><th class="num">Treffer</th><th class="num">Ø Δ Zeit</th></tr></thead>
           <tbody>${quality.targetExecutionGroups.map((g) => html`<tr><td>${g.distanceMeters} m ${STROKES[g.stroke]} · ${INTENSITIES[g.intensity]} · ${g.courseMeters} m</td><td class="num">${g.repetitionCount}</td><td class="num">${g.onTargetCount}</td><td class="num">${fmt(g.meanDeltaSeconds, 2)} s</td></tr>`)}</tbody></table></div>
           <p class="note">Δ Zeit = Ist − Ziel; positiv bedeutet langsamer als geplant.</p>` : ''}
       </div>`,
@@ -172,7 +174,7 @@ function explorer({ repo, params }) {
   const groups = [...groupBy(Object.entries(EXPLORER_METRICS), ([, m]) => m.group).entries()];
   const opts = (sel, allowNone) => html`${allowNone ? html`<option value="">— keine —</option>` : ''}${groups.map(([g, list]) => html`<optgroup label="${g}">${list.map(([k, m]) => html`<option value="${k}" ${k === sel ? html`selected` : ''}>${m.title}</option>`)}</optgroup>`)}`;
   const seriesCard = (s, slot) => html`<div class="card"><div class="card-head"><h2>${s.title}</h2><span class="badge">${s.unit || 'Wert'} · ${s.agg === 'sum' ? 'Summe' : 'Mittel'}</span></div>
-    <div class="metrics" style="margin-bottom:10px">${metric('Zuletzt', fmt(s.latestValue, s.unit === 'kg' || s.unit === '/10' ? 1 : 0), { unit: s.unit })}${metric('Durchschnitt', fmt(s.averageValue, 1), { unit: s.unit })}${metric('Min / Max', s.points.length ? `${fmt(s.minimumValue, 1)} / ${fmt(s.maximumValue, 1)}` : '—')}${metric('Abdeckung', `${fmt(s.coveragePercent)} %`, { sub: `${s.observedDays} von ${s.periodDays} ${gran === 'daily' ? 'Tagen' : 'Wochen'}` })}</div>
+    <div class="metrics" style="margin-bottom:12px">${metric('Zuletzt', fmt(s.latestValue, s.unit === 'kg' || s.unit === '/10' ? 1 : 0), { unit: s.unit })}${metric('Durchschnitt', fmt(s.averageValue, 1), { unit: s.unit })}${metric('Min / Max', s.points.length ? `${fmt(s.minimumValue, 1)} / ${fmt(s.maximumValue, 1)}` : '—')}${metric('Abdeckung', `${fmt(s.coveragePercent)} %`, { sub: `${s.observedDays} von ${s.periodDays} ${gran === 'daily' ? 'Tagen' : 'Wochen'}` })}</div>
     ${chart({ type: 'line', series: [{ name: s.title, slot, points: s.points.map((p) => ({ x: p.date, y: p.value, note: `${p.sampleCount} Werte${p.estimatedSamples ? `, ${p.estimatedSamples} geschätzt` : ''}${p.sourceSummary ? ` · ${p.sourceSummary}` : ''}` })) }], yUnit: s.unit, ariaLabel: `${s.title} Verlauf` })}</div>`;
   return {
     html: html`
@@ -184,7 +186,7 @@ function explorer({ repo, params }) {
       ${seriesCard(sa, 0)}
       ${sb ? seriesCard(sb, 1) : ''}
       ${pair ? html`<div class="card"><h2>${sa.title} × ${sb.title}</h2>
-        ${pair.coefficient !== null ? html`<div class="metrics" style="margin-bottom:10px">${metric('Korrelation r', fmt(pair.coefficient, 2), { sub: strengthLabel(pair.coefficient) })}${metric('Wertepaare n', fmt(pair.sampleCount))}</div>` : html`<p class="muted small">Nur ${pair.sampleCount} gemeinsame ${gran === 'daily' ? 'Tage' : 'Wochen'} – mindestens ${pair.minimumPairs} nötig, deshalb kein Koeffizient.</p>`}
+        ${pair.coefficient !== null ? html`<div class="metrics" style="margin-bottom:12px">${metric('Korrelation r', fmt(pair.coefficient, 2), { sub: strengthLabel(pair.coefficient) })}${metric('Wertepaare n', fmt(pair.sampleCount))}</div>` : html`<p class="muted small">Nur ${pair.sampleCount} gemeinsame ${gran === 'daily' ? 'Tage' : 'Wochen'} – mindestens ${pair.minimumPairs} nötig, deshalb kein Koeffizient.</p>`}
         ${chart({ type: 'scatter', trend: pair.coefficient !== null, series: [{ name: 'Paare', slot: 2, points: pair.pairs.map((p) => ({ x: p[0], y: p[1] })) }], xLabel: `${sa.title}${sa.unit ? ` (${sa.unit})` : ''}`, yLabel: `${sb.title}${sb.unit ? ` (${sb.unit})` : ''}`, pointLabel: 'Paar', height: 220 })}
         <p class="note"><strong>Korrelation ≠ Kausalität.</strong> Der Wert beschreibt nur, wie stark sich beide Größen in deinen Daten gemeinsam verändern.</p></div>` : ''}
       <div class="card">${noteList(exp.notes, 'Hinweise')}</div>`,

@@ -125,7 +125,7 @@ export function renderSwimList(view, { repo, params }) {
         <div class="li-sub">${formatWeekdayDate(s.date)} · ${s.courseMeters}-m-Becken · ${s.reps.length} Wdh.${timed ? ` · ${timed} getimt` : ''}${s.starts?.length ? ` · ${s.starts.length} ${s.starts.length === 1 ? 'Start' : 'Starts'}` : ''}${isNum(s.rpe) ? ` · RPE ${s.rpe}` : ''}</div></div>
         <div class="li-value">${fmt(showPlanned ? plannedMeters(s) : completedMeters(s))} m${!showPlanned && s.sprintMeters > 0 ? html`<div class="tiny muted">Sprint ${fmt(s.sprintMeters)} m</div>` : ''}</div><span class="chev">${icon('chevron')}</span></a></li>`;
     })}</ul>
-      ${all.length > items.length ? html`<p class="small muted" style="margin:10px 0 0">${fmt(items.length)} von ${fmt(all.length)} Einheiten</p><a class="btn" style="width:100%;margin-top:8px" href="${moreHref}">Weitere ${fmt(Math.min(LIST_PAGE, all.length - items.length))} laden</a>` : ''}`
+      ${all.length > items.length ? html`<p class="small muted" style="margin:12px 0 0">${fmt(items.length)} von ${fmt(all.length)} Einheiten</p><a class="btn" style="width:100%;margin-top:8px" href="${moreHref}">Weitere ${fmt(Math.min(LIST_PAGE, all.length - items.length))} laden</a>` : ''}`
       : emptyState(showPlanned ? 'Keine geplanten Schwimmeinheiten.' : 'Noch keine Schwimmeinheit – weder dokumentiert noch von WHOOP.', { href: '#/training/swim/new', label: 'Einheit erfassen' })}</div>
   `);
 }
@@ -150,7 +150,7 @@ export function renderStrengthList(view, { repo, params }) {
       : html`<li><a class="list-item" href="#/training/strength/new?whoop=${a.id}"><div class="li-main"><div class="li-title">WHOOP: ${sportLabel(a.sport)} <span class="badge accent">ohne Sätze</span>${hrBadge(a)}</div>
         <div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((toDate(a.end) - toDate(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)} · Sätze nachtragen</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul>`
       : emptyState('Noch kein Krafttraining dokumentiert.', { href: '#/live', label: 'Training starten' })}
-      ${all.length > items.length ? html`<a class="btn" style="width:100%;margin-top:10px" href="#/training/strength?limit=${limit + LIST_PAGE}">Weitere ${fmt(Math.min(LIST_PAGE, all.length - items.length))} laden</a>` : ''}</div>
+      ${all.length > items.length ? html`<a class="btn" style="width:100%;margin-top:12px" href="#/training/strength?limit=${limit + LIST_PAGE}">Weitere ${fmt(Math.min(LIST_PAGE, all.length - items.length))} laden</a>` : ''}</div>
     <div class="card"><div class="btn-row"><a class="btn small" href="#/analysis/strength">${icon('analysis')}Kraft-Kennzahlen</a><a class="btn small" href="#/training/vbt">VBT-Auswertung</a><a class="btn small" href="#/training/strength/import">${icon('upload')}Text importieren</a><a class="btn small" href="#/profile/hevy">${icon('download')}Hevy automatisch</a></div></div>
   `);
   bindRoutineStarts(view, repo);

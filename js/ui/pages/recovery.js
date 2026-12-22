@@ -88,7 +88,7 @@ export function renderCheckIn(view, { repo, params }) {
       ${input({ label: 'Datum', name: 'date', type: 'date', value: toDateInput(c.date), required: true, max: toDateInput(new Date()) })}
       <fieldset class="field ill-field"><legend>Gesundheit</legend>
         <div class="ill-grid">${[['', 'Gesund', 'alles normal'], ...Object.entries(ILLNESS).map(([k, x]) => [k, x.label, x.hint])].map(([k, l, h]) => html`<label class="ill-opt"><input type="radio" name="illness" value="${k}" ${k === illness ? html`checked` : ''}><span><b>${l}</b><small>${h}</small></span></label>`)}</div>
-        ${prevIll && typeof c.illness !== 'string' ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – bitte anpassen, wenn es sich geändert hat.</p>` : ''}
+        ${prevIll && typeof c.illness !== 'string' ? html`<p class="small muted" style="margin:8px 0 0">Vom letzten Check-in übernommen – bitte anpassen, wenn es sich geändert hat.</p>` : ''}
       </fieldset>
       ${asked.length ? html`<fieldset class="field supp-field ask-field"><legend>Gestern zum Schlafen genommen?</legend>
         ${asked.map((k) => html`<div class="ask-row" data-ask="${k}"><span class="ask-label">${SUPPLEMENTS[k].label}</span>
@@ -97,17 +97,17 @@ export function renderCheckIn(view, { repo, params }) {
       </fieldset>` : ''}
       <fieldset class="field supp-field"><legend>Gestern genommen</legend>
         <div class="supp-grid">${chipKeys.map((k) => [k, SUPPLEMENTS[k]]).map(([k, x]) => html`<label class="supp-opt"><input type="checkbox" name="supp_${k}" ${supp.includes(k) ? html`checked` : ''}><span>${x.label}${x.detail ? html`<small>${x.detail}</small>` : ''}</span></label>`)}</div>
-        ${prevSupp?.length ? html`<p class="small muted" style="margin:6px 0 0">Regelmäßiges vom letzten Check-in übernommen – abwählen, was du gestern nicht genommen hast.</p>` : ''}
+        ${prevSupp?.length ? html`<p class="small muted" style="margin:8px 0 0">Regelmäßiges vom letzten Check-in übernommen – abwählen, was du gestern nicht genommen hast.</p>` : ''}
         <details class="dose-edit"${differs ? html` open` : ''}><summary>${stdSummary ? 'Menge gestern anders?' : 'Menge eintragen (optional)'}</summary>
-          <p class="small muted" style="margin:6px 0 8px">${stdSummary ? `Standard: ${stdSummary}. Gespeichert wird nur für angehakte Mittel.` : 'Tipp: Leg deine übliche Menge einmal fest, dann musst du hier nichts mehr eintippen.'} <a href="#/profile/supplements?back=${encodeURIComponent('#/recovery/checkin')}">Standard festlegen</a></p>
+          <p class="small muted" style="margin:8px 0 8px">${stdSummary ? `Standard: ${stdSummary}. Gespeichert wird nur für angehakte Mittel.` : 'Tipp: Leg deine übliche Menge einmal fest, dann musst du hier nichts mehr eintippen.'} <a href="#/profile/supplements?back=${encodeURIComponent('#/recovery/checkin')}">Standard festlegen</a></p>
           ${doseFields(chipKeys, dayDoses)}
         </details>
       </fieldset>
       <details class="field complaints"${comps.length ? raw(' open') : ''}><summary>Beschwerden / Schmerzen${comps.length ? ` (${comps.length})` : ' (optional)'}</summary>
-        <p class="small muted" style="margin:6px 0 8px">Stelle antippen, dann Stärke wählen (1 = kaum spürbar, 10 = stark).</p>
+        <p class="small muted" style="margin:8px 0 8px">Stelle antippen, dann Stärke wählen (1 = kaum spürbar, 10 = stark).</p>
         <div class="supp-grid">${Object.entries(COMPLAINT_REGIONS).map(([k, l]) => html`<label class="supp-opt"><input type="checkbox" name="cmp_${k}" ${painOf(k) ? raw('checked') : ''}><span>${l}</span></label>`)}</div>
         <div class="cmp-rows">${Object.entries(COMPLAINT_REGIONS).map(([k, l]) => html`<div class="cmp-row" data-cmp="${k}" ${painOf(k) ? '' : raw('hidden')}><span>${l}</span><select class="input" name="cmpPain_${k}" aria-label="Stärke ${l}"><option value="">Stärke …</option>${Array.from({ length: 10 }, (_, i) => i + 1).map((n) => html`<option value="${n}" ${painOf(k) === n ? raw('selected') : ''}>${n}</option>`)}</select></div>`)}</div>
-        ${prevComp ? html`<p class="small muted" style="margin:6px 0 0">Vom letzten Check-in übernommen – abwählen, wenn es weg ist.</p>` : ''}
+        ${prevComp ? html`<p class="small muted" style="margin:8px 0 0">Vom letzten Check-in übernommen – abwählen, wenn es weg ist.</p>` : ''}
       </details>
       <div>${WELLNESS_FIELDS.map((f) => scale({ label: f.label, name: f.key, value: c[f.key] ?? null, hint: f.hint }))}</div>
       <details class="lifestyle"${lifestyleOpen ? raw(' open') : ''}><summary>Alltag: Koffein, Alkohol, spätes Essen, Lernen, Schritte (optional)</summary>

@@ -8,7 +8,7 @@ import { MEASUREMENT_KINDS, ORIGIN_LABELS } from '../../core/model.js';
 import { demoBanner, backTo } from './shared.js';
 
 const GROUPS = [['all', 'Alle'], ['body', 'Körper'], ['recovery', 'Erholung'], ['lifestyle', 'Alltag'], ['nutrition', 'Ernährung']];
-const PAGE = 60;
+const PAGE = 25;
 
 const digits = (k) => (['bodyWeight', 'bodyFatPercent', 'fatFreeMass', 'muscleMass', 'sleepDuration', 'respiratoryRate', 'skinTemperature', 'bodyTemperature'].includes(k) ? 1 : 0);
 
@@ -45,7 +45,7 @@ export function renderMeasurements(view, { repo, params }) {
   view.innerHTML = String(html`
     ${topbar('Messwerte', { back, actions: all.length ? html`<button class="btn small" type="button" id="ms-select">Auswählen</button>` : '' })}
     ${demoBanner(repo)}
-    <div class="chips" style="margin-bottom:10px" role="group" aria-label="Bereich">${GROUPS.map(([g, l]) => html`<a class="chip" href="${link({ group: g, kind: '', limit: 0 })}" aria-pressed="${g === group}">${l}</a>`)}</div>
+    <div class="chips" style="margin-bottom:12px" role="group" aria-label="Bereich">${GROUPS.map(([g, l]) => html`<a class="chip" href="${link({ group: g, kind: '', limit: 0 })}" aria-pressed="${g === group}">${l}</a>`)}</div>
     <div class="field" style="margin-bottom:12px"><label for="ms-kind">Art</label>
       <select class="input" id="ms-kind"><option value="">Alle Arten</option>${kinds.map(([k, x]) => html`<option value="${k}" ${k === kind ? html`selected` : ''}>${x.label}</option>`)}</select></div>
     ${all.length ? html`

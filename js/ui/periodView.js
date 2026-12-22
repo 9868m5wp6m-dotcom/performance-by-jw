@@ -38,5 +38,5 @@ export function periodTable(status) {
   return html`<div class="table-wrap"><table class="period-table"><thead><tr><th>Woche</th>${TARGET_KEYS.map((k) => html`<th class="num">${SHORT[k]}</th>`)}</tr></thead>
     <tbody>${status.rows.map((r) => html`<tr class="${r.current ? 'current' : ''}"><td>${r.week.weekNumber} · ${formatShortDate(r.week.startDate)}<div class="muted tiny">${r.week.phaseTitle} · ${r.week.targetLoadPercent} %${r.current ? html` · <strong class="accent-text">jetzt</strong>` : ''}</div></td>
       ${TARGET_KEYS.map((k) => html`<td class="num">${cell(r, k)}</td>`)}</tr>`)}</tbody></table></div>
-    <p class="tiny muted" style="margin:6px 0 0">Je Zelle oben Ziel, darunter Ist (grün ab 90 %). Prozent = Wochenlast der Phase.</p>`;
+    <p class="tiny muted" style="margin:8px 0 0">Je Zelle oben Ziel, darunter Ist (grün ab 90 %). Prozent = Wochenlast der Phase.</p>`;
 }
