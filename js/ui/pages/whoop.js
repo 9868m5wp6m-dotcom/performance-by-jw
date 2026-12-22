@@ -51,7 +51,7 @@ export function renderWhoop(view, { repo, rerender }) {
     try {
       setProxy(view.querySelector('#w-url').value);
       const info = await pingProxy();
-      toast(info.version ? `Zwischendienst erreichbar (Code-Version ${info.version}, Secret ${info.secretLength} Zeichen${info.secretLooksMasked ? ' – sieht nach Punkten statt echten Zeichen aus!' : ''}).` : 'Zwischendienst erreichbar und eingerichtet (alte Code-Version).', { ms: 8000 });
+      toast(info.version ? `Zwischendienst erreichbar (Code-Version ${info.version}, Secret hinterlegt${info.secretLooksMasked ? ' – sieht aber nach Punkten statt echten Zeichen aus!' : ''}).` : 'Zwischendienst erreichbar und eingerichtet (alte Code-Version).', { ms: 8000 });
     } catch (e) { toast(e.message, { error: true, ms: 6000 }); }
     rerender();
   });

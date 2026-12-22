@@ -105,6 +105,16 @@ export function inspectBackup(raw) {
   const orphanVBT = backup.data.vbt.filter((v) => !strengthIDs.has(v.workoutID));
   if (orphanVBT.length) { report.warnings.push(`${orphanVBT.length} VBT-Messungen ohne zugehöriges Kraftworkout werden nicht importiert.`); backup.data.vbt = backup.data.vbt.filter((v) => strengthIDs.has(v.workoutID)); }
   if (backup.settings?.targets) { try { validateTargets(backup.settings.targets); } catch (e) { report.warnings.push(`Ernährungsziel ignoriert: ${e.message}`); delete backup.settings.targets; } }
+  // Nur bekannte Einstellungen übernehmen. Eine fremde oder manipulierte Datei soll keine
+  // Schlüssel anlegen können, die die App gar nicht kennt (und die dann in jeder weiteren
+  // Sicherung mitwandern würden).
+  if (backup.settings && typeof backup.settings === 'object') {
+    const kept = {};
+    for (const k of SETTINGS_KEYS) if (Object.hasOwn(backup.settings, k)) kept[k] = backup.settings[k];
+    const dropped = Object.keys(backup.settings).filter((k) => !SETTINGS_KEYS.includes(k));
+    if (dropped.length) report.warnings.push(`Unbekannte Einstellungen übersprungen: ${dropped.slice(0, 5).join(', ')}`);
+    backup.settings = kept;
+  }
   report.ok = true;
   report.backup = backup;
   return report;

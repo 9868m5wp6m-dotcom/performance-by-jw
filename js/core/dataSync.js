@@ -71,5 +71,9 @@ export async function gitBlobSha(content) {
 /** Accepts "owner/repo", "github.com/owner/repo" or a full URL. */
 export function parseRepo(value) {
   const m = String(value || '').trim().replace(/\/+$/, '').replace(/\.git$/, '').match(/(?:github\.com\/)?([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)$/);
-  return m ? { owner: m[1], repo: m[2] } : null;
+  if (!m) return null;
+  // „.“ und „..“ sind gültige Dateinamen, aber keine Repositorys: sie würden in der API-Adresse
+  // einen anderen Pfad ansprechen als gemeint. Lieber hier ablehnen als dort aufräumen.
+  if (m[2] === '.' || m[2] === '..') return null;
+  return { owner: m[1], repo: m[2] };
 }

@@ -114,8 +114,8 @@ export default {
     if (request.method === 'POST' && url.pathname === '/token') return token(request, env);
     if (request.method === 'GET' && url.pathname === '/ping') {
       const secret = (env.WHOOP_CLIENT_SECRET || '').trim();
-      // Only the length and a plausibility flag are reported, never the secret itself.
-      return reply({ ok: true, version: 3, hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLength: secret.length, secretLooksMasked: /[•*●·]/.test(secret) });
+      // Nur ob ein Secret da ist und ob es nach Platzhalter-Punkten aussieht - weder Inhalt noch Laenge.
+      return reply({ ok: true, version: 4, hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
     }
     if (request.method === 'GET' && url.pathname.startsWith('/hevy/')) return hevy(request, url, env);
     if (request.method === 'GET') return api(request, url);
