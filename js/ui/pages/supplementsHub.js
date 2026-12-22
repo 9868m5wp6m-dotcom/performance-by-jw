@@ -14,6 +14,7 @@ import { intakesOfDay, takenSubstanceIds, intakeSummary } from '../../core/suppl
 import { bindDelete, demoBanner, backTo } from './shared.js';
 import { FOOD_TABS } from './nutrition.js';
 
+const LIST_PAGE = 15;
 const v0 = (x) => (isNum(x) ? String(x).replace('.', ',') : '');
 const dopingBadge = (s) => {
   const st = s.doping?.status || 'erlaubt';
@@ -35,6 +36,9 @@ export function renderSupplements(view, { repo, params }) {
   const viaOf = new Map(rows.filter((x) => x.via).map((x) => [x.s.id, x.via]));
   const today = intakesOfDay(intakes, day).map((x) => ({ x, s: substanceById(x.substanceId) }));
   const isToday = day === dayKey(new Date());
+  // Der ganze Katalog auf einmal war fuenf Bildschirme Liste; es wird seitenweise nachgeladen.
+  const limit = Math.max(LIST_PAGE, Number(params.query.limit) || LIST_PAGE);
+  const shown = list.slice(0, limit);
   const link = (over) => {
     const p = { q, cat: category, only: onlyTaken ? 'taken' : '', day: isToday ? '' : day, ...over };
     const qs = Object.entries(p).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
@@ -59,9 +63,10 @@ export function renderSupplements(view, { repo, params }) {
         ${select({ label: 'Bereich', name: 'cat', value: category, options: [['', 'alle Bereiche'], ...Object.entries(CATEGORIES)] })}
         <label class="check"><input type="checkbox" name="only" ${onlyTaken ? 'checked' : ''}> <span>nur, was ich schon eingetragen habe</span></label>
       </form>
-      <p class="tiny muted">${list.length} von ${SUBSTANCES.length} Einträgen. Jede Zahl steht mit Quelle im Eintrag.</p>
-      ${list.length ? html`<ul class="list">${list.map((s) => html`<li><a class="list-item" href="#/supplements/s/${s.id}"><div class="li-main"><div class="li-title">${s.name} ${isBanned(s) ? html`<span class="badge crit">verboten</span>` : ''}</div><div class="li-sub">${CATEGORIES[s.category]}${bestEvidence(s) ? ` · ${EVIDENCE_LABELS[bestEvidence(s)]}` : ''}${viaOf.get(s.id) ? ` · gefunden über „${viaOf.get(s.id)}“` : ''}</div></div><div class="li-value">${icon('chevron')}</div></a></li>`)}</ul>`
+      <p class="tiny muted">${list.length > shown.length ? `${shown.length} von ${list.length} Treffern` : `${list.length} von ${SUBSTANCES.length} Einträgen`}. Jede Zahl steht mit Quelle im Eintrag.</p>
+      ${list.length ? html`<ul class="list">${shown.map((s) => html`<li><a class="list-item" href="#/supplements/s/${s.id}"><div class="li-main"><div class="li-title">${s.name} ${isBanned(s) ? html`<span class="badge crit">verboten</span>` : ''}</div><div class="li-sub">${CATEGORIES[s.category]}${bestEvidence(s) ? ` · ${EVIDENCE_LABELS[bestEvidence(s)]}` : ''}${viaOf.get(s.id) ? ` · gefunden über „${viaOf.get(s.id)}“` : ''}</div></div><div class="li-value">${icon('chevron')}</div></a></li>`)}</ul>`
         : emptyState('Dazu ist nichts hinterlegt. Vielleicht anders geschrieben oder noch nicht im Katalog.')}
+      ${list.length > shown.length ? html`<a class="btn" style="width:100%;margin-top:10px" href="${link({ limit: String(limit + LIST_PAGE) })}">Weitere ${Math.min(LIST_PAGE, list.length - shown.length)} anzeigen</a>` : ''}
     </div>
 
     ${suppSummaryCard(intakes)}

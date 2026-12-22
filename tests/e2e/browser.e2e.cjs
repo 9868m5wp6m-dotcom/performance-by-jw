@@ -206,6 +206,21 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   await go('/analysis/recovery');
   check((await page.textContent('#view')).includes('Verlauf'), 'the four course charts became one card with a choice');
 
+  // The remaining long pages: sections and paged lists
+  await go('/analysis/strength');
+  const strText = await page.textContent('#view');
+  check(strText.includes('Kraft-Kennzahlen'), 'the strength analysis opens on its key figures');
+  check(!strText.includes('Velocity-Based Training'), 'VBT is no longer stacked onto it');
+  await page.click('a.chip[href*="s=vbt"]');
+  await page.waitForTimeout(500);
+  check((await page.textContent('#view')).includes('Velocity-Based Training'), 'VBT opens from its chip');
+  await go('/training/tests');
+  const testText = await page.textContent('#view');
+  check(testText.includes('Test starten'), 'the tests page offers starting a test as its own section');
+  await page.click('a.chip[href*="s=start"]');
+  await page.waitForTimeout(500);
+  check((await page.textContent('#view')).includes('Test auswählen'), 'the test picker opens from its chip');
+
   // Database upgrade: an older v3 database keeps its data and gains the new store
   const upCtx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
   const up = await upCtx.newPage();

@@ -1,5 +1,5 @@
 // Training → Tests: diagnostics hub (protocol picker, latest values with better/worse trend) and the test editor.
-import { html, icon, topbar, segmented, toast, confirmDialog, emptyState, raw } from '../dom.js';
+import { html, icon, topbar, segmented, subTabs, toast, confirmDialog, emptyState, raw } from '../dom.js';
 import { chart } from '../charts.js';
 import { input, select, textarea, formValues, readNumber, readNumbers, readTime, readTimes, readDate, showError, fail } from '../forms.js';
 import { fmt, fmtSwimTime, isNum, uuid, groupBy } from '../../core/util.js';
@@ -13,7 +13,7 @@ const VERDICT = { better: ['besser', 'good', '▲'], worse: ['schlechter', 'warn
 const TIME_PARAMS = new Set(['sprintTime', 'swimRepTime', 'lt1Pace', 'lt2Pace']);
 const show = (param, v) => (TIME_PARAMS.has(param) && v >= 60 ? fmtSwimTime(v) : formatParamValue(param, v));
 
-export function renderTests(view, { repo }) {
+export function renderTests(view, { repo, params }) {
   const data = repo.snapshot();
   const list = validDiagnostics(data.settings?.diagnostics);
   const trends = diagnosticTrends(list);
@@ -21,23 +21,27 @@ export function renderTests(view, { repo }) {
   const recent = list.slice().sort((a, b) => toDate(b.date) - toDate(a.date)).slice(0, 8);
   const sched = testSchedule(list);
   const due = Object.entries(sched).filter(([, d]) => d.due);
+  // Zwei Dinge auf einer Seite: Ergebnisse ansehen und einen neuen Test starten. Wer noch nichts hat, fängt beim Starten an.
+  const sec = params.query.s === 'start' || (!trends.length && params.query.s !== 'werte') ? 'start' : 'werte';
   view.innerHTML = String(html`
     ${topbar('Tests & Diagnostik')}
     ${demoBanner(repo)}
     ${segmented(TRAINING_TABS, '#/training/tests')}
     ${due.length ? html`<div class="banner-strip">${icon('calendar')}<div class="grow small"><strong>Wieder fällig:</strong> ${due.map(([id, d], i) => html`${i ? ', ' : ''}<a href="#/training/tests/new?p=${id}">${PROTOCOLS[id].label}</a> <span class="muted">(vor ${d.since} T)</span>`)}</div></div>` : ''}
+    ${subTabs([['#/training/tests', 'Meine Werte'], ['#/training/tests?s=start', 'Test starten']], sec === 'start' ? '#/training/tests?s=start' : '#/training/tests')}
+    ${sec === 'start' ? html`
     <div class="card"><h2>Test auswählen</h2>
       <p class="muted small" style="margin:0 0 6px">Feste Tests mit Anleitung, sortiert nach Energiesystem. Gleiche Tests unter gleichen Bedingungen wiederholen – dann zeigt die App, ob du besser wirst.</p>
       ${SYSTEMS.map(([sid, title, ids]) => html`<h3 class="sys-title">${title}</h3>
         <div class="test-grid">${ids.map((id) => { const pr = PROTOCOLS[id]; const d = sched[id]; return html`<a class="test-tile" href="#/training/tests/new?p=${id}">${icon(pr.icon)}<span><span class="tt-name">${pr.label}</span><span class="tt-sub${d.due ? ' due' : ''}">${d.never ? `alle ${Math.round(d.every / 7)} Wo.` : d.due ? `fällig · vor ${d.since} T` : `vor ${d.since} T`}</span></span></a>`; })}</div>`)}
       <h3 class="sys-title">Körper</h3><div class="test-grid"><a class="test-tile" href="#/body/new">${icon('scale')}<span><span class="tt-name">Körperanalyse</span><span class="tt-sub">Gewicht, Fett, Muskeln</span></span></a></div>
       <p class="note">Tipp: gleiche Tageszeit, gleiches Aufwärmen, ausgeruht (kein hartes Training am Vortag). Harte Tests (Laktattoleranz, CSS) nicht in der Woche vor einem Wettkampf.</p>
-    </div>
-    ${!trends.length ? html`<div class="card">${emptyState('Noch keine Testergebnisse. Wähle oben einen Test aus.')}</div>` : html`
+    </div>` : html`
+    ${!trends.length ? html`<div class="card">${emptyState('Noch keine Testergebnisse.', { href: '#/training/tests?s=start', label: 'Test starten' })}</div>` : html`
       ${Object.keys(CATEGORIES).filter((c) => byCat.has(c)).map((c) => html`<div class="card"><h2>${CATEGORIES[c]}</h2>
         <ul class="list">${byCat.get(c).map((t) => trendRow(t))}</ul></div>`)}
       <p class="note" style="margin:0 4px 16px">▲ besser / ▼ schlechter im Vergleich zum vorigen Test (Änderungen unter 1 % = gleich). „berechnet“ = von der App aus deinen Eingaben ermittelt.</p>`}
-    ${recent.length ? html`<div class="card"><h2>Letzte Tests</h2><ul class="list">${recent.map((t) => html`<li><a class="list-item" href="#/training/tests/${t.id}"><div class="li-main"><div class="li-title">${PROTOCOLS[t.protocol].label}</div><div class="li-sub">${formatDate(t.date)}${contextLabel(t) ? ` · ${contextLabel(t)}` : ''} · ${Object.keys(t.values || {}).length} Werte</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul></div>` : ''}
+    ${recent.length ? html`<div class="card"><h2>Letzte Tests</h2><ul class="list">${recent.map((t) => html`<li><a class="list-item" href="#/training/tests/${t.id}"><div class="li-main"><div class="li-title">${PROTOCOLS[t.protocol].label}</div><div class="li-sub">${formatDate(t.date)}${contextLabel(t) ? ` · ${contextLabel(t)}` : ''} · ${Object.keys(t.values || {}).length} Werte</div></div><span class="chev">${icon('chevron')}</span></a></li>`)}</ul></div>` : ''}`}
   `);
 }
 

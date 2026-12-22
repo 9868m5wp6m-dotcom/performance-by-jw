@@ -82,6 +82,8 @@ const kg = (b) => (b ? `${fmt(b.e1rm, 1)} kg` : '—');
 const bwText = (b) => (!b ? ' · ohne Körpergewicht' : ` · KG ${fmt(b.kg, 1)} kg${b.entered ? '' : b.n > 1 ? ` (Ø ${b.n} Wiegungen um ${formatShortDate(b.at)})` : ` (Wiegung ${formatShortDate(b.at)})`}`);
 const setTxt = (b) => (b ? `${fmt(b.set.weightKg, 1)} kg × ${b.set.reps}${b.date ? ` · ${formatShortDate(b.date)}` : ''}` : '');
 
+const STRENGTH_SECTIONS = [['kennzahlen', 'Kennzahlen'], ['max', 'Maximalkraft'], ['volumen', 'Volumen'], ['vbt', 'VBT']];
+
 export function strengthTab({ repo, params }) {
   const data = repo.snapshot(); const now = new Date();
   const days = STRENGTH_PERIODS.some(([d]) => String(d) === params.query.days) ? Number(params.query.days) : 90;
@@ -91,13 +93,21 @@ export function strengthTab({ repo, params }) {
   const trend = sel ? liftTrend(data, sel, { weeks: 26, now }) : [];
   const vbt = vbtPerformance(data.vbt);
   const ints = sd.intensity; const totalI = Object.values(ints.buckets).reduce((a, b) => a + b, 0);
-  const q = (k, v) => { const o = { days: String(days), ...(params.query.lift ? { lift: params.query.lift } : {}), [k]: String(v) }; return `#/analysis/strength?${new URLSearchParams(o)}`; };
+  const sec = STRENGTH_SECTIONS.some(([k]) => k === params.query.s) ? params.query.s : STRENGTH_SECTIONS[0][0];
+  // Ein Link, der Zeitraum, Abschnitt und gewählte Übung behält und nur einen Wert austauscht.
+  const q = (k, v) => {
+    const o = { days: String(days), s: sec, lift: params.query.lift || '', [k]: String(v) };
+    const t = new URLSearchParams(Object.entries(o).filter(([n, x]) => x && !(n === 'days' && x === '90') && !(n === 's' && x === STRENGTH_SECTIONS[0][0]))).toString();
+    return `#/analysis/strength${t ? `?${t}` : ''}`;
+  };
   const entries = sd.manualEntries.slice().sort((x, y) => toDate(y.date) - toDate(x.date));
   const has = new Set(sd.lifts.map((l) => l.key));
   const today = dayKey(now);
   return {
     html: html`
-      <div class="chips" style="margin-bottom:12px;align-items:center" role="group" aria-label="Zeitraum für Bestwerte"><span class="small muted">Bestwerte aus:</span>${STRENGTH_PERIODS.map(([d, l]) => html`<a class="chip" href="${q('days', d)}" aria-pressed="${d === days}">${l}</a>`)}</div>
+      ${subTabs(STRENGTH_SECTIONS.map(([k, l]) => [q('s', k), l]), q('s', sec))}
+      ${sec === 'kennzahlen' || sec === 'max' ? html`<div class="chips subtle" style="margin-bottom:12px;align-items:center" role="group" aria-label="Zeitraum für Bestwerte"><span class="tiny muted">Bestwerte aus:</span>${STRENGTH_PERIODS.map(([d, l]) => html`<a class="chip" href="${q('days', d)}" aria-pressed="${d === days}">${l}</a>`)}</div>` : ''}
+      ${sec === 'kennzahlen' ? html`
       <div class="card"><h2>Kraft-Kennzahlen</h2>
         <ul class="list">${sd.keyFigures.map((f) => { const v = sd.figures[f.id]; const p = sd.figuresPrev[f.id]; const all = sd.figuresAll[f.id]; const own = sd.figuresOwn[f.id];
           const extra = [isNum(all?.value) ? `Allzeit ${ratio(all.value)}` : '', isNum(own?.value) ? `eigener Wert ${ratio(own.value)}` : ''].filter(Boolean).join(' · ');
@@ -107,6 +117,8 @@ export function strengthTab({ repo, params }) {
             ${extra ? html`<div class="small" style="margin-top:4px">${extra}</div>` : ''}</div>
             <div class="li-value" style="text-align:right">${ratio(v?.value)}<div class="muted tiny">${isNum(p?.value) ? `davor ${ratio(p.value)}` : v ? 'neu' : `keine Daten`}</div></div></li>`; })}</ul>
         <p class="note">Große Zahl = bester Wert aus deinem Training der letzten ${pLabel}; „davor“ = die ${pLabel} davor. Berechnet als geschätztes 1RM (Epley, Sätze ≤ 12 Wdh.) ÷ Körpergewicht am Trainingstag${isNum(sd.bodyWeight) ? ` (aktuell ${fmt(sd.bodyWeight, 1)} kg)` : ' – noch keine Gewichtsmessung'}. Beim Klimmzug und bei Dips zählt Körpergewicht + Zusatzlast. Die Einordnung ist eine grobe Orientierung für trainierte Erwachsene, kein Grenzwert aus Studien. Übungsnamen mit Pfeil antippen, um die Übung zu tauschen – die Wahl gilt in der ganzen App.</p></div>
+      ` : ''}
+      ${sec === 'max' ? html`
       <div class="card"><h2>Maximalkraft je Übung</h2>
         ${sd.lifts.length ? html`<ul class="list">${sd.lifts.map((l) => html`<li class="list-item" style="display:block">
             <div class="li-title"><a href="${q('lift', l.key)}">${l.label}</a>${isNum(l.rel) ? html` <span class="muted small">${ratio(l.rel)} × KG</span>` : ''}</div>
@@ -140,6 +152,8 @@ export function strengthTab({ repo, params }) {
         ${trend.some((p) => isNum(p.rel)) ? html`<h3>Relativ zum Körpergewicht</h3>${chart({ type: 'line', series: [{ name: '÷ Körpergewicht', slot: 2, points: trend.filter((p) => isNum(p.rel)).map((p) => ({ x: p.x, y: p.rel })) }], yFormat: (v) => fmt(v, 2), ariaLabel: `${LIFTS[sel].label} relativ zum Körpergewicht`, height: 150 })}` : ''}
         ${sd.lifts.find((l) => l.key === sel)?.own ? html`<p class="note">Dein eigener Wert: ${kg(sd.lifts.find((l) => l.key === sel).own)} (${setTxt(sd.lifts.find((l) => l.key === sel).own)}).</p>` : ''}
       </div>` : ''}
+      ` : ''}
+      ${sec === 'volumen' ? html`
       <div class="card"><h2>Arbeitssätze pro Muskelgruppe und Woche</h2>
         ${sd.muscleGroups.length ? html`<div class="zone-bars">${sd.muscleGroups.map((g) => html`<div class="zone-row"><span class="small">${g.group}</span><span class="zone-track"><span class="zone-fill" style="width:${Math.min(100, (g.perWeek / 20) * 100)}%"></span></span><span class="small num">${fmt(g.perWeek, 1)}</span></div>`)}</div>
           <p class="note">Ø der letzten 4 Wochen. Balken voll = 20 Sätze. Für Muskelaufbau gelten etwa 10–20 harte Sätze pro Muskelgruppe und Woche als wirksam; für Schwimmer mit hohem Wasserumfang reicht für Kraft oft weniger.</p>` : emptyState('Keine Arbeitssätze in den letzten 4 Wochen.')}</div>
@@ -151,13 +165,16 @@ export function strengthTab({ repo, params }) {
           ${kpi('Volumen 7 : 28 Tage', ratio(sd.workload.ratio), `${fmt(sd.workload.acute)} kg vs. Ø ${fmt(sd.workload.chronic)} kg`)}
         </div>
         <p class="note">Maximalkraft entsteht vor allem bei ≥ 80–85 % des 1RM, Schnellkraft bei leichteren Lasten mit maximaler Geschwindigkeit. Volumenverhältnis 0,8–1,3 gilt als gleichmäßige Steigerung; darüber steigt die Belastung sprunghaft (Faustregel, wissenschaftlich umstritten).</p></div>
+      ` : ''}
+      ${sec === 'vbt' ? html`
       <div class="card"><div class="card-head"><h2>Velocity-Based Training</h2><a class="small" href="#/training/vbt">VBT-Details ${icon('chevron', { size: 12 })}</a></div>
         ${vbt.progressions.length ? html`<div class="table-wrap"><table><thead><tr><th>Übung · Last</th><th class="num">Letzte m/s</th><th class="num">Beste m/s</th><th class="num">Messungen</th></tr></thead>
           <tbody>${vbt.progressions.slice(0, 12).map((p) => html`<tr><td>${p.exercise} · ${fmt(p.loadKg, 1)} kg</td><td class="num">${fmt(p.latestMeanVelocity, 2)}</td><td class="num">${fmt(p.bestMeanVelocity, 2)}</td><td class="num">${p.points.length}</td></tr>`)}</tbody></table></div>
           ${vbt.velocityLossBySet.length ? html`<p class="small" style="margin-top:8px">Ø Geschwindigkeitsverlust pro Satz: <strong>${fmt(mean(vbt.velocityLossBySet.slice(0, 20).map((v) => v.percentage)), 0)} %</strong> (letzte ${Math.min(20, vbt.velocityLossBySet.length)} Sätze). Für Schnellkraft werden oft 10–20 % Verlust als Satzende genutzt.</p>` : ''}`
           : html`<p class="muted small">Noch keine VBT-Messungen. Erfassen kannst du sie in einem Krafttraining über „VBT erfassen“.</p>`}
         <p class="note">Bei gleicher Last zeigt eine höhere Geschwindigkeit als üblich gute Tagesform, eine deutlich niedrigere Ermüdung.</p></div>
-      <div class="card">${noteList(['Belege: Relative Unterkörperkraft hängt mit Start- und Abstoßleistung zusammen (Keiner et al. 2021). Relative Klimmzugkraft war bei Schwimmerinnen mit Sprintzeiten verknüpft (Kao, ASU). Bankdrück-Leistung korrelierte mit Kurz- und Wiederholungssprints (2023). Meta-Analysen: Wassertraining + Landtraining verbessert Schwimmleistung stärker als Wassertraining allein.', 'Das sind Zusammenhänge, keine festen Zielwerte – entscheidend ist dein eigener Verlauf.'], 'Hintergrund')}</div>`,
+      ` : ''}
+      ${sec === 'kennzahlen' ? html`<div class="card">${noteList(['Belege: Relative Unterkörperkraft hängt mit Start- und Abstoßleistung zusammen (Keiner et al. 2021). Relative Klimmzugkraft war bei Schwimmerinnen mit Sprintzeiten verknüpft (Kao, ASU). Bankdrück-Leistung korrelierte mit Kurz- und Wiederholungssprints (2023). Meta-Analysen: Wassertraining + Landtraining verbessert Schwimmleistung stärker als Wassertraining allein.', 'Das sind Zusammenhänge, keine festen Zielwerte – entscheidend ist dein eigener Verlauf.'], 'Hintergrund')}</div>` : ''}`,
     bind(view) {
       view.querySelectorAll('select.pick[data-slot]').forEach((sel) => sel.addEventListener('change', async () => {
         await repo.saveSetting('strengthSlots', { ...(repo.setting('strengthSlots') || {}), [sel.dataset.slot]: sel.value });
