@@ -1,6 +1,6 @@
 // Analysis tabs: at-a-glance dashboard, strength key figures, heart-rate zones, recovery & sleep.
 import { allDataPoints } from '../../core/dataPoints.js';
-import { html, icon, metric, emptyState, noteList, toast, confirmDialog } from '../dom.js';
+import { html, icon, metric, emptyState, noteList, subTabs, toast, confirmDialog } from '../dom.js';
 import { chart } from '../charts.js';
 import { fmt, isNum, mean, uuid, fmtSwimTime, parseSwimTime } from '../../core/util.js';
 import { lastDays, toDate, addDays, dayKey, formatShortDate, inRange, iso, fromDateInput } from '../../core/dates.js';
@@ -279,6 +279,15 @@ export function recoveryTab({ repo, params }) {
   const unitOf = (k) => MEASUREMENT_KINDS[k].unit;
   const digits = (k) => (unitOf(k) === 'h' ? 1 : 0);
   const sr = srpeSummary(data, now);
+  // Vier gleich aussehende Verlaufskarten untereinander waren schwer zu lesen: eine Karte, eine Kurve zur Wahl.
+  const curve = REC_CHARTS.some(([k]) => k === params.query.c) ? params.query.c : REC_CHARTS[0][0];
+  const chartLink = (k) => {
+    const q = new URLSearchParams();
+    if (params.query.days && params.query.days !== '90') q.set('days', params.query.days);
+    if (k !== REC_CHARTS[0][0]) q.set('c', k);
+    const t = q.toString();
+    return `#/analysis/recovery${t ? `?${t}` : ''}`;
+  };
   const ld = loadSummary(data.activities, now); const hv = hrvStatus(m, now); const rs = respiratoryStatus(m, now); const le = lifestyleEffects(data, { now }); const sl = supplementLog(data, { now });
   return {
     html: html`
@@ -312,7 +321,9 @@ export function recoveryTab({ repo, params }) {
       <div class="card"><h2>Schlafphasen (Ø 7 Tage)</h2>
         ${stages.some((k) => isNum(v(k, 7))) ? html`<div class="kpi-grid">${stages.map((k) => kpi(MEASUREMENT_KINDS[k].label, isNum(v(k, 7)) ? `${fmt(v(k, 7), 1)} h` : '—', isNum(v(k, 28, 7)) ? `davor ${fmt(v(k, 28, 7), 1)} h` : ''))}</div>`
           : html`<p class="muted small">Schlafphasen kommen mit dem nächsten WHOOP-Abruf (die App lädt dafür einmalig 90 Tage neu).</p>`}</div>
-      ${REC_CHARTS.map(([k, slot]) => { const pts = dailyMeans(m, k, r); return html`<div class="card"><h2>${MEASUREMENT_KINDS[k].label}</h2>${chart({ type: 'line', series: [{ name: MEASUREMENT_KINDS[k].label, slot, points: pts.map((p) => ({ x: p.x, y: p.y })) }], yUnit: unitOf(k), yFormat: (x) => fmt(x, digits(k) || (k === 'hrv' ? 0 : 0)), height: 160, ariaLabel: `${MEASUREMENT_KINDS[k].label} pro Tag` })}</div>`; })}`
+      <div class="card"><div class="card-head"><h2>Verlauf</h2><span class="muted small">${days} Tage</span></div>
+        ${subTabs(REC_CHARTS.map(([k]) => [chartLink(k), MEASUREMENT_KINDS[k].label]), chartLink(curve))}
+        ${chart({ type: 'line', series: [{ name: MEASUREMENT_KINDS[curve].label, slot: REC_CHARTS.find(([k]) => k === curve)[1], points: dailyMeans(m, curve, r).map((p) => ({ x: p.x, y: p.y })) }], yUnit: unitOf(curve), yFormat: (x) => fmt(x, digits(curve)), height: 180, ariaLabel: `${MEASUREMENT_KINDS[curve].label} pro Tag` })}</div>`
   };
 }
 

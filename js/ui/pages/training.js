@@ -23,6 +23,7 @@ export const TRAINING_TABS = [
   ['#/training', 'Woche'], ['#/training/swim', 'Schwimmen'], ['#/training/strength', 'Kraft'],
   ['#/training/plan', 'Plan'], ['#/training/tests', 'Tests']
 ];
+const SWIM_PAGE = 15;
 export const PLAN_SUBTABS = [['#/training/plan', 'Trainingspläne'], ['#/training/races', 'Wettkämpfe & Ziele']];
 
 export function renderTrainingOverview(view, { repo, params }) {
@@ -102,7 +103,11 @@ export function renderSwimList(view, { repo, params }) {
   const weeks = weeklyZones(data.activities, { weeks: 8, kind: 'swim' });
   const last4 = weeks.slice(-5, -1);
   const dist = intensityDistribution(last4.reduce((acc, w) => acc.map((v, i) => v + w.zones[i]), [0, 0, 0, 0, 0, 0]));
-  const items = showPlanned ? swims.map((s) => ({ at: toDate(s.date), s })) : [...swims.map((s) => ({ at: toDate(s.date), s })), ...orphans.map((a) => ({ at: toDate(a.start), a }))].sort((x, y) => y.at - x.at);
+  const all = showPlanned ? swims.map((s) => ({ at: toDate(s.date), s })) : [...swims.map((s) => ({ at: toDate(s.date), s })), ...orphans.map((a) => ({ at: toDate(a.start), a }))].sort((x, y) => y.at - x.at);
+  // Die ganze Historie auf einmal war zehn Bildschirme lang; es wird seitenweise nachgeladen.
+  const limit = Math.max(SWIM_PAGE, Number(params.query.limit) || SWIM_PAGE);
+  const items = all.slice(0, limit);
+  const moreHref = `#/training/swim?${new URLSearchParams({ ...(showPlanned ? { planned: '1' } : {}), limit: String(limit + SWIM_PAGE) })}`;
   view.innerHTML = String(html`
     ${topbar('Schwimmen', { actions: html`<a class="btn primary small" href="#/training/swim/new${showPlanned ? '?planned=1' : ''}">${icon('plus')}Neu</a>` })}
     ${segmented(TRAINING_TABS, '#/training/swim')}
@@ -110,11 +115,8 @@ export function renderSwimList(view, { repo, params }) {
       <div class="card"><h2>Zeit pro Intensität und Woche</h2>${whoopSwims.length ? weeklyBandBars(weeks) : emptyState('Noch keine WHOOP-Schwimmeinheiten. Stell bei WHOOP die Aktivität „Schwimmen“ ein – dann erscheinen sie hier automatisch.')}
         ${dist ? html`<h3>Verteilung der letzten 4 Wochen</h3>${distributionBlock(dist)}` : ''}</div>
       ${startsCard(data.swims)}`}
-    <div class="chips" style="margin-bottom:12px">
-      <a class="chip" href="#/training/swim" aria-pressed="${!showPlanned}">Absolviert</a>
-      <a class="chip" href="#/training/swim?planned=1" aria-pressed="${showPlanned}">Geplant</a>
-    </div>
-    <div class="card">${items.length ? html`<ul class="list">${items.slice(0, 60).map(({ s, a }) => {
+    ${subTabs([['#/training/swim', 'Absolviert'], ['#/training/swim?planned=1', 'Geplant']], showPlanned ? '#/training/swim?planned=1' : '#/training/swim')}
+    <div class="card">${items.length ? html`<ul class="list">${items.map(({ s, a }) => {
       if (a) return html`<li><a class="list-item" href="#/training/swim/new?whoop=${a.id}"><div class="li-main"><div class="li-title">${sportLabel(a.sport)} <span class="badge accent">WHOOP</span>${hrBadge(a)}</div>
         <div class="li-sub">${formatWeekdayDate(a.start)}, ${formatTime(a.start)} · ${Math.round((toDate(a.end) - toDate(a.start)) / 60000)} min · Strain ${fmt(a.strain, 1)} · Details optional</div></div>
         <div class="li-value">${a.distanceMeters ? `${fmt(a.distanceMeters)} m` : '—'}</div><span class="chev">${icon('chevron')}</span></a></li>`;
@@ -122,7 +124,9 @@ export function renderSwimList(view, { repo, params }) {
       return html`<li><a class="list-item" href="#/training/swim/${s.id}"><div class="li-main"><div class="li-title">${s.title}${showPlanned ? '' : hrBadge(activityFor(s, 'swim', data.activities))}</div>
         <div class="li-sub">${formatWeekdayDate(s.date)} · ${s.courseMeters}-m-Becken · ${s.reps.length} Wdh.${timed ? ` · ${timed} getimt` : ''}${s.starts?.length ? ` · ${s.starts.length} ${s.starts.length === 1 ? 'Start' : 'Starts'}` : ''}${isNum(s.rpe) ? ` · RPE ${s.rpe}` : ''}</div></div>
         <div class="li-value">${fmt(showPlanned ? plannedMeters(s) : completedMeters(s))} m${!showPlanned && s.sprintMeters > 0 ? html`<div class="tiny muted">Sprint ${fmt(s.sprintMeters)} m</div>` : ''}</div><span class="chev">${icon('chevron')}</span></a></li>`;
-    })}</ul>` : emptyState(showPlanned ? 'Keine geplanten Schwimmeinheiten.' : 'Noch keine Schwimmeinheit – weder dokumentiert noch von WHOOP.', { href: '#/training/swim/new', label: 'Einheit erfassen' })}</div>
+    })}</ul>
+      ${all.length > items.length ? html`<p class="small muted" style="margin:10px 0 0">${fmt(items.length)} von ${fmt(all.length)} Einheiten</p><a class="btn" style="width:100%;margin-top:8px" href="${moreHref}">Weitere ${fmt(Math.min(SWIM_PAGE, all.length - items.length))} laden</a>` : ''}`
+      : emptyState(showPlanned ? 'Keine geplanten Schwimmeinheiten.' : 'Noch keine Schwimmeinheit – weder dokumentiert noch von WHOOP.', { href: '#/training/swim/new', label: 'Einheit erfassen' })}</div>
   `);
 }
 

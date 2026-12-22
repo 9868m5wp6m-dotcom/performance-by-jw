@@ -189,6 +189,23 @@ const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); 
   check(!swimText.includes('Zeit im Wasser (WHOOP)'), 'the swim tab no longer repeats the week card');
   check(swimText.includes('stehen gesammelt im Reiter'), 'the swim tab points to the week overview');
 
+  // Long analysis tabs are split into sections: only the chosen one is built
+  await go('/analysis/recovery');
+  const recText = await page.textContent('#view');
+  check(recText.includes('Trainingsbelastung'), 'the recovery tab opens on the recovery section');
+  check(!recText.includes('Körpergewicht'), 'the body section is not stacked onto it');
+  check(!recText.includes('Energiebilanz pro Tag'), 'the energy section is not stacked onto it');
+  check(!recText.includes('Springe zu'), 'the jump row is gone');
+  await page.click('a.chip[href*="s=body"]');
+  await page.waitForTimeout(500);
+  check((await page.textContent('#view')).includes('Körpergewicht'), 'the body section opens from its chip');
+  await go('/body');
+  check((await page.textContent('#view')).includes('Körpergewicht'), 'the old address #/body still opens the body section');
+  await go('/analysis/zones');
+  check((await page.textContent('#view')).includes('Herzfrequenzzonen'), 'the old address #/analysis/zones still opens its section');
+  await go('/analysis/recovery');
+  check((await page.textContent('#view')).includes('Verlauf'), 'the four course charts became one card with a choice');
+
   // Database upgrade: an older v3 database keeps its data and gains the new store
   const upCtx = await browser.newContext({ ...devices['iPhone 13'], deviceScaleFactor: 1, locale: 'de-DE', timezoneId: 'Europe/Berlin' });
   const up = await upCtx.newPage();

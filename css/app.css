@@ -160,6 +160,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .chips::-webkit-scrollbar { display: none; }
 .chips > * { flex: 0 0 auto; white-space: nowrap; }
 .chip { padding: 8px 12px; min-height: 38px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+/* Nachrangige Auswahl (z. B. Zeitraum) unter den Abschnitts-Chips: gleiche Form, weniger Gewicht. */
+.chips.subtle .chip { min-height: 30px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500; background: transparent; color: var(--text-secondary); }
+.chips.subtle .chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
 
 /* ---------- Lists ---------- */
@@ -564,10 +567,6 @@ select.pick { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 
 @keyframes pbjw-fade { from { opacity: 0; } to { opacity: 1; } }
 .section-title { font-size: 1.05rem; margin: 22px 4px 10px; scroll-margin-top: 12px; }
 section[id] { scroll-margin-top: 12px; }
-.jump-row { display: flex; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-bottom: 12px; padding: 2px; }
-.jump-row::-webkit-scrollbar { display: none; }
-.jump-row .chip { flex: 0 0 auto; white-space: nowrap; font-size: 0.78rem; min-height: 32px; padding: 5px 10px; background: transparent; border-style: dashed; color: var(--text-secondary); }
-.jump-label { flex: 0 0 auto; font-size: 0.75rem; color: var(--text-muted); margin-right: 2px; }
 .stack-sm { display: grid; gap: 12px; }
 .toggle-row { cursor: pointer; }
 .toggle-row input { width: 22px; height: 22px; accent-color: var(--accent); flex: 0 0 auto; }
