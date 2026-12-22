@@ -156,7 +156,10 @@ function swimProgress({ repo, params }) {
           <p class="note">Δ Zeit = Ist − Ziel; positiv bedeutet langsamer als geplant.</p>` : ''}
       </div>`,
     bind(view) {
-      view.querySelector('#swim-sel')?.addEventListener('change', (e) => { location.hash = `#/analysis/races?swim=${encodeURIComponent(e.target.value)}`; });
+      // Die Auswahl gehört zu „Schwimmtempo-Progression“ im Abschnitt Training und wird dort über
+      // `swim` gelesen. Vorher führte sie zum Wettkampf-Abschnitt, der `swim` gar nicht kennt –
+      // die Auswahl war damit wirkungslos und die Seite sprang weg.
+      view.querySelector('#swim-sel')?.addEventListener('change', (e) => { location.hash = `#/analysis/swim?s=training&swim=${encodeURIComponent(e.target.value)}`; });
     }
   };
 }

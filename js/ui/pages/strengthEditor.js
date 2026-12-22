@@ -146,7 +146,10 @@ export function renderStrengthEditor(view, { repo, params }) {
       // Set numbers are assigned per exercise in list order.
       const counter = new Map();
       const finalSets = parsed.map((s) => { const k = s.exercise.toLowerCase(); counter.set(k, (counter.get(k) || 0) + 1); return { ...s, setNumber: counter.get(k) }; });
-      const record = { ...w, id: w.id || undefined, trainingDay: v.trainingDay, programName: v.programName, notes: v.notes, date: iso(readDate(v.date, v.time)), sets: finalSets, rpe: v.rpe ? Number(v.rpe) : null, durationMinutes: readNumber(v.durationMinutes, { field: 'durationMinutes', label: 'Dauer', integer: true, min: 1, max: 600 }) };
+      const record = { ...w, id: w.id || undefined, trainingDay: v.trainingDay, programName: v.programName, notes: v.notes, date: iso(readDate(v.date, v.time)), sets: finalSets, rpe: v.rpe ? Number(v.rpe) : null, durationMinutes: readNumber(v.durationMinutes, { field: 'durationMinutes', label: 'Dauer', integer: true, min: 1, max: 600 }),
+        // Von Hand bearbeitet: Ein späterer Hevy-Abruf soll die Korrektur nicht überschreiben
+        // (genau wie bei WHOOP-Trainings).
+        ...(w.origin === 'hevy' ? { editedByUser: true, editedAt: new Date().toISOString() } : {}) };
       // VBT consistency: reps bound to removed sets are deleted; exercise/load follow the set.
       const ids = new Set(finalSets.map((s) => s.id));
       const orphaned = vbt.filter((m) => m.strengthSetID && !ids.has(m.strengthSetID));

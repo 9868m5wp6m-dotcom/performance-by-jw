@@ -66,13 +66,22 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     });
   };
 
-  for (const m of data.measurements || []) add(m.kind, m.value, m.measuredAt, { origin: m.origin, isEstimate: m.isEstimate, unit: m.unit || undefined });
+  // Koffein kann aus drei Quellen kommen: Supplemente-Tagebuch, Check-in und Apple Health.
+  // Für einen Tag darf nur EIN Wert entstehen, sonst mitteln die Auswertungen zwei Quellen zu
+  // einer Zahl, die es nie gab. Rangfolge: Tagebuch, dann Check-in, dann Apple Health.
+  // Deshalb werden Apple-Health-Koffeinwerte zurückgestellt und erst am Ende ergänzt.
+  const caffeineDays = new Set();
+  const deferredCaffeine = [];
+  for (const m of data.measurements || []) {
+    if (m.kind === 'caffeineMg') { deferredCaffeine.push(m); continue; }
+    add(m.kind, m.value, m.measuredAt, { origin: m.origin, isEstimate: m.isEstimate, unit: m.unit || undefined });
+  }
 
   for (const c of data.wellness || []) {
     for (const f of WELLNESS_FIELDS) add(WELLNESS_PARAM[f.key] || f.key, c[f.key], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     // Koffein: Das Tagebuch hat Vorrang vor dem Check-in, damit nichts doppelt gezählt wird.
     const caff = caffeineForDay(data.supplementIntakes || [], dayKey(c.date), c.caffeineMg);
-    if (caff) add('caffeineMg', caff.mg, c.date, { origin: 'manual', subjective: true, session: caff.source, context: caff.source === 'Tagebuch' ? 'Summe aus dem Supplemente-Tagebuch' : '' });
+    if (caff) { add('caffeineMg', caff.mg, c.date, { origin: 'manual', subjective: true, session: caff.source, context: caff.source === 'Tagebuch' ? 'Summe aus dem Supplemente-Tagebuch' : '' }); caffeineDays.add(dayKey(c.date)); }
     for (const k of ['alcoholDrinks', 'studyStress', 'steps']) add(k, c[k], c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
     if (typeof c.examPhase === 'boolean') add('examPhase', c.examPhase ? 1 : 0, c.date, { origin: 'manual', subjective: true });
     if (Array.isArray(c.supplements)) for (const k of Object.keys(SUPPLEMENTS)) add(`supp_${k}`, c.supplements.includes(k) ? 1 : 0, c.date, { origin: 'manual', subjective: true, session: 'Check-in' });
@@ -94,7 +103,7 @@ export function allDataPoints(data, { now = new Date() } = {}) {
     const noon = new Date(fromDayKey(key).getFullYear(), fromDayKey(key).getMonth(), fromDayKey(key).getDate(), 12);
     for (const [id, v] of day) {
       if (id === 'caffeine') {
-        if (!checkInDays.has(key)) add('caffeineMg', v.amount, noon, { origin: 'manual', subjective: true, session: 'Tagebuch', context: 'Summe aus dem Supplemente-Tagebuch' });
+        if (!checkInDays.has(key)) { add('caffeineMg', v.amount, noon, { origin: 'manual', subjective: true, session: 'Tagebuch', context: 'Summe aus dem Supplemente-Tagebuch' }); caffeineDays.add(key); }
         continue;
       }
       const s = substanceById(id);
@@ -191,6 +200,12 @@ export function allDataPoints(data, { now = new Date() } = {}) {
 
   for (const t of validDiagnostics(data.settings?.diagnostics)) {
     for (const [k, v] of Object.entries(t.values || {})) add(k, v, t.date, { origin: 'manual', session: `Test: ${PROTOCOLS[t.protocol].label}`, context: t.context || '', computed: (t.computed || []).includes(k) });
+  }
+
+  // Apple-Health-Koffein nur für Tage, an denen weder Tagebuch noch Check-in etwas geliefert hat.
+  for (const m of deferredCaffeine) {
+    if (caffeineDays.has(dayKey(m.measuredAt))) continue;
+    add(m.kind, m.value, m.measuredAt, { origin: m.origin, isEstimate: m.isEstimate, unit: m.unit || undefined });
   }
 
   addReferences(rows);

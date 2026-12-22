@@ -71,7 +71,9 @@ export function strengthExerciseSummaries(data, r = null) {
       completedSets: sets.length,
       totalVolumeKg: sum(sets.map((s) => s.reps * s.weightKg)),
       bestWeightKg: Math.max(...sets.map((s) => s.weightKg)),
-      bestEstimatedOneRepMaxKg: Math.max(...sets.map((s) => epley(s.weightKg, s.reps))),
+      // Nur bis 12 Wiederholungen hochrechnen – darüber ist die Epley-Formel reine Spekulation.
+      // Die Kraftseite macht es genauso (setE1RM); sonst zeigen zwei Seiten verschiedene Werte.
+      bestEstimatedOneRepMaxKg: Math.max(0, ...sets.filter((s) => s.reps <= 12).map((s) => epley(s.weightKg, s.reps))) || null,
       latestDate: items.map((i) => toDate(i.w.date)).sort((a, b) => b - a)[0]
     };
   }).sort((a, b) => localeCompare(a.exercise, b.exercise));
@@ -249,7 +251,10 @@ export function periodizationIsValid(t) {
 export function buildPeriodization(t) {
   const template = { recoveryEvery: 4, taperWeeks: 1, ...t };
   if (!periodizationIsValid(template)) return [];
-  const first = startOfDay(template.startDate);
+  // Auf Montag zurücksetzen: Die ganze App rechnet in Montags-Wochen (Soll/Ist-Vergleich,
+  // Wochenmeter, Kraftsätze). Startet ein Plan mitten in der Woche, würden die Ist-Werte einer
+  // Planwoche zugeordnet, die gar nicht dazu passt – die erste Woche stünde dann auf 0 %.
+  const first = startOfWeek(startOfDay(template.startDate));
   const out = [];
   for (let offset = 0; offset < template.numberOfWeeks; offset++) {
     const start = addDays(first, offset * 7);

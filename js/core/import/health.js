@@ -3,7 +3,7 @@
 // value and unit may also be one field like "35,5 g"). Type names may be German or English, as the
 // Shortcut prints them (e.g. "Protein", "Nahrungsenergie", "Gewicht") or short keys ("kcal", "protein").
 // Pure functions so the parser can be unit-tested in Node.
-import { fold, uuid } from '../util.js';
+import { fold, uuid, isNum } from '../util.js';
 import { iso, dayKey } from '../dates.js';
 import { findDate } from './text.js';
 
@@ -227,7 +227,18 @@ export function planHealthImport(parsed, existing, { cutOldest = true } = {}) {
     const prev = prevMeals.get(meal.externalID);
     if (cutOldest && i === 0 && days.length > 1 && prev) return;
     if (prev && prev.calories === meal.calories && prev.proteinGrams === meal.proteinGrams && prev.carbohydrateGrams === meal.carbohydrateGrams && prev.fatGrams === meal.fatGrams && prev.fiberGrams === meal.fiberGrams && JSON.stringify(prev.micros || null) === JSON.stringify(meal.micros || null)) return;
-    meals.push({ ...meal, id: prev?.id || meal.id, manualSameDay: manualDays.has(d.day) });
+    // Fehlende Nährwerte dürfen vorhandene nicht auf 0 setzen. Das passiert, wenn ein Kurzbefehl
+    // nur Kalorien und Protein schickt, der Tag aber schon mit Kohlenhydraten und Fett gespeichert
+    // war (und der Zwischenspeicher den Tag nicht mehr kennt – etwa nach einer Wiederherstellung
+    // oder auf einem zweiten Gerät). Ein nicht gesendeter Wert heißt „unbekannt“, nicht „null“.
+    const kept = {};
+    if (prev) {
+      for (const [field, flag] of [['proteinGrams', 'protein'], ['carbohydrateGrams', 'carbs'], ['fatGrams', 'fat'], ['fiberGrams', 'fiber']]) {
+        if (!d.has.has(flag) && isNum(prev[field])) kept[field] = prev[field];
+      }
+      if (!microsOf(d) && prev.micros) kept.micros = prev.micros;
+    }
+    meals.push({ ...meal, ...kept, id: prev?.id || meal.id, manualSameDay: manualDays.has(d.day) });
   });
   const times = (existing.measurements || []).filter((m) => m.kind === 'bodyWeight').map((m) => new Date(m.measuredAt).getTime());
   for (const w of parsed.weights) {

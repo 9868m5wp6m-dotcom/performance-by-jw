@@ -2,7 +2,7 @@
 // The access token (fine-grained, only this repository, Contents read/write) is stored ONLY in localStorage on this
 // device – never in settings, backups or exports. Demo data is never uploaded. One commit per upload, unchanged files skipped.
 import { syncFiles, gitBlobSha, parseRepo } from '../core/dataSync.js';
-import { buildBackup } from '../core/backup.js';
+import { buildBackup, COLLECTIONS } from '../core/backup.js';
 import { dayKey } from '../core/dates.js';
 
 const KEY = 'pbjw-github';
@@ -113,20 +113,56 @@ async function fingerprint(data) {
   return gitBlobSha(`${dayKey(new Date())}\n${JSON.stringify(rest)}`);
 }
 
+/** Anzahl aller Datensätze über alle Sammlungen hinweg. */
+export const recordCount = (data) => COLLECTIONS.reduce((a, c) => a + (data[c]?.length || 0), 0);
+
+/**
+ * Schutz gegen das Überschreiben einer guten Sicherung mit einem leeren oder stark geschrumpften
+ * Datenbestand. Der Fall, um den es geht: neues Gerät, Schlüssel eingetragen, aber noch nicht
+ * wiederhergestellt – die automatische Sicherung würde die einzige Kopie der Trainingsdaten durch
+ * einen leeren Stand ersetzen. Dasselbe passiert, wenn die lokale Datenbank nicht geöffnet werden
+ * konnte und die App im flüchtigen Speicher läuft.
+ * Gibt einen Text zurück, wenn nicht hochgeladen werden darf, sonst null.
+ * `force` (der Knopf „Jetzt sichern“) hebt die Sperre bewusst auf – aber nie bei null Datensätzen.
+ */
+export function blockReason(data, { force = false, persistent = true } = {}) {
+  const now = recordCount(data);
+  if (now === 0) return 'Lokal sind keine Daten vorhanden. Es wird nichts hochgeladen, damit die Sicherung im Repository erhalten bleibt. Falls dies ein neues Gerät ist: zuerst unter „Daten & Sicherung“ wiederherstellen.';
+  if (!persistent) return 'Die App läuft gerade ohne dauerhaften Speicher (die lokale Datenbank ließ sich nicht öffnen). Es wird nichts hochgeladen, damit die Sicherung im Repository erhalten bleibt.';
+  if (force) return null;
+  const before = githubState().lastCount;
+  if (Number.isFinite(before) && before >= 20 && now < before / 2) {
+    return `Lokal sind nur noch ${now} statt zuletzt ${before} Datensätze vorhanden. Es wird nichts automatisch hochgeladen. Wenn das richtig ist, einmal „Jetzt sichern“ antippen.`;
+  }
+  return null;
+}
+
 let running = null;
 
-/** Uploads all files as one commit. Skips the upload when nothing changed since the last one (unless `force`). */
+/**
+ * Uploads all files as one commit. Skips the upload when nothing changed since the last one (unless `force`).
+ * Ein gleichartiger Aufruf hängt sich an den laufenden an. Ein „Jetzt sichern“ (force) während eines
+ * automatischen Laufs stellt sich dahinter an, statt dessen Ergebnis zurückzumelden: sonst meldet der
+ * Knopf Erfolg für einen Lauf, der die gerade gemachte Änderung noch gar nicht enthielt.
+ */
 export function syncGithub(store, opts = {}) {
-  if (!running) running = doSync(store, opts).finally(() => { running = null; });
-  return running;
+  const key = opts.force ? 'force' : 'auto';
+  if (running && running.key === key) return running.promise;
+  const after = running ? running.promise.catch(() => {}) : Promise.resolve();
+  const entry = { key };
+  entry.promise = after.then(() => doSync(store, opts)).finally(() => { if (running === entry) running = null; });
+  running = entry;
+  return entry.promise;
 }
 
 async function doSync(store, { force = false, appVersion = '' } = {}) {
   if (store.mode !== 'real') throw new Error('Im Demo-Modus wird nichts hochgeladen.');
   if (!isConfigured()) throw new Error('GitHub-Sicherung ist noch nicht eingerichtet.');
   const data = store.snapshot();
-  const fp = await fingerprint(data);
   const at = new Date().toISOString();
+  const blocked = blockReason(data, { force, persistent: store.isPersistent !== false });
+  if (blocked) { save({ lastCheckAt: at, lastError: blocked }); throw new Error(blocked); }
+  const fp = await fingerprint(data);
   if (!force && fp === githubState().fingerprint) { save({ lastCheckAt: at }); return { changed: 0, skipped: true }; }
   try {
     const { branch } = await testGithub();
@@ -157,7 +193,7 @@ async function doSync(store, { force = false, appVersion = '' } = {}) {
       commitSha = c.sha;
     }
     const result = { changed: changed.length, files: files.length, commit: commitSha, at };
-    save({ fingerprint: fp, lastSyncAt: at, lastCheckAt: at, lastResult: result, lastError: null });
+    save({ fingerprint: fp, lastSyncAt: at, lastCheckAt: at, lastResult: result, lastError: null, lastCount: recordCount(data) });
     return result;
   } catch (e) {
     save({ lastError: e.message === 'empty' ? 'Repository konnte nicht vorbereitet werden.' : e.message, lastCheckAt: at });

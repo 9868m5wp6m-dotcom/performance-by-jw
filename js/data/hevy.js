@@ -43,12 +43,19 @@ async function upsert(repo, raw, result) {
   const existing = repo.data.strength.find((x) => x.id === w.id);
   if (existing) {
     if (existing.updatedAt && existing.updatedAt === w.updatedAt) { result.unchanged++; return; }
+    // Eine Korrektur von Hand bleibt stehen. Sonst macht der nächste Abruf aus Hevy sie wieder
+    // zunichte, ohne dass man es merkt.
+    if (existing.editedByUser) { result.skipped++; return; }
     await repo.save('strength', w); result.updated++; return;
   }
   const twin = sameSession(repo.data.strength, w);
   if (twin) {
     const hasVBT = repo.data.vbt.some((v) => v.workoutID === twin.id);
-    if (twin.origin === 'text-import' && !hasVBT) { await repo.remove('strength', twin.id); await repo.save('strength', w); result.replaced++; return; }
+    // Erst das neue Training speichern, dann das von Hand eingetippte entfernen. Vorher war es
+    // umgekehrt: Brach dazwischen etwas ab (App geschlossen, Verbindung weg), war das eigene
+    // Training weg. So bleibt im schlimmsten Fall ein Eintrag doppelt stehen – sichtbar und
+    // von Hand zu löschen, statt still verschwunden.
+    if (twin.origin === 'text-import' && !hasVBT) { await repo.save('strength', w); await repo.remove('strength', twin.id); result.replaced++; return; }
     result.skipped++; return;
   }
   await repo.save('strength', w); result.added++;
@@ -65,7 +72,10 @@ export async function syncHevy(repo, { full = false } = {}) {
       const r = await get('/v1/workouts', { page, pageSize: 10 });
       const list = r.workouts || [];
       for (const w of list) if (new Date(w.start_time).getTime() >= cutoff) await upsert(repo, w, result);
-      if (!list.length || page >= (r.page_count || 0) || list.some((w) => new Date(w.start_time).getTime() < cutoff)) break;
+      // `|| 0` hätte nach Seite 1 abgebrochen, wenn Hevy keine Seitenzahl mitschickt – der Rest
+      // des Jahres wäre stillschweigend übersprungen worden. Fehlt die Angabe, entscheidet die
+      // Liste selbst: eine leere oder angebrochene Seite ist das Ende.
+      if (!list.length || (r.page_count && page >= r.page_count) || list.length < 10 || list.some((w) => new Date(w.start_time).getTime() < cutoff)) break;
     }
   } else {
     for (let page = 1; page <= MAX_PAGES; page++) {
@@ -74,7 +84,8 @@ export async function syncHevy(repo, { full = false } = {}) {
         if (ev.type === 'deleted' && ev.id) { const id = hevyId(ev.id); if (repo.data.strength.some((x) => x.id === id)) { await repo.remove('strength', id); result.deleted++; } }
         else if (ev.workout) await upsert(repo, ev.workout, result);
       }
-      if (!(r.events || []).length || page >= (r.page_count || 0)) break;
+      const evs = r.events || [];
+      if (!evs.length || (r.page_count && page >= r.page_count) || evs.length < 10) break;
     }
   }
   save({ since: startedAt, lastSyncAt: startedAt, lastResult: { ...result, at: startedAt }, lastError: null });

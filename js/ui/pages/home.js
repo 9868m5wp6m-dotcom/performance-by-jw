@@ -128,7 +128,9 @@ export function openCapture(repo) {
       ${item('#/training/strength/new?from=home', 'edit', 'Kraft nachtragen')}
       ${item('#/training/strength/import', 'upload', 'Hevy-Text')}
       ${item('#/training/races/new?from=home', 'trophy', 'Wettkampfzeit')}
-      ${item('#/training/tests/new?from=home', 'flask', 'Test')}
+      <!-- Ohne Protokoll weiß der Test-Editor nicht, was er öffnen soll, und schickt einen
+           kommentarlos zurück. Deshalb hier auf die Testauswahl verlinken. -->
+      ${item('#/training/tests?s=start', 'flask', 'Test')}
     </div>
     <div class="cap-group">Körper & Erholung</div>
     <div class="cap-grid">

@@ -57,6 +57,13 @@ export class IDBStore {
       this.db.onversionchange = () => { this.db.close(); location.reload(); };
       return this;
     } catch (e) {
+      // Nur wenn der Browser gar keinen Speicher erlaubt (privater Modus, Speicher aus), darf die App
+      // in den flüchtigen Speicher ausweichen. Ein blockiertes Upgrade (anderer Tab offen) oder eine
+      // Datenbank aus einer neueren App-Version sind behebbare Fehler mit echter Ursache: die muss die
+      // App zeigen, statt dem Nutzer eine leere App hinzustellen – sonst hält er seine Daten für weg
+      // und die leere Datenlage würde sogar die GitHub-Sicherung überschreiben.
+      if (e && /anderen Tab|neueren App-Version/.test(e.message || '')) throw e;
+      if (e && e.name === 'VersionError') throw new Error('Die lokale Datenbank stammt aus einer neueren App-Version. Bitte die App aktualisieren (Seite neu laden) und erneut öffnen.');
       console.warn('IndexedDB nicht verfügbar, nutze flüchtigen Speicher', e);
       return this.#memory();
     }

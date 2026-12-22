@@ -14,7 +14,9 @@ const SUMS = new Set(['swimMeters', 'trimp', 'tonnage', 'workingSets', 'activity
 export function dailyTable(points) {
   const days = new Map();
   for (const r of points) {
-    const k = r.timestamp.slice(0, 10);
+    // Lokaler Tag, nicht UTC: Sonst landet alles, was nach Mitternacht deutscher Zeit erfasst wird,
+    // im Vortag – anders als überall sonst in der App, die mit `dayKey` rechnet.
+    const k = dayKey(r.timestamp);
     const d = days.get(k) || {}; days.set(k, d);
     const cell = d[r.parameter] || (d[r.parameter] = { n: 0, sum: 0, dev: [] });
     cell.n++; cell.sum += r.value; if (isNum(r.deviationPct)) cell.dev.push(r.deviationPct);
@@ -62,7 +64,11 @@ export const PREDICTORS = [
   { id: 'protein1', domain: 'Ernährung', label: 'Protein am Vortag', unit: 'g', perf: true, get: (t, k) => t.value(shift(k, -1), 'proteinGrams') },
   { id: 'weight', domain: 'Körper', label: 'Körpergewicht', unit: 'kg', perf: true, get: (t, k) => lastKnown(t, k, 'bodyWeight') },
   { id: 'bodyFat', domain: 'Körper', label: 'Körperfett', unit: '%', perf: true, get: (t, k) => lastKnown(t, k, 'bodyFatPercent', 21) },
-  { id: 'caffeine', domain: 'Alltag', label: 'Koffein am Vortag', unit: 'mg', perf: true, recovery: true, get: (t, k) => t.value(k, 'caffeineMg') },
+  // Im Check-in steht „Koffein gestern“, der Wert gehört also zum Vortag. Für Leistung am Tag k ist
+  // das richtig. Für Erholung wird aber die Nacht NACH Tag k ausgewertet – dafür zählt das Koffein
+  // von Tag k selbst, das im Check-in von k+1 steht. Deshalb zwei Einträge, wie bei Alkohol auch.
+  { id: 'caffeine', domain: 'Alltag', label: 'Koffein am Vortag', unit: 'mg', perf: true, get: (t, k) => t.value(k, 'caffeineMg') },
+  { id: 'caffeineNext', domain: 'Alltag', label: 'Koffein am Tag', unit: 'mg', recovery: true, get: (t, k) => t.value(shift(k, 1), 'caffeineMg') },
   { id: 'alcohol', domain: 'Alltag', label: 'Alkohol am Vorabend', unit: 'Getränke', perf: true, get: (t, k) => t.value(k, 'alcoholDrinks') },
   { id: 'alcoholNext', domain: 'Alltag', label: 'Alkohol am Abend', unit: 'Getränke', recovery: true, get: (t, k) => t.value(shift(k, 1), 'alcoholDrinks') },
   { id: 'magnesium', domain: 'Alltag', label: 'Magnesium am Abend', unit: 'ja/nein', recovery: true, get: (t, k) => t.value(shift(k, 1), 'supp_magnesium') },
@@ -309,7 +315,10 @@ export function athleteProfile(data, { now = new Date(), points = null } = {}) {
   const lastPB = races.filter((r) => ann.get(r.id)?.isPB).sort((a, b) => toDate(b.date) - toDate(a.date))[0];
   add('Wettkampf', [
     halfDiffs.length >= 2 && { label: 'Renneinteilung (100 m+)', value: `2. Hälfte ${mean(halfDiffs) >= 0 ? '+' : '−'}${f1(Math.abs(mean(halfDiffs)))} %`, note: mean(halfDiffs) > 8 ? 'schneller Start, deutlicher Einbruch hinten' : mean(halfDiffs) > 3 ? 'typisch: schneller Start, normaler Abfall' : 'sehr gleichmäßig eingeteilt' },
-    tapDev.length >= 1 && noDev.length >= 1 && { label: 'Taper-Effekt', value: `${f1(mean(noDev) - mean(tapDev))} % schneller`, note: `mit vollem Taper (${tapDev.length}) vs. ohne (${noDev.length}), jeweils im Vergleich zur Bestzeit davor` },
+    // Mindestens zwei Rennen je Gruppe: Aus einem Rennen gegen ein Rennen lässt sich kein
+    // Taper-Effekt ablesen. Und das Vorzeichen muss mitgesagt werden – ein Taper kann auch
+    // schlechter ausfallen, „schneller“ wäre dann schlicht falsch.
+    tapDev.length >= 2 && noDev.length >= 2 && (() => { const d = mean(noDev) - mean(tapDev); return { label: 'Taper-Effekt', value: `${d >= 0 ? '' : '−'}${f1(Math.abs(d))} % ${d >= 0 ? 'schneller' : 'langsamer'}`, note: `mit vollem Taper (${tapDev.length}) vs. ohne (${noDev.length}), jeweils im Vergleich zur Bestzeit davor` }; })(),
     lastPB && { label: 'Letzte Bestzeit', value: `${lastPB.event} · ${lastPB.timeSeconds.toFixed(2).replace('.', ',')} s`, note: new Date(lastPB.date).toLocaleDateString('de-DE') },
     races.length && { label: 'Wettkampfstarts (12 Monate)', value: String(races.filter((r) => toDate(r.date) >= addDays(now, -365)).length) }
   ]);

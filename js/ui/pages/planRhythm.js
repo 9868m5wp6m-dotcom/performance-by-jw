@@ -47,7 +47,7 @@ export function readKindFields(v) {
 
 export function renderPlanRhythm(view, { repo, params }) {
   const plan = repo.get('plans', params.id);
-  if (!plan) { view.innerHTML = 'Plan nicht gefunden.'; return; }
+  if (!plan) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/plan' })}<div class="card">Plan nicht gefunden.</div>`); return; }
   const rhythm = sortRhythm(plan.weekRhythm);
   const hasRhythmSessions = plan.sessions.some((s) => s.origin === 'rhythm');
   const futureOther = plan.sessions.filter((s) => s.status === 'scheduled' && s.origin !== 'rhythm' && new Date(s.date) >= new Date()).length;
@@ -79,7 +79,7 @@ export function renderPlanRhythm(view, { repo, params }) {
 
 export function renderRhythmEntry(view, { repo, params }) {
   const plan = repo.get('plans', params.id);
-  if (!plan) { view.innerHTML = 'Plan nicht gefunden.'; return; }
+  if (!plan) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/plan' })}<div class="card">Plan nicht gefunden.</div>`); return; }
   const existing = params.rid !== 'new' ? (plan.weekRhythm || []).find((e) => e.id === params.rid) : null;
   const day = Number(params.query?.day ?? 1);
   const e0 = existing || { id: uuid(), weekday: Number.isInteger(day) ? day : 1, time: '17:00', kind: 'strength', title: '', focus: '', plannedMeters: 0, plannedDurationMinutes: null, targetZone: '', routineName: null, fixed: false };
@@ -113,4 +113,7 @@ export function renderRhythmEntry(view, { repo, params }) {
     toast('Aus dem Rhythmus entfernt. „Übertragen“ entfernt sie auch aus den kommenden Wochen.', { ms: 5000 });
     location.hash = back;
   });
+  // `keep` hält das Formular stehen, wenn im Hintergrund Daten ankommen (WHOOP, Hevy, Apple Health).
+  // Ohne das würde die Seite neu gezeichnet und alles Eingetippte wäre weg.
+  return { keep: true };
 }

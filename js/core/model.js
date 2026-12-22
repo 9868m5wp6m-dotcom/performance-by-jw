@@ -9,7 +9,8 @@ export const DATA_SCHEMA_VERSION = 1;
 export const ORIGINS = ['manual', 'whoop', 'appleHealth', 'hevy', 'openFoodFacts', 'bls', 'enode', 'other'];
 export const ORIGIN_LABELS = {
   manual: 'Manuell', whoop: 'WHOOP', appleHealth: 'Apple Health', hevy: 'Hevy',
-  openFoodFacts: 'Open Food Facts', bls: 'BLS', enode: 'Enode', other: 'Andere Quelle', demo: 'Beispieldaten'
+  openFoodFacts: 'Open Food Facts', bls: 'BLS', enode: 'Enode', other: 'Andere Quelle', demo: 'Beispieldaten',
+  'text-import': 'Text-Import' // vom Hevy-Text-Import gesetzt; stand vorher als englischer Rohwert in der Spalte „Quelle“
 };
 
 export const MEASUREMENT_KINDS = {

@@ -148,7 +148,7 @@ export function renderPlanEditor(view, { repo, params }) {
 
 export function renderPlanSession(view, { repo, params }) {
   const plan = repo.get('plans', params.id);
-  if (!plan) { view.innerHTML = 'Plan nicht gefunden.'; return; }
+  if (!plan) { view.innerHTML = String(html`${topbar('Nicht gefunden', { back: '#/training/plan' })}<div class="card">Plan nicht gefunden.</div>`); return; }
   const existing = params.sid !== 'new' ? plan.sessions.find((s) => s.id === params.sid) : null;
   const start = toDate(plan.startDate);
   const s = existing ? structuredClone(existing) : { id: uuid(), date: iso(new Date(Math.max(Date.now(), start.getTime()))), kind: 'swimming', title: '', focus: '', plannedMeters: 0, plannedDurationMinutes: null, swimReps: [], strengthSets: [], notes: '', status: 'scheduled' };

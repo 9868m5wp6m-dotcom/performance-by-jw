@@ -232,7 +232,9 @@ Object.assign(PROTOCOLS, {
       const out = {};
       const t2 = inputs.ctrl200Times || [];
       if (t2.length) out.ctrlPace100 = t2.reduce((a, x) => a + x, 0) / t2.length / 2;
-      if (isNum(v.ctrlHrEnd) && isNum(inputs.ctrlHr60) && v.ctrlHrEnd > inputs.ctrlHr60) out.hrRecovery60 = v.ctrlHrEnd - inputs.ctrlHr60;
+      // Auch 0 oder ein negativer Wert ist ein Ergebnis („der Puls ist in 60 s nicht gefallen“).
+      // Würde man den weglassen, fehlten genau die schlechten Tage und der Verlauf sähe zu gut aus.
+      if (isNum(v.ctrlHrEnd) && isNum(inputs.ctrlHr60)) out.hrRecovery60 = v.ctrlHrEnd - inputs.ctrlHr60;
       const t5 = inputs.ctrl50Times || [];
       if (t5.length) out.ctrlSprintMean = t5.reduce((a, x) => a + x, 0) / t5.length;
       if (t5.length >= 2) { const b = Math.min(...t5); out.ctrlDropOff = ((Math.max(...t5) - b) / b) * 100; }
@@ -346,7 +348,9 @@ function compareKey(test) {
   if (test.protocol === 'isometric') return i.exercise || '';
   if (test.protocol === 'vo2') return i.device || '';
   if (test.protocol === 'aerobicHr') return `aerobicHr|${String(i.pace || '').replace(/\s/g, '')}|${i.stroke || ''}`;
-  if (PROTOCOLS[test.protocol]?.fixedContext) return `${test.protocol}|${i.stroke || ''}|${i.start || ''}`;
+  // Das Becken gehört dazu: Züge je Bahn verdoppeln sich im 50-m-Becken fast, ein Wechsel von
+  // 25 m auf 50 m sähe sonst wie ein massiver Leistungseinbruch aus.
+  if (PROTOCOLS[test.protocol]?.fixedContext) return `${test.protocol}|${i.stroke || ''}|${i.start || ''}|${i.pool || ''}`;
   return '';
 }
 

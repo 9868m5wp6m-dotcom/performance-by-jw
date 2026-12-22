@@ -208,5 +208,6 @@ export function formatParamValue(key, value) {
 
 export const ORIGIN_METHOD = {
   whoop: 'WHOOP-Armband', appleHealth: 'Apple Health', hevy: 'Hevy-App', manual: 'manuelle Eingabe', demo: 'Beispieldaten',
-  openFoodFacts: 'Open Food Facts', bls: 'Bundeslebensmittelschlüssel', other: 'Import', computed: 'in der App berechnet'
+  openFoodFacts: 'Open Food Facts', bls: 'Bundeslebensmittelschlüssel', other: 'Import', computed: 'in der App berechnet',
+  'text-import': 'Text-Import (Hevy)'
 };

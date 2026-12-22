@@ -11,6 +11,8 @@
  * wenn Halbwertszeit und Tmax belegt sind.
  */
 
+import { inReferenceUnit } from './analysis.js';
+
 const H = 3_600_000;
 const toHours = (v) => (v.unit === 'min' ? v.value / 60 : v.unit === 'Tage' ? v.value * 24 : v.value);
 
@@ -61,7 +63,10 @@ export function dayCurve(intakes, substance, day, { stepMin = 10, lookbackH = 48
   const end = start + 24 * H;
   const relevant = (intakes || [])
     .filter((x) => x.substanceId === substance.id)
-    .map((x) => ({ t: new Date(x.takenAt).getTime(), amount: Number(x.amount) || 0 }))
+    // Alle Mengen erst in die Referenzeinheit des Stoffs umrechnen. Sonst wäre 0,2 g Koffein
+    // gegenüber einer 50-mg-Tablette der kleinere Wert und die Kurve stünde auf dem Kopf.
+    // Was sich nicht umrechnen lässt (z. B. „1 Stück“), zählt hier nicht mit.
+    .map((x) => ({ t: new Date(x.takenAt).getTime(), amount: inReferenceUnit(substance.id, Number(x.amount), x.unit) || 0 }))
     .filter((x) => Number.isFinite(x.t) && x.amount > 0 && x.t < end && x.t >= start - lookbackH * H);
   if (!relevant.length) return null;
 

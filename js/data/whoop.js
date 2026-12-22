@@ -115,8 +115,26 @@ async function getAll(path, start, end) {
   return out;
 }
 
-/** Fetches recent WHOOP data and stages it for review (or approves it directly if enabled). */
-export async function syncWhoop(repo, { days } = {}) {
+let running = null;
+
+/**
+ * Fetches recent WHOOP data and stages it for review (or approves it directly if enabled).
+ * Zwei Abrufe gleichzeitig würden jeden Wert doppelt eintragen: Der Vergleich gegen die schon
+ * bekannten Einträge passiert, bevor der erste Lauf seine neuen Kandidaten geschrieben hat.
+ * Deshalb: Ein gleichartiger Aufruf hängt sich an den laufenden an, ein Aufruf mit anderem
+ * Zeitraum stellt sich dahinter an – niemals laufen zwei gleichzeitig.
+ */
+export function syncWhoop(repo, opts = {}) {
+  const key = String(opts.days || 'auto');
+  if (running && running.key === key) return running.promise;
+  const after = running ? running.promise.catch(() => {}) : Promise.resolve();
+  const entry = { key };
+  entry.promise = after.then(() => doSyncWhoop(repo, opts)).finally(() => { if (running === entry) running = null; });
+  running = entry;
+  return entry.promise;
+}
+
+async function doSyncWhoop(repo, { days } = {}) {
   if (repo.mode === 'demo') throw new Error('Im Demo-Modus wird WHOOP nicht synchronisiert.');
   const s = whoopState();
   const end = new Date();

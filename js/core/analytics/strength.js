@@ -275,7 +275,9 @@ const formatDateShort = (d) => { const x = toDate(d); return `${String(x.getDate
 /** Everything the "Kraft" analysis needs. `days` = period for "best in period" (default 90). */
 export function strengthDashboard(data, now = new Date(), { days = 90 } = {}) {
   const r = { start: addDays(now, -days), end: now };
-  const prev = { start: addDays(now, -2 * days), end: addDays(now, -days - 1) };
+  // Das Ende des Vorzeitraums war einen ganzen TAG vor dem Start des aktuellen – die 24 Stunden
+  // dazwischen gehörten zu keinem von beiden und konnten ein Training verschlucken.
+  const prev = { start: addDays(now, -2 * days), end: r.start };
   const best = bestLifts(data, r); const bestPrev = bestLifts(data, prev); const bestAll = bestLifts(data, null); const own = manualBest(data);
   const bwNow = bodyWeightAt(data.measurements, now);
   const slots = figureSlots(data.settings); const figs = keyFigures(slots);

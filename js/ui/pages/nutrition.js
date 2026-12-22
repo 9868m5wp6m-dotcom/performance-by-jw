@@ -165,13 +165,23 @@ export function renderDayTotal(view, { repo, params }) {
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button></div>
     </form>`);
   const form = view.querySelector('#dt-form');
-  form.date.addEventListener('change', () => { if (form.date.value) location.hash = `#/nutrition/day?day=${form.date.value}`; });
+  // Früher sprang die Seite beim Datumswechsel sofort auf den anderen Tag und alles Eingetippte
+  // war weg. Jetzt bleibt das Formular stehen; gespeichert wird auf das eingestellte Datum.
+  // Nur wenn noch nichts eingetippt wurde, wird direkt zum anderen Tag gewechselt.
+  form.date.addEventListener('change', () => {
+    const typed = ['calories', 'proteinGrams', 'carbohydrateGrams', 'fatGrams', 'fiberGrams'].some((k) => form[k]?.value !== '');
+    if (form.date.value && !typed) location.hash = `#/nutrition/day?day=${form.date.value}&back=${encodeURIComponent(params.query.back || '#/nutrition')}`;
+  });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     try {
       const v = formValues(form);
       const d = readDate(v.date, '21:00');
-      const rec = { id: `day-total-${dayKey(d)}`, date: iso(d), mealType: 'Tagessumme', name: 'Tagessumme', origin: 'manual', dayTotal: true,
+      // Den vorhandenen Datensatz mitnehmen: Ein Tageseintrag aus Apple Health kann Felder haben,
+      // die dieses Formular gar nicht zeigt (z. B. einzelne Nährstoffe). Die gingen sonst beim
+      // ersten Korrigieren von Hand verloren.
+      const prev = repo.get('meals', `day-total-${dayKey(d)}`) || {};
+      const rec = { ...prev, id: `day-total-${dayKey(d)}`, date: iso(d), mealType: 'Tagessumme', name: 'Tagessumme', origin: 'manual', dayTotal: true,
         calories: readNumber(v.calories, { field: 'calories', label: 'Kalorien', integer: true, required: true, min: 0, max: 10000 }),
         proteinGrams: readNumber(v.proteinGrams, { field: 'proteinGrams', label: 'Eiweiß', required: true, min: 0, max: 1500 }),
         carbohydrateGrams: readNumber(v.carbohydrateGrams, { field: 'carbohydrateGrams', label: 'Kohlenhydrate', required: true, min: 0, max: 1500 }),

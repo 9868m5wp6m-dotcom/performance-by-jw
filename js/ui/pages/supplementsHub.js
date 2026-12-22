@@ -10,9 +10,14 @@ import { SUBSTANCES, CATEGORIES, substanceById, isBanned, canLog, DOPING_LABELS,
 import { searchSubstances, filterSubstances } from '../../core/supplements/search.js';
 import { sourceList } from '../../core/supplements/sources.js';
 import { hasCurve, dayCurve, remainingPercent } from '../../core/supplements/kinetics.js';
-import { intakesOfDay, takenSubstanceIds, intakeSummary } from '../../core/supplements/analysis.js';
+import { intakesOfDay, takenSubstanceIds, intakeSummary, inReferenceUnit } from '../../core/supplements/analysis.js';
 import { bindDelete, demoBanner, backTo } from './shared.js';
 import { FOOD_TABS } from './nutrition.js';
+
+// Eine Menge, die sich nicht in die Referenzeinheit des Stoffs umrechnen lässt (z. B. „1 Stück“
+// bei einem Stoff, der in mg geführt wird), kann in Summen und Kurven nicht mitgerechnet werden.
+// Der Eintrag bleibt erhalten – aber er wird als solcher gekennzeichnet, statt still zu fehlen.
+const uncounted = (x) => inReferenceUnit(x.substanceId, Number(x.amount), x.unit) === null;
 
 const LIST_PAGE = 15;
 const v0 = (x) => (isNum(x) ? String(x).replace('.', ',') : '');
@@ -52,7 +57,7 @@ export function renderSupplements(view, { repo, params }) {
 
     <div class="card">
       <div class="row-between"><a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), -1)) })}" aria-label="Vorheriger Tag">${icon('back')}</a><h2 style="margin:0">${isToday ? 'Heute genommen' : formatWeekdayDate(fromDayKey(day))}</h2>${isToday ? html`<span style="width:40px"></span>` : html`<a class="icon-btn" href="${link({ day: dayKey(addDays(fromDayKey(day), 1)) })}" aria-label="Nächster Tag">${icon('chevron')}</a>`}</div>
-      ${today.length ? html`<ul class="list" style="margin-top:12px">${today.map(({ x, s }) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(link({}))}"><div class="li-main"><div class="li-title">${s?.name || x.substanceId}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}${isNum(x.kcal) ? ` · ${fmt(x.kcal)} kcal` : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
+      ${today.length ? html`<ul class="list" style="margin-top:12px">${today.map(({ x, s }) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(link({}))}"><div class="li-main"><div class="li-title">${s?.name || x.substanceId}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}${isNum(x.kcal) ? ` · ${fmt(x.kcal)} kcal` : ''}${uncounted(x) ? ' · zählt nicht in die Summen' : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
         : html`<p class="muted small" style="margin-top:12px">Für diesen Tag ist nichts eingetragen. Ein leerer Tag heißt „nicht erfasst“, nicht „nichts genommen“.</p>`}
     </div>
 
@@ -147,7 +152,7 @@ export function renderSubstance(view, { repo, params }) {
     </div>
 
     ${canLog(s) ? html`<div class="card"><div class="card-head"><h2>Meine Einträge</h2><a class="btn small" href="#/supplements/intake/new?substance=${s.id}">${icon('plus')}Einnahme</a></div>
-      ${intakes.length ? html`<ul class="list">${intakes.slice(0, 30).map((x) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(`#/supplements/s/${s.id}`)}"><div class="li-main"><div class="li-title">${formatWeekdayDate(x.takenAt)}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
+      ${intakes.length ? html`<ul class="list">${intakes.slice(0, 30).map((x) => html`<li><a class="list-item" href="#/supplements/intake/${x.id}?back=${encodeURIComponent(`#/supplements/s/${s.id}`)}"><div class="li-main"><div class="li-title">${formatWeekdayDate(x.takenAt)}</div><div class="li-sub">${formatTime(x.takenAt)} Uhr${x.note ? ` · ${x.note}` : ''}${uncounted(x) ? ' · zählt nicht in die Summen' : ''}</div></div><div class="li-value">${v0(x.amount)} ${x.unit}</div></a></li>`)}</ul>`
         : html`<p class="muted small">Noch nichts eingetragen.</p>`}
     </div>` : ''}`);
 }

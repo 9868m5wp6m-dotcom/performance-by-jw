@@ -73,7 +73,7 @@ export function renderAIReport(view, { repo }) {
     </form>
 
     <div class="card form" id="ar-answer">
-      <h2>${icon('upload')} 4. KI-Antwort einfügen</h2>
+      <h2>${icon('upload')} 3. KI-Antwort einfügen</h2>
       <p class="small muted" style="margin:0">Die KI beendet jede Auswertung mit einem Ziele-Block (steht in den Projekt-Anweisungen). Füge hier ihre <strong>komplette Antwort</strong> ein – die App zeigt dir vorher/nachher und ändert erst etwas, wenn du bestätigst.</p>
       ${textarea({ label: 'Antwort der KI', name: 'answer', rows: 5, value: '', optional: false, hint: 'Lange drücken → Einsetzen. Es reicht auch nur der JSON-Block.' })}
       <div class="btn-row"><button class="btn primary grow" type="button" id="ar-check">${icon('check')}Antwort prüfen</button></div>
@@ -81,7 +81,7 @@ export function renderAIReport(view, { repo }) {
     </div>
 
     <form class="card form" id="ar-rem" novalidate>
-      <h2>${icon('bell')} 3. Wöchentliche Erinnerung</h2>
+      <h2>${icon('bell')} 4. Wöchentliche Erinnerung</h2>
       ${checkbox({ label: 'Auf der Startseite erinnern, bis der Bericht erstellt ist', name: 'reminder', checked: s.reminder })}
       <div class="field-row">${select({ label: 'Tag', name: 'weekday', value: String(s.weekday), options: WEEKDAYS.map(([d, l]) => [String(d), l]) })}${input({ label: 'Ab Uhrzeit', name: 'time', type: 'time', value: s.time, required: true })}</div>
       <div class="btn-row"><button class="btn" type="submit">${icon('check')}Speichern</button><button class="btn" type="button" id="ar-ics">${icon('calendar')}In Kalender eintragen</button></div>

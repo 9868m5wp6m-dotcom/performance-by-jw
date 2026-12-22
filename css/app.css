@@ -161,7 +161,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .chips > * { flex: 0 0 auto; white-space: nowrap; }
 .chip { padding: 8px 12px; min-height: 38px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-primary); font-size: 0.86rem; font-weight: 600; cursor: pointer; }
 /* Nachrangige Auswahl (z. B. Zeitraum) unter den Abschnitts-Chips: gleiche Form, weniger Gewicht. */
-.chips.subtle .chip { min-height: 30px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500; background: transparent; color: var(--text-secondary); }
+.chips.subtle .chip { position: relative; min-height: 30px; padding: 5px 10px; font-size: 0.78rem; font-weight: 500; background: transparent; color: var(--text-secondary); }
+/* Optisch klein, aber mit dem Daumen trotzdem sicher zu treffen: unsichtbare Fläche drumherum
+   auf 44 px, wie bei .info-btn. Das Aussehen ändert sich dadurch nicht. */
+.chips.subtle .chip::after { content: ""; position: absolute; inset: -7px -4px; }
 .chips.subtle .chip[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-strong); }
 
@@ -629,6 +632,8 @@ section[id] { scroll-margin-top:12px; }
 /* ---------- v2.19: Home goal card, dismissable notices, colours ---------- */
 .banner-strip.notice { position: relative; padding-right: 40px; touch-action: pan-y; }
 .notice-x { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: var(--text-secondary); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+/* Gleiche Vergrößerung der Tippfläche wie bei den nachrangigen Chips. */
+.notice-x::after { content: ""; position: absolute; inset: -6px; }
 .notice-x .ic { width: 16px; height: 16px; }
 .notice-x:active { background: var(--surface-3); }
 .goal-hero { display: grid; gap: 12px; margin:0 0 16px; padding: 16px; border-radius: 18px; color: inherit;

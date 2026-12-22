@@ -45,11 +45,17 @@ export function hrvStatus(measurements, now = new Date()) {
   if (days.length < 14) return { enough: false, days: days.length };
   const vals = days.map((x) => x[1]);
   const base = mean(vals); const s = sd(vals);
-  const last7 = days.filter(([k]) => k > dayKey(addDays(now, -7))).map((x) => x[1]);
+  const last7days = days.filter(([k]) => k > dayKey(addDays(now, -7)));
+  const last7 = last7days.map((x) => x[1]);
   if (last7.length < 3) return { enough: false, days: days.length };
   const roll = mean(last7);
   const swc = 0.5 * s;
-  const cv = (sd(last7) / mean(last7)) * 100;
+  // Der Normalbereich wird bewusst logarithmisch gerechnet (HRV streut nach oben stärker als nach
+  // unten). Die angezeigte Schwankung in Prozent muss dagegen aus den echten Millisekunden kommen:
+  // Aus den logarithmierten Werten käme eine Zahl heraus, die rund viermal zu klein ist, und die
+  // Schwelle von 10 % wäre nie erreichbar.
+  const raw7 = last7days.map((x) => Math.exp(x[1]));
+  const cv = (sd(raw7) / mean(raw7)) * 100;
   const status = roll < base - swc ? 'below' : roll > base + swc ? 'above' : 'normal';
   return { enough: true, days: days.length, rolling: Math.exp(roll), baseline: Math.exp(base), low: Math.exp(base - swc), high: Math.exp(base + swc), cv, status,
     label: { below: 'unter deinem Normalbereich', normal: 'im Normalbereich', above: 'über deinem Normalbereich' }[status] };

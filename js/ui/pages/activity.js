@@ -40,4 +40,7 @@ export function renderActivity(view, { repo, params }) {
       location.hash = back;
     } catch (err) { showError(form, err); }
   });
+  // Siehe planRhythm: Das Korrekturformular darf nicht zurückgesetzt werden, wenn
+  // zwischendurch ein Abruf neue Daten bringt.
+  return { keep: true };
 }

@@ -6,7 +6,13 @@ import { isValidDate, iso } from './dates.js';
 
 export const BACKUP_FORMAT = 'performance-by-jw-backup';
 export const COLLECTIONS = ['measurements', 'swims', 'strength', 'meals', 'wellness', 'races', 'plans', 'goals', 'vbt', 'importQueue', 'externalRecords', 'routines', 'activities', 'supplementIntakes'];
-export const SETTINGS_KEYS = ['profile', 'targets', 'reminders', 'aiConsent', 'recStates', 'chat', 'aiCoach'];
+// Alle Einstellungen, die die App speichert. Diese Liste entscheidet beim Wiederherstellen,
+// was aus der Datei übernommen wird – fehlt ein Schlüssel hier, wird er beim Wiederherstellen
+// GELÖSCHT (replaceAll leert den Speicher zuerst). `tests/settingsKeys.test.mjs` vergleicht die
+// Liste mit allen `saveSetting('…')`-Aufrufen im Quelltext, damit sie nicht wieder auseinanderläuft.
+export const SETTINGS_KEYS = ['profile', 'targets', 'reminders', 'aiConsent', 'recStates', 'chat', 'aiCoach',
+  'aiGoalUpdates', 'cssTest', 'diagnostics', 'exerciseRest', 'healthBuffer', 'healthImport', 'lastExportAt',
+  'manualMaxes', 'qualifications', 'strengthSlots', 'supplementAsk', 'supplementDoses', 'whoopBody'];
 
 const VALIDATORS = {
   measurements: validateMeasurement, swims: validateSwimSession, strength: validateStrengthWorkout, meals: validateMeal,
