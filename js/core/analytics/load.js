@@ -22,7 +22,14 @@ export function dailyLoad(activities, { days = 28, now = new Date() } = {}) {
   return [...map].map(([day, load]) => ({ day, load }));
 }
 
-/** Acute/chronic load, ratio, monotony & strain. */
+/**
+ * Acute/chronic load, ratio, monotony & strain.
+ * Die Schwellen 0,8 / 1,3 / 1,5 sind Faustregeln. Belegt ist nur, dass die Verletzungshäufigkeit im
+ * Bereich 0,8–1,3 am niedrigsten liegt (Qin u. a. 2025, BMC Sports Sci Med Rehabil,
+ * PMID 41029871, doi:10.1186/s13102-025-01332-x). Dieselbe Arbeit und eine Meta-Analyse von 2026
+ * warnen davor, daraus eine Vorhersage abzuleiten – der Zusammenhang ist klein bis mäßig. Die App
+ * nutzt die Werte darum als Hinweis auf einen Sprung in der Belastung, nicht als Risikoaussage.
+ */
 export function loadSummary(activities, now = new Date()) {
   const d28 = dailyLoad(activities, { days: 28, now });
   const last7 = d28.slice(-7).map((x) => x.load);
