@@ -2,6 +2,7 @@
 import { renderHome } from './pages/home.js';
 import { renderTrainingOverview, renderSwimList, renderStrengthList, renderVBT } from './pages/training.js';
 import { renderSwimEditor } from './pages/swimEditor.js';
+import { renderSwimImport } from './pages/swimImport.js';
 import { renderStrengthEditor, renderWorkoutVBT } from './pages/strengthEditor.js';
 import { renderPlanList, renderPlanDetail, renderPlanEditor, renderPlanSession, renderPeriodization, renderPlanTargets } from './pages/plans.js';
 import { renderRaces, renderRaceEditor, renderGoalEditor } from './pages/races.js';
@@ -37,6 +38,7 @@ export const routes = [
   r('/training', 'training', 'Training', renderTrainingOverview),
   r('/training/swim', 'training', 'Schwimmen', renderSwimList),
   r('/training/swim/new', 'training', 'Schwimmeinheit', renderSwimEditor),
+  r('/training/swim/import', 'training', 'Einheit hochladen', renderSwimImport),
   r(`/training/swim/${ID}`, 'training', 'Schwimmeinheit', renderSwimEditor),
   r('/training/strength', 'training', 'Kraft', renderStrengthList),
   r('/live', 'training', 'Live-Training', renderLive),

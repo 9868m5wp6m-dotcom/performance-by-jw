@@ -109,7 +109,7 @@ export function renderSwimList(view, { repo, params }) {
   const items = all.slice(0, limit);
   const moreHref = `#/training/swim?${new URLSearchParams({ ...(showPlanned ? { planned: '1' } : {}), limit: String(limit + LIST_PAGE) })}`;
   view.innerHTML = String(html`
-    ${topbar('Schwimmen', { actions: html`<a class="btn primary small" href="#/training/swim/new${showPlanned ? '?planned=1' : ''}">${icon('plus')}Neu</a>` })}
+    ${topbar('Schwimmen', { actions: html`<a class="btn small" href="#/training/swim/import">${icon('upload')}Hochladen</a><a class="btn primary small" href="#/training/swim/new${showPlanned ? '?planned=1' : ''}">${icon('plus')}Neu</a>` })}
     ${segmented(TRAINING_TABS, '#/training/swim')}
     ${showPlanned ? '' : html`<p class="note" style="margin-top:0">Meter, Sprintmeter und die Wochenziele stehen gesammelt im Reiter <a href="#/training">Woche</a>.</p>
       <div class="card"><h2>Zeit pro Intensität und Woche</h2>${whoopSwims.length ? weeklyBandBars(weeks) : emptyState('Noch keine WHOOP-Schwimmeinheiten. Stell bei WHOOP die Aktivität „Schwimmen“ ein – dann erscheinen sie hier automatisch.')}

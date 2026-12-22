@@ -126,6 +126,7 @@ export function openCapture(repo) {
       ${item('#/live?from=home', 'strength', live ? 'Training fortsetzen' : 'Kraft starten', live ? 'läuft gerade' : 'live mitschreiben')}
       ${item('#/training/swim/new?from=home', 'swim', 'Schwimmen', 'Einheit inkl. Starts')}
       ${item('#/training/strength/new?from=home', 'edit', 'Kraft nachtragen')}
+      ${item('#/training/swim/import', 'upload', 'Einheit hochladen', 'Text oder PDF')}
       ${item('#/training/strength/import', 'upload', 'Hevy-Text')}
       ${item('#/training/races/new?from=home', 'trophy', 'Wettkampfzeit')}
       <!-- Ohne Protokoll weiß der Test-Editor nicht, was er öffnen soll, und schickt einen
