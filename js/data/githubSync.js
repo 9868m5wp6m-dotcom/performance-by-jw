@@ -25,7 +25,18 @@ export function setToken(value) {
   if (!/^(github_pat_|ghp_)[A-Za-z0-9_]{20,}$/.test(t)) throw new Error('Das sieht nicht wie ein GitHub-Zugangsschlüssel aus (beginnt mit „github_pat_“).');
   return save({ token: t, fingerprint: null, lastError: null });
 }
-export function disconnect() { const { owner, repo } = githubState(); localStorage.setItem(KEY, JSON.stringify({ owner, repo })); }
+export function disconnect() { const { owner, repo, healthKey } = githubState(); localStorage.setItem(KEY, JSON.stringify({ owner, repo, healthKey })); }
+
+// Schlüssel für den Apple-Health-Weg über den Worker. Er liegt – wie der GitHub-Token – NUR in
+// localStorage auf diesem Gerät, nie in Einstellungen, Sicherungen oder Exporten. Derselbe Wert
+// ist bei Cloudflare unter HEALTH_KEY hinterlegt; nur damit nimmt der Worker eine Datei an.
+export const healthKey = () => githubState().healthKey || '';
+export function newHealthKey() { return Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 28); }
+export function setHealthKey(value) {
+  const k = String(value || '').trim();
+  if (k.length < 16) throw new Error('Mindestens 16 Zeichen.');
+  return save({ healthKey: k });
+}
 
 async function gh(path, { method = 'GET', body } = {}) {
   const { owner, repo, token } = githubState();

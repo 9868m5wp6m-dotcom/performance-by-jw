@@ -5,8 +5,8 @@ import { fmt } from '../../core/util.js';
 import { iso, formatDateTime, formatDate, fromDayKey } from '../../core/dates.js';
 import { parseHealthExport, planHealthImport, mergeWithBuffer } from '../../core/import/health.js';
 import { demoBanner, backTo } from './shared.js';
-import { githubState, isConfigured as githubReady, repoName, INBOX_HEALTH } from '../../data/githubSync.js';
-import { autoHealthInbox } from '../../data/healthInbox.js';
+import { githubState, isConfigured as githubReady, repoName, INBOX_HEALTH, healthKey, newHealthKey, setHealthKey } from '../../data/githubSync.js';
+import { autoHealthInbox, healthUploadUrl, testHealthUpload } from '../../data/healthInbox.js';
 
 export const EXAMPLE = 'Nahrungsenergie;2026-12-12T12:30:00+01:00;640;kcal\nProtein;2026-12-12T12:30:00+01:00;42,5;g\nGewicht;2026-12-12T07:10:00+01:00;78,4;kg';
 
@@ -29,8 +29,10 @@ export function renderHealth(view, { repo, params, rerender }) {
   const last = repo.setting('healthImport');
   const gh = githubState();
   const ghOk = githubReady();
-  const [owner, repoN] = (repoName() || 'NAME/REPOSITORY').split('/');
-  const putUrl = `https://api.github.com/repos/${owner}/${repoN}/contents/${INBOX_HEALTH}/`;
+  // Der Schlüssel entsteht beim ersten Öffnen und bleibt nur auf diesem Gerät.
+  if (!healthKey()) setHealthKey(newHealthKey());
+  const upKey = healthKey();
+  const upUrl = healthUploadUrl();
   view.innerHTML = String(html`
     ${topbar('Apple Health', { back: backTo(params, '#/profile') })}
     ${demoBanner(repo)}
@@ -73,15 +75,26 @@ export function renderHealth(view, { repo, params, rerender }) {
         <li>Testen: Kurzbefehl antippen, dann hier ins Feld lange tippen → <strong>„Einsetzen“</strong>.</li>
       </ol>
       <h3>Automatisch hochladen (statt Einfügen)</h3>
-      <p class="small muted">Dafür braucht der Kurzbefehl einen <strong>eigenen</strong> GitHub-Schlüssel: github.com → Settings → Developer settings → Fine-grained tokens → Generate new token · Repository access: <strong>nur ${repoName() || 'dein Daten-Repository'}</strong> · Permissions: <strong>Contents: Read and write</strong> · Ablauf z. B. 1 Jahr. Den Schlüssel nur im Kurzbefehl eintragen – nirgends sonst, nie in einen Chat.</p>
+      <p class="small muted">Der Kurzbefehl schickt die Zeilen nur noch als Text an deinen Cloudflare-Worker – Dateiname, Kodierung und GitHub erledigt der Worker. Drei Schritte am Kurzbefehl, dafür einmalig drei Secrets bei Cloudflare.</p>
+      <h4 class="small">Einmalig bei Cloudflare</h4>
       <ol class="steps small">
-        <li>Am Ende des Kurzbefehls (statt oder nach „In Zwischenablage kopieren“): <strong>„Text kombinieren“</strong> → Variable <strong>Daten</strong>, Trennzeichen <strong>Neue Zeile</strong>.</li>
-        <li><strong>„Base64-Kodierung“</strong> → Modus <strong>Kodieren</strong>, Zeilenumbrüche <strong>Keine</strong>.</li>
-        <li><strong>„Datum formatieren“</strong> → Aktuelles Datum, Format <strong>Eigenes</strong>: <code>yyyy-MM-dd_HH-mm-ss</code></li>
-        <li><strong>„Inhalte von URL abrufen“</strong> mit der URL<br><code style="word-break:break-all">${putUrl}</code> + blaues Feld <strong>Formatiertes Datum</strong> + <code>.txt</code><br>
-          Methode <strong>PUT</strong> · Header <code>Authorization</code> = <code>Bearer </code> + dein Schlüssel · Header <code>Accept</code> = <code>application/vnd.github+json</code> · Haupttext <strong>JSON</strong>: <code>message</code> (Text) = <code>Apple Health</code>, <code>content</code> (Text) = blaues Feld <strong>Base64-kodiert</strong>.</li>
-        <li>Testen: Kurzbefehl ausführen, dann hier <strong>„Jetzt nachsehen“</strong> tippen.</li>
+        <li>Worker-Code kopieren <button class="btn small" id="ah-code" type="button">${icon('copy')}Code kopieren</button> – bei Cloudflare deinen Worker (der von WHOOP) öffnen → <strong>Edit code</strong> → alles ersetzen → <strong>Deploy</strong>. WHOOP und Hevy laufen unverändert weiter.</li>
+        <li>Einen GitHub-Token nur für dieses Repository anlegen: github.com → Settings → Developer settings → Fine-grained tokens → Generate new token · Repository access: <strong>nur ${repoName() || 'dein Daten-Repository'}</strong> · Permissions: <strong>Contents: Read and write</strong> · Ablauf z. B. 1 Jahr. Den Token nur bei Cloudflare eintragen – nie in einen Chat.</li>
+        <li>Bei Cloudflare → Settings → Variables and Secrets → <strong>Add</strong>, Typ <strong>Secret</strong>, dreimal, danach <strong>Deploy</strong>:<br>
+          <code>HEALTH_KEY</code> = dein Schlüssel von unten · <code>DATA_REPO</code> = <code>${repoName() || 'name/dein-daten-repository'}</code> · <code>DATA_REPO_TOKEN</code> = der GitHub-Token</li>
+        <li>Hier <button class="btn small" id="ah-test" type="button">Verbindung testen</button></li>
       </ol>
+      <div class="field"><label for="ah-key">Dein Schlüssel (für <code>HEALTH_KEY</code>)</label><div class="row" style="gap:8px"><input class="input" id="ah-key" value="${upKey}" readonly><button class="btn" id="ah-keycopy" type="button">${icon('copy')}Kopieren</button></div>
+        <div class="hint">Zufällig erzeugt und nur auf diesem Gerät gespeichert – nicht in Sicherungen, nicht in Exporten. Er erlaubt ausschließlich das Ablegen einer Datei in <code>${INBOX_HEALTH}</code>. Auf einem zweiten Gerät denselben Schlüssel eintragen: <button class="linkish" id="ah-keyedit" type="button">Schlüssel ändern</button></div></div>
+      <h4 class="small">Am Ende des Kurzbefehls</h4>
+      <ol class="steps small">
+        <li><strong>„Text kombinieren“</strong> → Variable <strong>Daten</strong>, Trennzeichen <strong>Neue Zeile</strong>.</li>
+        <li><strong>„Inhalte von URL abrufen“</strong> mit der Adresse<br>
+          ${upUrl ? html`<code style="word-break:break-all">${upUrl}</code> <button class="btn small" id="ah-urlcopy" type="button">${icon('copy')}Kopieren</button>` : html`<em>– zuerst unter <a href="#/profile/whoop">Profil → WHOOP</a> die Worker-Adresse eintragen</em>`}<br>
+          Methode <strong>POST</strong> · Header <code>X-Health-Key</code> = dein Schlüssel von oben · Haupttext <strong>Datei</strong> → Variable <strong>Kombinierter Text</strong>.</li>
+        <li>Testen: Kurzbefehl ausführen. Er zeigt <em>„Gespeichert: … Zeilen.“</em> – dann hier oben <strong>„Jetzt nachsehen“</strong> tippen.</li>
+      </ol>
+      <p class="note small">Kein Datumsformat, kein Base64, kein „sha“ mehr: der Worker vergibt den Dateinamen selbst. Schlägt etwas fehl, antwortet er im Klartext, was fehlt.</p>
       <p class="small"><strong>Automatisch jeden Abend:</strong> Kurzbefehle → <strong>Automation</strong> → <strong>+</strong> → <strong>Tageszeit</strong> (z. B. 21:30, täglich) → <strong>Sofort ausführen</strong> → Kurzbefehl „PBJW Health“. Mit dem Hochladen oben kommt alles von selbst; sonst in der App ins Feld lange tippen → „Einsetzen“.</p>
       <details><summary>So sieht der Text aus, den der Kurzbefehl erzeugt</summary><pre class="small" style="white-space:pre-wrap">${EXAMPLE}</pre>
         <p class="note">Deutsche oder englische Typnamen, Komma oder Punkt, „kcal“/„kJ“/„g“/„kg“ und deutsche Datumsangaben werden erkannt. Andere Werte (Schritte, aktive Energie …) werden ignoriert.</p></details>
@@ -118,4 +131,30 @@ export function renderHealth(view, { repo, params, rerender }) {
     rerender();
   });
   view.querySelector('#ah-file').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) run(() => readFile(f)); });
+
+  // --- Automatisch hochladen: Worker-Code, Schlüssel, Adresse, Test ---
+  const copy = async (text, done) => {
+    try { await navigator.clipboard.writeText(text); toast(done); }
+    catch { toast('Kopieren nicht erlaubt – bitte das Feld lange antippen und „Kopieren“ wählen.', { error: true, ms: 6000 }); }
+  };
+  let workerCode = null;
+  fetch('whoop/worker.js').then((r) => (r.ok ? r.text() : null)).then((t) => { workerCode = t; }).catch(() => {});
+  view.querySelector('#ah-code')?.addEventListener('click', () => {
+    if (!workerCode) { toast('Code wird noch geladen, bitte gleich nochmal tippen.'); return; }
+    copy(workerCode, 'Worker-Code kopiert.');
+  });
+  view.querySelector('#ah-keycopy')?.addEventListener('click', () => copy(healthKey(), 'Schlüssel kopiert.'));
+  view.querySelector('#ah-urlcopy')?.addEventListener('click', () => copy(healthUploadUrl(), 'Adresse kopiert.'));
+  view.querySelector('#ah-keyedit')?.addEventListener('click', () => {
+    const v = prompt('Schlüssel (mind. 16 Zeichen), z. B. vom anderen Gerät:', healthKey());
+    if (v === null) return;
+    try { setHealthKey(v); toast('Schlüssel gespeichert. Bei Cloudflare HEALTH_KEY auf denselben Wert setzen.', { ms: 7000 }); rerender(); }
+    catch (err) { toast(err.message, { error: true }); }
+  });
+  view.querySelector('#ah-test')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await testHealthUpload(); toast('Der Worker ist bereit für Apple Health.', { ms: 5000 }); }
+    catch (err) { toast(err.message, { error: true, ms: 9000 }); }
+    finally { e.currentTarget.disabled = false; }
+  });
 }

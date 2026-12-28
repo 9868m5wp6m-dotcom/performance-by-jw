@@ -11,6 +11,14 @@
 //   HEVY_API_KEY – dein API-Schlüssel von hevy.com → Settings → Developer
 //   HEVY_APP_KEY – der App-Schlüssel, den die App unter Profil → Hevy anzeigt
 // Der Hevy-Schlüssel bleibt nur hier im Worker. Ohne passenden App-Schlüssel liefert der Worker nichts.
+//
+// Optional Apple Health: damit der iOS-Kurzbefehl die Werte nur als Text abschicken muss und sich
+// NICHT um Dateinamen, Base64 und GitHub-„sha“ kümmern muss, legt dieser Worker die Datei selbst ab.
+// Dafür drei Secrets anlegen:
+//   HEALTH_KEY       – der Schlüssel, den die App unter Erholung → Apple Health anzeigt
+//   DATA_REPO        – dein privates Daten-Repository, z. B. name/performance-daten
+//   DATA_REPO_TOKEN  – ein GitHub-Token NUR für dieses Repository (Contents: Read and write)
+// Der Worker schreibt ausschließlich nach eingang/health/ und liest dort nichts.
 
 const CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
 const APP_ORIGIN = 'https://9868m5wp6m-dotcom.github.io';
@@ -94,6 +102,61 @@ function sameKey(a, b) {
   return diff === 0;
 }
 
+// ---------- Apple Health ----------
+// Der Kurzbefehl schickt die Zeilen als reinen Text; Name, Kodierung und GitHub macht der Worker.
+const HEALTH_MAX_BYTES = 64 * 1024;
+const HEALTH_PATH = 'eingang/health';
+
+/** Dateiname nach UTC-Zeit, damit die App die älteste Datei zuerst übernimmt (sie sortiert nach Namen). */
+export function healthFileName(date, suffix) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${p(date.getUTCMonth() + 1)}-${p(date.getUTCDate())}`
+    + `_${p(date.getUTCHours())}-${p(date.getUTCMinutes())}-${p(date.getUTCSeconds())}`
+    + `_${suffix}.txt`;
+}
+
+/** Base64 über UTF-8: btoa allein verschluckt Umlaute wie in „Molybdän“. */
+export function toBase64(value) {
+  let bin = '';
+  for (const b of new TextEncoder().encode(value)) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function plain(body, status = 200) {
+  return new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+}
+
+async function health(request, env) {
+  const key = (env.HEALTH_KEY || '').trim();
+  const repo = (env.DATA_REPO || '').trim();
+  const token = (env.DATA_REPO_TOKEN || '').trim();
+  if (!key || !repo || !token) return plain('Im Worker fehlt HEALTH_KEY, DATA_REPO oder DATA_REPO_TOKEN.', 501);
+  if (key.length < 16 || !sameKey(request.headers.get('X-Health-Key') || '', key)) return plain('Schlüssel stimmt nicht.', 401);
+  if (!/^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(repo)) return plain('DATA_REPO muss „name/repository“ sein.', 500);
+  const body = await request.text();
+  if (body.length > HEALTH_MAX_BYTES) return plain('Zu viele Daten auf einmal. Im Kurzbefehl weniger Tage wählen.', 413);
+  const lines = body.split('\n').filter((l) => l.trim()).length;
+  if (!lines) return plain('Kein Text angekommen. Im Kurzbefehl prüfen, ob „Text kombinieren“ den Haupttext füllt.', 400);
+  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(2)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const name = healthFileName(new Date(), suffix);
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${HEALTH_PATH}/${name}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      Accept: 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'performance-by-jw',
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ message: 'Apple Health', content: toBase64(body) })
+  });
+  // Inhalt der Antwort absichtlich nicht weitergeben: er kann den Repository-Namen enthalten.
+  if (res.status === 401 || res.status === 403) return plain('GitHub lehnt den Token ab. Läuft er noch? Hat er „Contents: Read and write“?', 502);
+  if (res.status === 404) return plain('Repository oder Ordner eingang/health nicht gefunden.', 502);
+  if (!res.ok) return plain(`GitHub meldet Fehler ${res.status}.`, 502);
+  return plain(`Gespeichert: ${lines} Zeilen.`);
+}
+
 async function hevy(request, url, env) {
   const path = url.pathname.slice('/hevy'.length);
   if (!HEVY_PATHS.test(path)) return reply({ error: 'not_allowed' }, 404);
@@ -108,6 +171,10 @@ async function hevy(request, url, env) {
 
 export default {
   async fetch(request, env) {
+    const path = new URL(request.url).pathname;
+    // Ein iOS-Kurzbefehl schickt keinen Origin-Header. Dieser eine Weg ist deshalb nur durch
+    // HEALTH_KEY geschützt und kann ausschließlich nach eingang/health/ schreiben.
+    if (request.method === 'POST' && path === '/health') return health(request, env);
     if (request.headers.get('Origin') !== APP_ORIGIN) return new Response('Forbidden', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url);
@@ -115,7 +182,7 @@ export default {
     if (request.method === 'GET' && url.pathname === '/ping') {
       const secret = (env.WHOOP_CLIENT_SECRET || '').trim();
       // Nur ob ein Secret da ist und ob es nach Platzhalter-Punkten aussieht - weder Inhalt noch Laenge.
-      return reply({ ok: true, version: 4, hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
+      return reply({ ok: true, version: 5, health: Boolean((env.HEALTH_KEY || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
     }
     if (request.method === 'GET' && url.pathname.startsWith('/hevy/')) return hevy(request, url, env);
     if (request.method === 'GET') return api(request, url);
