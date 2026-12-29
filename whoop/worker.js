@@ -138,17 +138,57 @@ function plain(body, status = 200) {
   });
 }
 
-async function health(request, env) {
-  const key = (env.HEALTH_KEY || '').trim();
-  const repo = (env.DATA_REPO || '').trim();
-  const token = (env.DATA_REPO_TOKEN || '').trim();
-  if (!key || !repo || !token) return plain('Im Worker fehlt HEALTH_KEY, DATA_REPO oder DATA_REPO_TOKEN.', 501);
-  if (key.length < 16 || !sameKey(request.headers.get('X-Health-Key') || '', key)) return plain('Schlüssel stimmt nicht.', 401);
-  if (!/^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(repo)) return plain('DATA_REPO muss „name/repository“ sein.', 500);
-  const body = await request.text();
-  if (body.length > HEALTH_MAX_BYTES) return plain('Zu viele Daten auf einmal. Im Kurzbefehl weniger Tage wählen.', 413);
-  const lines = body.split('\n').filter((l) => l.trim()).length;
-  if (!lines) return plain('Kein Text angekommen. Im Kurzbefehl prüfen, ob „Text kombinieren“ den Haupttext füllt.', 400);
+const HEALTH_JSON_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Apple-Kennung → Bezeichnung, die der Parser der App schon kennt (er liest deutsche und englische
+ * Namen). Bewusst eng gefasst: „BodyMassIndex“ darf nicht durchrutschen, weil der Parser „body mass“
+ * als Gewicht liest und der BMI dann als Kilogramm ankäme.
+ */
+export function healthLabel(identifier) {
+  const id = String(identifier || '');
+  const q = id.replace(/^HKQuantityTypeIdentifier/, '');
+  if (q === id || !q) return null;
+  if (q === 'BodyMass') return 'Body Mass';
+  if (q === 'StepCount') return 'Step Count';
+  if (!q.startsWith('Dietary')) return null;
+  const rest = q.slice(7);
+  // „EnergyConsumed“ → „Energy Consumed“, „VitaminB12“ → „Vitamin B12“
+  return rest ? rest.replace(/([a-z])([A-Z])/g, '$1 $2').trim() : null;
+}
+
+/** Tag in der Zeitzone des Nutzers, als JJJJ-MM-TT. Ein Abendessen um 23:30 Uhr gehört sonst auf den Vortag. */
+export function localDay(date, zone) {
+  try {
+    const out = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+    return /^\d{4}-\d{2}-\d{2}$/.test(out) ? out : null;
+  } catch { return null; }
+}
+
+/** JSON einer Health-Export-App → „Bezeichnung;Tag;Wert;Einheit“, also genau das Format, das die App schon einliest. */
+export function healthLines(payload, zone = 'Europe/Berlin') {
+  const data = payload && typeof payload === 'object' ? payload.data : null;
+  if (!data || typeof data !== 'object') return [];
+  const lines = [];
+  for (const [identifier, samples] of Object.entries(data)) {
+    const label = healthLabel(identifier);
+    if (!label || !Array.isArray(samples)) continue;
+    for (const sample of samples) {
+      if (!sample || typeof sample !== 'object') continue;
+      const value = Number(sample.value);
+      if (!Number.isFinite(value)) continue;
+      const when = new Date(sample.startDate || sample.endDate || '');
+      if (Number.isNaN(when.getTime())) continue;
+      const day = localDay(when, zone);
+      if (!day) continue;
+      lines.push(`${label};${day};${value};${String(sample.unit || '').trim()}`);
+    }
+  }
+  return lines;
+}
+
+/** Legt den Text als neue Datei in eingang/health/ ab. Gemeinsam genutzt von /health und /health/json. */
+async function putHealthFile(repo, token, text) {
   const suffix = Array.from(crypto.getRandomValues(new Uint8Array(2)), (b) => b.toString(16).padStart(2, '0')).join('');
   const name = healthFileName(new Date(), suffix);
   const res = await fetch(`https://api.github.com/repos/${repo}/contents/${HEALTH_PATH}/${name}`, {
@@ -160,12 +200,53 @@ async function health(request, env) {
       'User-Agent': 'performance-by-jw',
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ message: 'Apple Health', content: toBase64(body) })
+    body: JSON.stringify({ message: 'Apple Health', content: toBase64(text) })
   });
   // Inhalt der Antwort absichtlich nicht weitergeben: er kann den Repository-Namen enthalten.
   if (res.status === 401 || res.status === 403) return plain('GitHub lehnt den Token ab. Läuft er noch? Hat er „Contents: Read and write“?', 502);
   if (res.status === 404) return plain('Repository oder Ordner eingang/health nicht gefunden.', 502);
   if (!res.ok) return plain(`GitHub meldet Fehler ${res.status}.`, 502);
+  return null;
+}
+
+/**
+ * Nimmt das JSON einer Health-Export-App entgegen (POST, Kopfzeile X-Health-Key oder Authorization:
+ * Bearer). Diese Apps schicken die Daten von selbst im Hintergrund, es ist also kein Kurzbefehl nötig.
+ */
+async function healthJson(request, env) {
+  const key = (env.HEALTH_KEY || '').trim();
+  const repo = (env.DATA_REPO || '').trim();
+  const token = (env.DATA_REPO_TOKEN || '').trim();
+  if (!key || !repo || !token) return plain('Im Worker fehlt HEALTH_KEY, DATA_REPO oder DATA_REPO_TOKEN.', 501);
+  const sent = (request.headers.get('X-Health-Key') || (request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '')).trim();
+  if (key.length < 16 || !sameKey(sent, key)) return plain('Schlüssel stimmt nicht.', 401);
+  if (!/^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(repo)) return plain('DATA_REPO muss „name/repository“ sein.', 500);
+  const raw = await request.text();
+  if (raw.length > HEALTH_JSON_MAX_BYTES) return plain('Zu viele Daten auf einmal. In der App einen kürzeren Zeitraum wählen.', 413);
+  let payload;
+  try { payload = JSON.parse(raw); } catch { return plain('Das ist kein gültiges JSON.', 400); }
+  const lines = healthLines(payload, (env.HEALTH_ZONE || '').trim() || 'Europe/Berlin');
+  // Kein Fehler, wenn nichts Verwertbares dabei war: Die App schickt alle 15 Minuten, und die meisten
+  // Sendungen enthalten keine neuen Ernährungswerte. Ein Fehler ließe sie unnötig wiederholen.
+  if (!lines.length) return reply({ ok: true, count: 0 });
+  const failed = await putHealthFile(repo, token, `${lines.join('\n')}\n`);
+  if (failed) return failed;
+  return reply({ ok: true, count: lines.length });
+}
+
+async function health(request, env) {
+  const key = (env.HEALTH_KEY || '').trim();
+  const repo = (env.DATA_REPO || '').trim();
+  const token = (env.DATA_REPO_TOKEN || '').trim();
+  if (!key || !repo || !token) return plain('Im Worker fehlt HEALTH_KEY, DATA_REPO oder DATA_REPO_TOKEN.', 501);
+  if (key.length < 16 || !sameKey(request.headers.get('X-Health-Key') || '', key)) return plain('Schlüssel stimmt nicht.', 401);
+  if (!/^[\w.-]{1,39}\/[\w.-]{1,100}$/.test(repo)) return plain('DATA_REPO muss „name/repository“ sein.', 500);
+  const body = await request.text();
+  if (body.length > HEALTH_MAX_BYTES) return plain('Zu viele Daten auf einmal. Im Kurzbefehl weniger Tage wählen.', 413);
+  const lines = body.split('\n').filter((l) => l.trim()).length;
+  if (!lines) return plain('Kein Text angekommen. Im Kurzbefehl prüfen, ob „Text kombinieren“ den Haupttext füllt.', 400);
+  const failed = await putHealthFile(repo, token, body);
+  if (failed) return failed;
   return plain(`Gespeichert: ${lines} Zeilen.`);
 }
 
@@ -282,6 +363,9 @@ export default {
     // Ein iOS-Kurzbefehl schickt keinen Origin-Header. Dieser eine Weg ist deshalb nur durch
     // HEALTH_KEY geschützt und kann ausschließlich nach eingang/health/ schreiben.
     if (request.method === 'POST' && path === '/health') return health(request, env);
+    // Health-Export-Apps schicken JSON von selbst im Hintergrund. /api/health-data ist deren
+    // Standardpfad – so muss in der App kein Pfad geändert werden.
+    if (request.method === 'POST' && (path === '/health/json' || path === '/api/health-data')) return healthJson(request, env);
     // Zum Ausprobieren: klopft sofort bei allen angemeldeten Geräten an, unabhängig von der Uhrzeit.
     // Derselbe Schlüssel wie bei Apple Health, damit kein zweiter nötig ist.
     if (request.method === 'POST' && path === '/push/test') {
@@ -300,7 +384,7 @@ export default {
     if (request.method === 'GET' && url.pathname === '/ping') {
       const secret = (env.WHOOP_CLIENT_SECRET || '').trim();
       // Nur ob ein Secret da ist und ob es nach Platzhalter-Punkten aussieht - weder Inhalt noch Laenge.
-      return reply({ ok: true, version: 6, health: Boolean((env.HEALTH_KEY || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), push: Boolean((env.VAPID_PRIVATE_JWK || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
+      return reply({ ok: true, version: 7, health: Boolean((env.HEALTH_KEY || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), push: Boolean((env.VAPID_PRIVATE_JWK || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
     }
     if (request.method === 'GET' && url.pathname.startsWith('/hevy/')) return hevy(request, url, env);
     if (request.method === 'GET') return api(request, url);
