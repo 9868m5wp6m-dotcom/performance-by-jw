@@ -5,6 +5,8 @@ import { input, select, checkbox, formValues, showError, readNumber } from '../f
 import { fmt, groupBy } from '../../core/util.js';
 import { formatDate, formatDateTime, iso, dayKey, toDate } from '../../core/dates.js';
 import { MEASUREMENT_KINDS, ORIGIN_LABELS, DATA_SCHEMA_VERSION, defaultReminders } from '../../core/model.js';
+import { WEEKDAYS, MAX_CUSTOM, cleanCustomReminder, cleanCustomList } from '../../core/reminders.js';
+import { pushSupported, isStandalone, permissionState, pushState, enablePush, disablePush, syncSchedule, showTestNotification, ensureKeys, publicKey, privateKeyText, setPublicKey, testPushFromWorker } from '../../data/push.js';
 import { csvTables, COLLECTIONS } from '../../core/backup.js';
 import { parseWhoopCSV, parseMeasurementCSV, parseHevyCSV } from '../../core/import/providers.js';
 import { dataQuality, QUALITY_LABELS, coachContext, buildModelRequest } from '../../core/analytics/coach.js';
@@ -16,7 +18,7 @@ import { isConnected, whoopState } from '../../data/whoop.js';
 import { hevyState, isConfigured as hevyConfigured } from '../../data/hevy.js';
 import { githubState, isConfigured as githubConfigured } from '../../data/githubSync.js';
 
-export const APP_VERSION = '2.38.0';
+export const APP_VERSION = '2.39.0';
 const COLLECTION_LABELS = { measurements: 'Messwerte', swims: 'Schwimmeinheiten', strength: 'Kraftworkouts', meals: 'Mahlzeiten', wellness: 'Check-ins', races: 'Wettkampfergebnisse', plans: 'Trainingspläne', goals: 'Wettkampfziele', vbt: 'VBT-Messungen', importQueue: 'Import-Warteschlange', externalRecords: 'Importprotokoll', routines: 'Gym-Routinen', activities: 'WHOOP-Workouts' };
 
 export function renderProfile(view, { repo }) {
@@ -97,33 +99,197 @@ export function renderProfileEdit(view, { repo }) {
   return { keep: true };
 }
 
-export function renderReminders(view, { repo }) {
+export function renderReminders(view, { repo, rerender }) {
   const r = repo.reminders();
-  const days = [[1, 'Mo'], [2, 'Di'], [3, 'Mi'], [4, 'Do'], [5, 'Fr'], [6, 'Sa'], [0, 'So']];
+  const custom = cleanCustomList(r.custom);
+  const days = WEEKDAYS;
+  const p = pushState();
+  const perm = permissionState();
+  const canPush = pushSupported() && isStandalone();
+  const pushOn = Boolean(p.enabledAt) && perm === 'granted';
+  const dayList = (wd) => (wd.length ? days.filter(([d]) => wd.includes(d)).map(([, l]) => l).join(', ') : 'täglich');
   view.innerHTML = String(html`
     ${topbar('Erinnerungen', { back: '#/profile' })}
-    <div class="banner-strip warn">${icon('info')}<div class="grow small">Erinnerungen erscheinen <strong>beim Öffnen der App</strong> auf der Startseite. Echte Push-Benachrichtigungen im Hintergrund bräuchten einen Push-Server – das ist in dieser kostenlosen, lokalen Version bewusst nicht enthalten.</div></div>
+
+    <section class="section"><div class="card-head"><h2>${icon('bell')} Mitteilungen</h2>${pushOn ? html`<span class="badge good">an</span>` : html`<span class="badge">aus</span>`}</div>
+      ${!pushSupported() ? html`<p class="small">Dieser Browser kann keine Mitteilungen.</p>`
+        : !isStandalone() ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">Mitteilungen gehen auf dem iPhone nur, wenn die App auf dem <strong>Home-Bildschirm</strong> liegt. In Safari: Teilen → „Zum Home-Bildschirm“, dann die App von dort öffnen und hier wiederkommen.</div></div>`
+        : html`<p class="small muted">Erinnerungen kommen dann auch auf den Sperrbildschirm, wenn die App geschlossen ist. Der Text bleibt dabei auf dem Gerät – nach draußen geht nur, zu welcher Minute etwas ansteht.</p>
+          ${perm === 'denied' ? html`<div class="banner-strip warn">${icon('alert')}<div class="grow small">Mitteilungen sind für diese App abgelehnt. iPhone-Einstellungen → Mitteilungen → Performance JW → erlauben, dann hier wieder einschalten.</div></div>` : ''}
+          <div class="btn-row">
+            ${pushOn ? html`<button class="btn" id="p-off" type="button">Ausschalten</button>` : html`<button class="btn primary grow" id="p-on" type="button">${icon('bell')}Mitteilungen einschalten</button>`}
+            ${perm === 'granted' ? html`<button class="btn" id="p-demo" type="button">Beispiel zeigen</button>` : ''}
+          </div>
+          ${pushOn ? html`<p class="small">Angemeldet seit ${formatDateTime(p.enabledAt)} · ${fmt(p.timeCount || 0)} Uhrzeit(en) hinterlegt</p>` : ''}
+          ${p.lastError ? html`<p class="note">${p.lastError}</p>` : ''}
+          <details><summary class="small">Einmalig einrichten (Cloudflare)</summary>
+            <p class="small muted">Damit dich eine Mitteilung auch bei geschlossener App erreicht, muss jemand zur richtigen Minute anklopfen. Das macht dein Cloudflare-Worker – kostenlos.</p>
+            <ol class="steps small">
+              <li>Worker-Code auf den neuesten Stand bringen (Profil → Apple Health → „Code kopieren“), bei Cloudflare einfügen und <strong>Deploy</strong>.</li>
+              <li>Bei Cloudflare → Settings → Variables and Secrets → <strong>Add</strong>, Typ <strong>Secret</strong>, Name <code>VAPID_PRIVATE_JWK</code>, Wert = der Schlüssel unten → <strong>Deploy</strong>.</li>
+              <li>Bei Cloudflare → Settings → <strong>Trigger Events</strong> → Cron Triggers → <strong>Add</strong> → <code>* * * * *</code> (jede Minute) → Deploy.</li>
+              <li>Hier <button class="btn small" id="p-test" type="button">Echte Mitteilung testen</button></li>
+            </ol>
+            <div class="field"><label for="p-priv">Privater Schlüssel (für <code>VAPID_PRIVATE_JWK</code>)</label>
+              <div class="row" style="gap:8px"><input class="input" id="p-priv" value="${privateKeyText() ? '••••••••  (zum Kopieren antippen)' : '– wird beim Einschalten erzeugt –'}" readonly><button class="btn" id="p-privcopy" type="button">${icon('copy')}Kopieren</button></div>
+              <div class="hint">Wird auf diesem Gerät erzeugt und bleibt nur hier – nicht in Sicherungen, nicht in Exporten. Nur bei Cloudflare eintragen, nie in einen Chat.</div></div>
+            <div class="field"><label for="p-pub">Öffentlicher Schlüssel</label>
+              <div class="row" style="gap:8px"><input class="input" id="p-pub" value="${publicKey()}" readonly><button class="btn" id="p-pubcopy" type="button">${icon('copy')}Kopieren</button></div>
+              <div class="hint">Darf überall stehen. Auf einem zweiten Gerät denselben eintragen, sonst nimmt der Worker dessen Anmeldung nicht an: <button class="linkish" id="p-pubedit" type="button">eintragen</button></div></div>
+          </details>`}
+    </section>
+
+    <section class="section"><div class="card-head"><h2>Eigene Erinnerungen</h2><span class="badge">${fmt(custom.length)}</span></div>
+      <p class="small muted">Beliebig viele, mit eigenem Text, Uhrzeit und Wochentagen. Ohne ausgewählten Tag kommt sie täglich.</p>
+      ${custom.length ? html`<div class="list">${custom.map((c) => html`<div class="list-row">
+          <div class="grow"><div>${c.enabled ? '' : '⏸ '}${c.text}</div><div class="muted small">${c.time} · ${dayList(c.weekdays)}${c.enabled ? '' : ' · pausiert'}</div></div>
+          <button class="btn small" data-toggle="${c.id}" type="button">${c.enabled ? 'Pause' : 'An'}</button>
+          <button class="btn small" data-edit="${c.id}" type="button">${icon('edit')}</button>
+          <button class="btn small" data-del="${c.id}" type="button">${icon('trash')}</button>
+        </div>`)}</div>` : emptyState('Noch keine eigene Erinnerung.')}
+      ${custom.length >= MAX_CUSTOM ? html`<p class="note">Mehr als ${fmt(MAX_CUSTOM)} Erinnerungen gehen nicht.</p>` : html`<div class="btn-row"><button class="btn primary grow" id="c-add" type="button">${icon('plus')}Erinnerung hinzufügen</button></div>`}
+    </section>
+
     <form class="card form" id="r-form">
-      <h2>Täglicher Check-in</h2>
+      <h2>Feste Erinnerungen</h2>
+      <h3 class="small">Täglicher Check-in</h3>
       ${checkbox({ label: 'Erinnern', name: 'ciOn', checked: r.dailyCheckIn.enabled })}
-      ${input({ label: 'Ab Uhrzeit', name: 'ciTime', type: 'time', value: r.dailyCheckIn.time, required: true })}
+      ${input({ label: 'Uhrzeit', name: 'ciTime', type: 'time', value: r.dailyCheckIn.time, required: true })}
       <div class="divider"></div>
-      <h2>Schwimmtraining dokumentieren</h2>
+      <h3 class="small">Schwimmtraining dokumentieren</h3>
       ${checkbox({ label: 'Erinnern', name: 'swOn', checked: r.swimDocumentation.enabled })}
       <div class="chips" role="group" aria-label="Wochentage">${days.map(([d, l]) => html`<label class="chip"><input type="checkbox" name="wd${d}" ${r.swimDocumentation.weekdays.includes(d) ? html`checked` : ''} style="margin-right:8px">${l}</label>`)}</div>
-      ${input({ label: 'Ab Uhrzeit', name: 'swTime', type: 'time', value: r.swimDocumentation.time, required: true })}
-      <p class="note">Wiegen: Wenn in der laufenden Woche weniger als zwei Gewichtsmessungen vorliegen, erscheint ab Dienstag ein Hinweis.</p>
+      ${input({ label: 'Uhrzeit', name: 'swTime', type: 'time', value: r.swimDocumentation.time, required: true })}
+      <p class="note">Wiegen: Wenn in der laufenden Woche weniger als zwei Gewichtsmessungen vorliegen, erscheint ab Dienstag ein Hinweis in der App.</p>
       <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button><button class="btn" type="button" id="reset">Standard</button></div>
     </form>`);
+
+  // Nach jeder Änderung müssen die Uhrzeiten neu hochgeladen werden, sonst klopft der Worker
+  // zur alten Minute an. Ein Fehler dabei darf das Speichern nicht rückgängig machen.
+  const afterChange = async () => {
+    try { await syncSchedule(repo.reminders()); }
+    catch (e) { toast(`Gespeichert. Die Uhrzeiten konnten noch nicht hochgeladen werden: ${e.message}`, { error: true, ms: 8000 }); }
+  };
+  const saveCustom = async (list) => {
+    await repo.saveSetting('reminders', { ...repo.reminders(), custom: list });
+    await afterChange();
+    rerender();
+  };
+
   const form = view.querySelector('#r-form');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = formValues(form);
-    await repo.saveSetting('reminders', { dailyCheckIn: { enabled: v.ciOn, time: v.ciTime || '08:00' }, swimDocumentation: { enabled: v.swOn, time: v.swTime || '20:00', weekdays: days.map(([d]) => d).filter((d) => v[`wd${d}`]) } });
+    // `custom` wird mitgenommen: sonst wären die eigenen Erinnerungen nach dem Speichern weg.
+    await repo.saveSetting('reminders', {
+      ...repo.reminders(),
+      dailyCheckIn: { enabled: v.ciOn, time: v.ciTime || '08:00' },
+      swimDocumentation: { enabled: v.swOn, time: v.swTime || '20:00', weekdays: days.map(([d]) => d).filter((d) => v[`wd${d}`]) }
+    });
+    await afterChange();
     toast('Erinnerungen gespeichert.');
-    location.hash = '#/profile';
+    rerender();
   });
-  view.querySelector('#reset').addEventListener('click', async () => { await repo.saveSetting('reminders', defaultReminders()); toast('Standard wiederhergestellt.'); location.hash = '#/profile'; });
+  view.querySelector('#reset').addEventListener('click', async () => {
+    if (!await confirmDialog({ title: 'Standard wiederherstellen?', body: 'Die beiden festen Erinnerungen werden zurückgesetzt. Deine eigenen bleiben erhalten.', confirmLabel: 'Zurücksetzen' })) return;
+    await repo.saveSetting('reminders', { ...defaultReminders(), custom: cleanCustomList(repo.reminders().custom) });
+    await afterChange();
+    toast('Standard wiederhergestellt.');
+    rerender();
+  });
+
+  // ---------- Eigene Erinnerungen ----------
+  const editCustom = async (existing) => {
+    const current = existing || { text: '', time: '20:00', weekdays: [], enabled: true };
+    const body = html`<h2>${existing ? 'Erinnerung ändern' : 'Neue Erinnerung'}</h2>
+      <form class="form" id="c-form">
+        ${input({ label: 'Text der Mitteilung', name: 'text', value: current.text, required: true, placeholder: 'z. B. Proteinshake trinken' })}
+        ${input({ label: 'Uhrzeit', name: 'time', type: 'time', value: current.time, required: true })}
+        <div class="field"><label>Wochentage</label>
+          <div class="chips" role="group" aria-label="Wochentage">${days.map(([d, l]) => html`<label class="chip"><input type="checkbox" name="d${d}" ${current.weekdays.includes(d) ? html`checked` : ''} style="margin-right:8px">${l}</label>`)}</div>
+          <div class="hint">Keiner ausgewählt = täglich.</div></div>
+        <div class="btn-row"><button class="btn primary grow" type="submit">${icon('check')}Speichern</button><button class="btn" type="button" data-close="modal">Abbrechen</button></div>
+      </form>`;
+    const saved = await modal(body, {
+      label: existing ? 'Erinnerung ändern' : 'Neue Erinnerung',
+      onMount(dialog, close) {
+        const f = dialog.querySelector('#c-form');
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const v = formValues(f);
+          try {
+            // Erst prüfen, dann schließen: eine unbrauchbare Eingabe soll den Dialog offen lassen,
+            // damit der eingetippte Text nicht verloren geht.
+            close(cleanCustomReminder({ id: current.id, text: v.text, time: v.time, enabled: current.enabled, weekdays: days.map(([d]) => d).filter((d) => v[`d${d}`]) }));
+          } catch (err) { showError(f, err); }
+        });
+      }
+    });
+    if (!saved || typeof saved !== 'object') return;
+    const list = cleanCustomList(repo.reminders().custom);
+    const at = list.findIndex((x) => x.id === saved.id);
+    if (at >= 0) list[at] = saved; else list.push(saved);
+    await saveCustom(list);
+    toast(existing ? 'Erinnerung geändert.' : 'Erinnerung angelegt.');
+  };
+  view.querySelector('#c-add')?.addEventListener('click', () => editCustom(null));
+  for (const btn of view.querySelectorAll('[data-edit]')) {
+    btn.addEventListener('click', () => editCustom(cleanCustomList(repo.reminders().custom).find((x) => x.id === btn.dataset.edit)));
+  }
+  for (const btn of view.querySelectorAll('[data-toggle]')) {
+    btn.addEventListener('click', async () => {
+      const list = cleanCustomList(repo.reminders().custom).map((x) => (x.id === btn.dataset.toggle ? { ...x, enabled: !x.enabled } : x));
+      await saveCustom(list);
+    });
+  }
+  for (const btn of view.querySelectorAll('[data-del]')) {
+    btn.addEventListener('click', async () => {
+      const one = cleanCustomList(repo.reminders().custom).find((x) => x.id === btn.dataset.del);
+      if (!await confirmDialog({ title: 'Erinnerung löschen?', body: one?.text || '', confirmLabel: 'Löschen', danger: true })) return;
+      await saveCustom(cleanCustomList(repo.reminders().custom).filter((x) => x.id !== btn.dataset.del));
+      toast('Erinnerung gelöscht.');
+    });
+  }
+
+  // ---------- Mitteilungen ----------
+  const copyText = async (text, done) => {
+    if (!text) { toast('Noch nichts zu kopieren.'); return; }
+    try { await navigator.clipboard.writeText(text); toast(done); }
+    catch { toast('Kopieren nicht erlaubt.', { error: true }); }
+  };
+  view.querySelector('#p-on')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { const res = await enablePush(repo.reminders()); toast(`Mitteilungen sind an – ${fmt(res.times.length)} Uhrzeit(en) hinterlegt.`, { ms: 6000 }); }
+    catch (err) { toast(err.message, { error: true, ms: 9000 }); }
+    finally { rerender(); }
+  });
+  view.querySelector('#p-off')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { await disablePush(); toast('Mitteilungen aus. Die Erinnerungen erscheinen weiter in der App.'); }
+    catch (err) { toast(err.message, { error: true, ms: 7000 }); }
+    finally { rerender(); }
+  });
+  view.querySelector('#p-demo')?.addEventListener('click', async () => {
+    try { await showTestNotification(); } catch (err) { toast(err.message, { error: true, ms: 6000 }); }
+  });
+  view.querySelector('#p-privcopy')?.addEventListener('click', async () => {
+    await ensureKeys().catch(() => {});
+    copyText(privateKeyText(), 'Privater Schlüssel kopiert. Nur bei Cloudflare einfügen.');
+    rerender();
+  });
+  view.querySelector('#p-pubcopy')?.addEventListener('click', () => copyText(publicKey(), 'Öffentlicher Schlüssel kopiert.'));
+  view.querySelector('#p-pubedit')?.addEventListener('click', () => {
+    const v = prompt('Öffentlicher Schlüssel vom anderen Gerät:', publicKey());
+    if (v === null) return;
+    try { setPublicKey(v); toast('Übernommen. Jetzt „Mitteilungen einschalten“ antippen.', { ms: 7000 }); rerender(); }
+    catch (err) { toast(err.message, { error: true, ms: 8000 }); }
+  });
+  view.querySelector('#p-test')?.addEventListener('click', async (e) => {
+    e.currentTarget.disabled = true;
+    try { toast(await testPushFromWorker(), { ms: 8000 }); }
+    catch (err) { toast(err.message, { error: true, ms: 9000 }); }
+    finally { e.currentTarget.disabled = false; }
+  });
   return { keep: true };
 }
 

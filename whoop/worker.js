@@ -19,6 +19,13 @@
 //   DATA_REPO        – dein privates Daten-Repository, z. B. name/performance-daten
 //   DATA_REPO_TOKEN  – ein GitHub-Token NUR für dieses Repository (Contents: Read and write)
 // Der Worker schreibt ausschließlich nach eingang/health/ und liest dort nichts.
+//
+// Optional Mitteilungen (Erinnerungen aufs Sperrbildschirm): zusätzlich ein Secret
+//   VAPID_PRIVATE_JWK – der private Schlüssel, den die App unter Profil → Erinnerungen anzeigt
+// und einen Cron Trigger „* * * * *“ (Settings → Trigger Events → Cron Triggers).
+// Der Worker liest dann push/config.json aus demselben Repository. Darin stehen nur Geräte-Adresse
+// und Uhrzeiten – KEINE Texte. Er klopft zur Minute an; welcher Text erscheint, entscheidet das
+// Gerät selbst. DATA_REPO und DATA_REPO_TOKEN von oben werden mitbenutzt.
 
 const CLIENT_ID = '718aee4b-a377-435a-a1d4-768f00377211';
 const APP_ORIGIN = 'https://9868m5wp6m-dotcom.github.io';
@@ -34,7 +41,7 @@ const ALLOWED_PATHS = /^\/v2\/(recovery|cycle|activity\/sleep|activity\/workout|
 const CORS = {
   'Access-Control-Allow-Origin': APP_ORIGIN,
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-App-Key',
+  'Access-Control-Allow-Headers': 'Authorization, Content-Type, X-App-Key, X-Health-Key',
   'Access-Control-Max-Age': '86400',
   'Vary': 'Origin'
 };
@@ -123,7 +130,12 @@ export function toBase64(value) {
 }
 
 function plain(body, status = 200) {
-  return new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  // Der CORS-Kopf ist nur dafür da, dass die App selbst die Antwort lesen darf (Test-Knopf).
+  // Dem Kurzbefehl ist er egal. Wer anklopfen darf, entscheidet weiterhin allein der Schlüssel.
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': APP_ORIGIN, Vary: 'Origin' }
+  });
 }
 
 async function health(request, env) {
@@ -157,6 +169,101 @@ async function health(request, env) {
   return plain(`Gespeichert: ${lines} Zeilen.`);
 }
 
+// ---------- Mitteilungen (Web Push mit VAPID) ----------
+// Geschickt wird ein Anklopfen OHNE Inhalt. Das spart die Verschlüsselung des Inhalts komplett
+// und sorgt nebenbei dafür, dass hier gar kein Erinnerungstext vorbeikommt.
+const PUSH_CONFIG = 'push/config.json';
+
+const b64url = (bytes) => {
+  let bin = '';
+  for (const b of new Uint8Array(bytes)) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+/** Ortszeit eines Geräts: Uhrzeit als „HH:MM“ und Wochentag als 0 (So) bis 6 (Sa). */
+export function localParts(date, zone) {
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', minute: '2-digit', weekday: 'short', hour12: false }).formatToParts(date);
+  } catch { return null; } // unbekannte Zeitzone: dieses Gerät wird übersprungen
+  const get = (t) => parts.find((p) => p.type === t)?.value || '';
+  // Intl liefert in dieser Einstellung „24“ für Mitternacht.
+  const hour = get('hour') === '24' ? '00' : get('hour');
+  const days = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  const day = days[get('weekday')];
+  if (hour.length !== 2 || day === undefined) return null;
+  return { hm: `${hour}:${get('minute')}`, day };
+}
+
+/**
+ * Steht für dieses Gerät gerade etwas an? Genaue Minute, weil der Cron jede Minute läuft –
+ * so geht pro Erinnerung und Tag genau ein Anklopfen raus und nie zwei.
+ */
+export function deviceIsDue(device, now) {
+  const p = localParts(now, device?.zone || 'Europe/Berlin');
+  if (!p) return false;
+  return (Array.isArray(device?.times) ? device.times : []).some((t) => {
+    if (t?.t !== p.hm) return false;
+    const d = Array.isArray(t.d) ? t.d : [];
+    return !d.length || d.includes(p.day);
+  });
+}
+
+/** Baut den Authorization-Header für einen Push-Dienst (Apple, Google, …). */
+async function vapidAuth(endpoint, jwkText) {
+  const jwk = JSON.parse(jwkText);
+  if (!jwk.x || !jwk.y || !jwk.d) throw new Error('vapid_jwk_incomplete');
+  const key = await crypto.subtle.importKey('jwk', { ...jwk, key_ops: ['sign'], ext: true }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  const raw = new Uint8Array(65);
+  raw[0] = 4;
+  const un = (v) => { const p = v.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(p + '='.repeat((4 - (p.length % 4)) % 4)), (c) => c.charCodeAt(0)); };
+  raw.set(un(jwk.x), 1); raw.set(un(jwk.y), 33);
+  const enc = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+  const head = enc({ typ: 'JWT', alg: 'ES256' });
+  const body = enc({ aud: new URL(endpoint).origin, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: APP_ORIGIN });
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(`${head}.${body}`));
+  return `vapid t=${head}.${body}.${b64url(sig)}, k=${b64url(raw)}`;
+}
+
+// Der Cron läuft jede Minute und liest dabei jedes Mal die Gerätedatei: rund 1440 Anfragen am
+// Tag an GitHub (Grenze: 5000 pro Stunde) und ebenso viele Worker-Aufrufe (Grenze: 100.000 am
+// Tag). Bewusst ohne Zwischenspeicher, damit eine gerade geänderte Uhrzeit sofort gilt.
+async function readPushConfig(env) {
+  const repo = (env.DATA_REPO || '').trim();
+  const token = (env.DATA_REPO_TOKEN || '').trim();
+  if (!repo || !token) return null;
+  const res = await fetch(`https://api.github.com/repos/${repo}/contents/${PUSH_CONFIG}`, {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'performance-by-jw' }
+  });
+  if (!res.ok) return null; // 404: noch kein Gerät angemeldet
+  const file = await res.json();
+  if (!file?.content) return null;
+  try {
+    const bin = atob(String(file.content).replace(/\s/g, ''));
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+  } catch { return null; }
+}
+
+/** Klopft bei allen Geräten an, für die gerade etwas ansteht. Gibt zurück, wie viele es waren. */
+async function poke(env, now, { all = false } = {}) {
+  const jwkText = (env.VAPID_PRIVATE_JWK || '').trim();
+  if (!jwkText) return { sent: 0, reason: 'vapid_missing' };
+  const config = await readPushConfig(env);
+  const devices = (Array.isArray(config?.devices) ? config.devices : []).filter((d) => typeof d?.endpoint === 'string' && /^https:\/\//.test(d.endpoint));
+  let sent = 0; let gone = 0;
+  for (const d of devices) {
+    if (!all && !deviceIsDue(d, now)) continue;
+    let auth;
+    try { auth = await vapidAuth(d.endpoint, jwkText); } catch { return { sent, reason: 'vapid_bad' }; }
+    const res = await fetch(d.endpoint, { method: 'POST', headers: { Authorization: auth, TTL: '120' } });
+    if (res.ok) sent++;
+    // 404/410: Das Gerät hat die App gelöscht oder die Erlaubnis entzogen. Aufräumen macht die
+    // App beim nächsten Einschalten; hier wird nur gezählt, damit der Test es melden kann.
+    else if (res.status === 404 || res.status === 410) gone++;
+  }
+  return { sent, gone, devices: devices.length };
+}
+
 async function hevy(request, url, env) {
   const path = url.pathname.slice('/hevy'.length);
   if (!HEVY_PATHS.test(path)) return reply({ error: 'not_allowed' }, 404);
@@ -175,6 +282,17 @@ export default {
     // Ein iOS-Kurzbefehl schickt keinen Origin-Header. Dieser eine Weg ist deshalb nur durch
     // HEALTH_KEY geschützt und kann ausschließlich nach eingang/health/ schreiben.
     if (request.method === 'POST' && path === '/health') return health(request, env);
+    // Zum Ausprobieren: klopft sofort bei allen angemeldeten Geräten an, unabhängig von der Uhrzeit.
+    // Derselbe Schlüssel wie bei Apple Health, damit kein zweiter nötig ist.
+    if (request.method === 'POST' && path === '/push/test') {
+      const key = (env.HEALTH_KEY || '').trim();
+      if (!key || key.length < 16 || !sameKey(request.headers.get('X-Health-Key') || '', key)) return plain('Schlüssel stimmt nicht.', 401);
+      if (!(env.VAPID_PRIVATE_JWK || '').trim()) return plain('Im Worker fehlt VAPID_PRIVATE_JWK.', 501);
+      const r = await poke(env, new Date(), { all: true });
+      if (r.reason === 'vapid_bad') return plain('VAPID_PRIVATE_JWK lässt sich nicht lesen. Den Schlüssel aus der App noch einmal kopieren.', 500);
+      if (!r.devices) return plain('Noch kein Gerät angemeldet. In der App „Mitteilungen einschalten“ antippen.', 404);
+      return plain(`Angeklopft bei ${r.sent} von ${r.devices} Gerät(en).${r.gone ? ` ${r.gone} abgemeldet.` : ''}`);
+    }
     if (request.headers.get('Origin') !== APP_ORIGIN) return new Response('Forbidden', { status: 403 });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const url = new URL(request.url);
@@ -182,10 +300,15 @@ export default {
     if (request.method === 'GET' && url.pathname === '/ping') {
       const secret = (env.WHOOP_CLIENT_SECRET || '').trim();
       // Nur ob ein Secret da ist und ob es nach Platzhalter-Punkten aussieht - weder Inhalt noch Laenge.
-      return reply({ ok: true, version: 5, health: Boolean((env.HEALTH_KEY || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
+      return reply({ ok: true, version: 6, health: Boolean((env.HEALTH_KEY || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), push: Boolean((env.VAPID_PRIVATE_JWK || '').trim() && (env.DATA_REPO || '').trim() && (env.DATA_REPO_TOKEN || '').trim()), hevy: Boolean((env.HEVY_API_KEY || '').trim() && (env.HEVY_APP_KEY || '').trim()), secret: Boolean(secret), secretLooksMasked: /[•*●·]/.test(secret) });
     }
     if (request.method === 'GET' && url.pathname.startsWith('/hevy/')) return hevy(request, url, env);
     if (request.method === 'GET') return api(request, url);
     return reply({ error: 'not_allowed' }, 405);
+  },
+
+  // Cron Trigger „* * * * *“: jede Minute nachsehen, ob irgendwo etwas ansteht.
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(poke(env, new Date(controller.scheduledTime || Date.now())));
   }
 };

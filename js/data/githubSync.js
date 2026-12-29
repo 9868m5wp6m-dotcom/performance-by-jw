@@ -75,6 +75,35 @@ export async function fetchInboxPlan() {
 }
 export function markInboxPlanTaken(sha) { save({ inboxPlanSha: sha, inboxPlanAt: new Date().toISOString() }); }
 
+// ---------- Eine einzelne JSON-Datei im Daten-Repository ----------
+// Gebraucht für push/config.json: darin steht, zu welchen Minuten der Worker anklopfen soll.
+// Bewusst über die Contents-API statt über den großen Sicherungslauf, damit das Speichern einer
+// Erinnerung nicht die ganze Datensicherung anstößt.
+export const PUSH_CONFIG = 'push/config.json';
+
+/** Liest eine JSON-Datei. Gibt { value, sha } zurück, oder null, wenn es sie nicht gibt. */
+export async function readRepoJson(path) {
+  if (!isConfigured()) throw new Error('GitHub-Sicherung ist noch nicht eingerichtet (Profil → GitHub).');
+  let f;
+  try { f = await gh(`/contents/${path}`); } catch (e) { if (e.status === 404) return null; throw e; }
+  if (!f || f.type !== 'file' || !f.content) return null;
+  // Eine kaputte Datei darf das Speichern nicht blockieren: dann gilt sie als leer und wird
+  // beim nächsten Schreiben überschrieben – die sha behalten wir, sonst lehnt GitHub ab.
+  try { return { value: JSON.parse(decodeContent(f.content)), sha: f.sha }; }
+  catch { return { value: null, sha: f.sha }; }
+}
+
+/** Schreibt eine JSON-Datei. `sha` muss die der vorhandenen Datei sein, sonst lehnt GitHub ab. */
+export async function writeRepoJson(path, value, { sha = null, message = 'Einstellung' } = {}) {
+  if (!isConfigured()) throw new Error('GitHub-Sicherung ist noch nicht eingerichtet (Profil → GitHub).');
+  const text = `${JSON.stringify(value, null, 2)}\n`;
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const r = await gh(`/contents/${path}`, { method: 'PUT', body: { message, content: btoa(bin), ...(sha ? { sha } : {}) } });
+  return r?.content?.sha || null;
+}
+
 function decodeContent(b64) {
   const bin = atob(String(b64).replace(/\s/g, ''));
   return new TextDecoder('utf-8').decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
