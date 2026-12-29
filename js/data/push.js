@@ -45,7 +45,11 @@ const fromB64url = (s) => {
  */
 export async function ensureKeys() {
   const s = pushState();
-  if (s.publicKey && s.privateJwk) return s.publicKey;
+  // Nur am öffentlichen Schlüssel festmachen: Auf einem zweiten Gerät wird allein der eingetragen
+  // (der private gehört dorthin gar nicht). Würde hier auch der private verlangt, erzeugte dieses
+  // Gerät stillschweigend ein neues Paar – der Worker hätte dann den falschen Schlüssel und es
+  // käme nie eine Mitteilung an, ohne jede Fehlermeldung.
+  if (s.publicKey) return s.publicKey;
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const publicKey = b64url(await crypto.subtle.exportKey('raw', pair.publicKey));
   const privateJwk = await crypto.subtle.exportKey('jwk', pair.privateKey);
